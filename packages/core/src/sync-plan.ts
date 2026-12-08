@@ -9,6 +9,7 @@ export interface ReleaseMarker {
     readonly name: string;
     readonly version: string;
     readonly commit?: string;
+    readonly pullId?: string;
 }
 
 export interface SyncFacts {

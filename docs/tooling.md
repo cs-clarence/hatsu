@@ -86,5 +86,6 @@ provenance and the Hatsu adaptations.
 - `packages/command-runner` — Node `CommandRunner` over argv-only subprocesses.
 - `packages/adapters-git` — local `Git` plumbing through the command runner.
 - `packages/adapters-cocogitto` — Cocogitto `VersionEngine` for detection, changelog, and message verification.
+- `packages/adapters-github` — GitHub `Forge`: refs, tags, PRs, checks, dispatch, comments/markers.
 - `packages/core` — pure release policy; no I/O; may use trusted, pinned libraries.
 - `apps/cli` — the `hatsu` command; runs from source with `node apps/cli/src/index.ts` (Node 26 strips types).

@@ -1,50 +1,16 @@
-import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { LOCK_FILE, readLock } from "@hatsu-js/config";
 import { checkBundle, bumpShape, type BumpShape } from "@hatsu-js/core";
 import { BundleInspector } from "@hatsu-js/adapters-git";
 import { NodeCommandRunner } from "@hatsu-js/command-runner";
-import type { BundleEnvelope } from "@hatsu-js/plugin-api";
 import type { VersionGroup } from "@hatsu-js/schema";
 import type { Command } from "@commander-js/extra-typings";
+import { readEnvelope, sha256File } from "./envelope.ts";
 
 export interface ValidateBundleOptions {
     readonly bundle: string;
     readonly envelope: string;
     readonly body?: string;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function readEnvelope(raw: unknown): BundleEnvelope {
-    if (!isRecord(raw) || raw.apiVersion !== 1) throw new Error("unsupported envelope");
-    for (const key of [
-        "configHash",
-        "version",
-        "line",
-        "channel",
-        "head",
-        "parent",
-        "bodySha256",
-        "bundleSha256",
-    ]) {
-        if (typeof raw[key] !== "string" || raw[key].length === 0) {
-            throw new Error(`envelope field ${key} is missing`);
-        }
-    }
-    if (!Array.isArray(raw.files) || raw.files.some((file) => typeof file !== "string")) {
-        throw new Error("envelope files must be strings");
-    }
-    return raw as unknown as BundleEnvelope;
-}
-
-async function sha256(file: string): Promise<string> {
-    return createHash("sha256")
-        .update(await readFile(file))
-        .digest("hex");
 }
 
 function messagePattern(template: string, version: string): RegExp {
@@ -71,7 +37,7 @@ export async function runValidateBundleCommand(
     const problems: string[] = [];
     try {
         const lock = await readLock(path.join(root, LOCK_FILE));
-        const envelope = readEnvelope(JSON.parse(await readFile(options.envelope, "utf8")));
+        const envelope = await readEnvelope(options.envelope);
 
         if (envelope.configHash !== lock.configHash) {
             problems.push("envelope config hash does not match the lock");
@@ -79,10 +45,10 @@ export async function runValidateBundleCommand(
         if (!lock.config.channels.some((channel) => channel.name === envelope.channel)) {
             problems.push(`envelope channel ${envelope.channel} is not registered`);
         }
-        if ((await sha256(options.bundle)) !== envelope.bundleSha256) {
+        if ((await sha256File(options.bundle)) !== envelope.bundleSha256) {
             problems.push("bundle hash does not match the envelope");
         }
-        if (options.body && (await sha256(options.body)) !== envelope.bodySha256) {
+        if (options.body && (await sha256File(options.body)) !== envelope.bodySha256) {
             problems.push("body hash does not match the envelope");
         }
 

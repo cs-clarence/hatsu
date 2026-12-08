@@ -174,7 +174,7 @@ engine/port types.
 **Already done:** `BuiltinManifestSync` (`manifest-sync`), `BumpShape` and `planVersion`
 (`core`), and `--dry-run`/`EffectOptions` plumbing.
 
-**Decision:** sidecar envelope + lockfile path allowlist ([release-data](../decisions/release-data.md)). **Status:** done for the unscoped single-line flow; scoped Cocogitto changelogs remain an adapter follow-up. **Verification:** 145 tests across 27 files; prepare + validate exercised in a scratch repo.
+**Decision:** sidecar envelope + lockfile path allowlist ([release-data](../decisions/release-data.md)). **Status:** done for the unscoped single-line flow; scoped Cocogitto changelogs remain an adapter follow-up. **Verification:** 151 tests across 28 files; prepare + validate exercised in a scratch repo.
 
 ### S5 — GitHub forge, PRs, and tags
 
@@ -182,19 +182,20 @@ engine/port types.
 
 **Work:**
 
-- `[ ]` `packages/adapters-github` — `Forge`: push/delete ref, tag, PRs, checks, dispatch,
-  markers; `CiRuntime`. (Port types are `[done]`.)
-- `[ ]` `hatsu push`, `pr open`, `pr sync`, `tag wait`, `tag reconcile`, `tag create`; dry-run on
-  each.
-- `[ ]` `pr sync` uses `SyncPlan`; markers resumable; never overrides a manual close.
-- `[ ]` `tag wait` poll/`ci-event`; `tag create` create-only and re-validates.
-- `[ ]` Tests: fake forge; marker reconciliation; check verdicts; dry-run no writes.
+- `[partial]` `packages/adapters-github` — `Forge`: push/delete ref, tag, PRs, checks,
+  dispatch, comment markers. `CiRuntime` remains.
+- `[done]` `hatsu push`, `pr open`, `tag wait`, `tag create`; `pr sync` and `tag reconcile`
+  remain.
+- `[ ]` `pr sync` uses `SyncPlan`; needs PR head/base SHA facts and dispatch inputs.
+- `[done]` `tag wait` polling and `tag create` create-only re-validation.
+- `[partial]` Tests: fake forge units and dry-run no-write checks; marker reconciliation and a
+  real GitHub run remain.
 
 **Already done:** `CiVerdict`, `regressionProblems`, and the `Forge`/`EffectOptions` contracts;
 `SyncPlan` lands in S1.
 
 **Decision:** `ci.cli` pin; GitHub credentials in integration tests ([ci-bootstrap](../decisions/ci-bootstrap.md)).
-**Status:** after S4.
+**Status:** adapter and push/PR/tag commands done; `pr sync`, `tag reconcile`, `CiRuntime`, and real-credential integration remain. **Verification:** 151 tests across 28 files; dry-run push/pr open exercised.
 
 ### S6 — CI workflow generation
 
@@ -315,11 +316,12 @@ invariants; it does not need a live forge.
   manifest-sync, CLI shell, scaffolder, docs; S1 — trigger matcher, bundle report, version
   agreement, publish order, sync plan; S2 — JCS, lock schema, resolver, lock read/write/check,
   real `hatsu config resolve|check|validate`; S3 — Node CommandRunner, local Git, Cocogitto
-  engine, `hatsu plan` (single-line); S4 — bundle envelope, `prepare`, `validate-bundle`.
-  **Verification:** 145 tests / 27 files; build green.
+  engine, `hatsu plan` (single-line); S4 — bundle envelope, `prepare`, `validate-bundle`;
+  S5 partial — GitHub forge, push, PR open, tag wait/create. **Verification:** 151 tests / 28 files; build green.
 - **Partial:**
     - S3: multi-line Cocogitto path scoping.
     - S4: scoped Cocogitto changelogs (fails closed for now).
+    - S5: `pr sync`, `tag reconcile`, `CiRuntime`, real-credential integration.
     - S7 prerequisites: `PublishPlan`, completeness, abandonment.
-- **Not started:** S5 GitHub, S6 CI workflows, S7 publishers/commands, S8 acceptance.
-- **Next:** S5 GitHub forge and PR/tag lifecycle.
+- **Not started:** S6 CI workflows, S7 publishers/commands, S8 acceptance.
+- **Next:** finish S5 `pr sync`/`tag reconcile`, then S6.

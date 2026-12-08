@@ -5,7 +5,7 @@ import type { CommandResult, CommandRunner } from "@hatsu-js/plugin-api";
 export class NodeCommandRunner implements CommandRunner {
     async run(
         command: readonly string[],
-        options: { readonly cwd?: string } = {},
+        options: { readonly cwd?: string; readonly env?: Record<string, string> } = {},
     ): Promise<CommandResult> {
         if (command.length === 0) throw new Error("command must not be empty");
         const [executable, ...args] = command;
@@ -14,6 +14,7 @@ export class NodeCommandRunner implements CommandRunner {
         return new Promise((resolve, reject) => {
             const child = spawn(executable, args, {
                 cwd: options.cwd,
+                env: options.env ? { ...process.env, ...options.env } : process.env,
                 shell: false,
                 stdio: ["ignore", "pipe", "pipe"],
             });

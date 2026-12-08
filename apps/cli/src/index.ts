@@ -2,6 +2,12 @@
 import { pathToFileURL } from "node:url";
 import { Command } from "@commander-js/extra-typings";
 import { runConfigCommand } from "./config.ts";
+import {
+    runPrOpenCommand,
+    runPushCommand,
+    runTagCreateCommand,
+    runTagWaitCommand,
+} from "./forge-commands.ts";
 import { runPlanCommand } from "./plan.ts";
 import { runPrepareCommand } from "./prepare.ts";
 import { runValidateBundleCommand } from "./validate-bundle.ts";
@@ -52,6 +58,41 @@ export function buildProgram(): Command {
         .option("--out-dir <dir>", "artifact output directory", ".hatsu")
         .action(async (options) => {
             await runPrepareCommand(program, options);
+        });
+
+    program
+        .command("push")
+        .description("Push a prepared bundle's commit to its release branch")
+        .requiredOption("--bundle <file>", "git bundle")
+        .requiredOption("--envelope <file>", "hatsu.bundle.json")
+        .action(async (options) => {
+            await runPushCommand(program, options);
+        });
+
+    const pr = program.command("pr").description("Release PR operations");
+    pr.command("open")
+        .description("Open the release PR")
+        .requiredOption("--envelope <file>", "hatsu.bundle.json")
+        .requiredOption("--body <file>", "PR body")
+        .action(async (options) => {
+            await runPrOpenCommand(program, options);
+        });
+
+    const tag = program.command("tag").description("Tagging operations");
+    tag.command("wait")
+        .description("Wait for required checks on a commit")
+        .requiredOption("--sha <sha>", "commit to wait on")
+        .option("--timeout <seconds>", "timeout override")
+        .action(async (options) => {
+            await runTagWaitCommand(program, options);
+        });
+    tag.command("create")
+        .description("Create the create-only release tag")
+        .requiredOption("--version <version>", "version to tag")
+        .requiredOption("--sha <sha>", "tag target")
+        .option("--line <line>", "driver line")
+        .action(async (options) => {
+            await runTagCreateCommand(program, options);
         });
 
     program

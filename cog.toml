@@ -53,6 +53,7 @@ include = [
     "packages/command-runner/**",
     "packages/adapters-git/**",
     "packages/adapters-cocogitto/**",
+    "packages/adapters-github/**",
     "apps/**",
     # @anchor:new-core-package
 ]

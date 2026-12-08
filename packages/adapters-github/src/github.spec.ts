@@ -1,0 +1,136 @@
+import type { CommandResult, CommandRunner } from "@hatsu-js/plugin-api";
+import { describe, expect, it } from "vitest";
+import { GitHubForge } from "./github.ts";
+
+class FakeRunner implements CommandRunner {
+    readonly calls: { command: string[]; env?: Record<string, string> }[] = [];
+    private readonly handler: (command: readonly string[]) => CommandResult;
+
+    constructor(handler: (command: readonly string[]) => CommandResult) {
+        this.handler = handler;
+    }
+    async run(command: readonly string[], options?: { env?: Record<string, string> }) {
+        this.calls.push({ command: [...command], env: options?.env });
+        return this.handler(command);
+    }
+}
+
+const ok = (stdout = ""): CommandResult => ({ code: 0, stdout, stderr: "" });
+const forge = (handler: (command: readonly string[]) => CommandResult, token?: string) =>
+    new GitHubForge({ owner: "acme", repo: "widget", runner: new FakeRunner(handler), token });
+
+describe("GitHubForge", () => {
+    it("lists open pull requests", async () => {
+        const gh = forge(() =>
+            ok(
+                JSON.stringify([
+                    {
+                        number: 4,
+                        headRefName: "release/1.2.3",
+                        baseRefName: "main",
+                        title: "chore(release): v1.2.3",
+                        state: "OPEN",
+                    },
+                ]),
+            ),
+        );
+
+        expect(await gh.pullRequests()).toEqual([
+            {
+                id: "4",
+                number: 4,
+                branch: "release/1.2.3",
+                base: "main",
+                title: "chore(release): v1.2.3",
+                state: "open",
+            },
+        ]);
+    });
+
+    it("maps check runs and commit statuses", async () => {
+        const gh = forge((command) => {
+            if (command.join(" ").includes("check-runs")) {
+                return ok(
+                    JSON.stringify({
+                        check_runs: [
+                            {
+                                name: "CI Passed",
+                                status: "completed",
+                                conclusion: "success",
+                                completed_at: "2026-01-01T00:00:00Z",
+                                app: { slug: "github-actions" },
+                            },
+                        ],
+                    }),
+                );
+            }
+            return ok(
+                JSON.stringify([
+                    { context: "vercel", state: "success", created_at: "2026-01-01T00:00:00Z" },
+                ]),
+            );
+        });
+
+        expect(await gh.checks("abc")).toEqual([
+            {
+                name: "CI Passed",
+                app: "github-actions",
+                status: "completed",
+                conclusion: "success",
+                completedAt: "2026-01-01T00:00:00Z",
+            },
+            {
+                name: "vercel",
+                status: "completed",
+                conclusion: "success",
+                completedAt: "2026-01-01T00:00:00Z",
+            },
+        ]);
+    });
+
+    it("parses markers from issue comments", async () => {
+        const gh = forge(() =>
+            ok(
+                JSON.stringify([
+                    {
+                        body: "<!-- release-sync-retry/1.2.3:abc1234 -->",
+                        issue_url: "https://api.github.com/repos/acme/widget/issues/4",
+                    },
+                    {
+                        body: "normal comment",
+                        issue_url: "https://api.github.com/repos/acme/widget/issues/5",
+                    },
+                ]),
+            ),
+        );
+
+        expect(await gh.markers("release-sync-retry/")).toEqual([
+            { name: "release-sync-retry/1.2.3", commit: "abc1234", pullId: "4" },
+        ]);
+    });
+
+    it("creates a tag through the refs API", async () => {
+        const gh = forge(() => ok());
+        expect(await gh.createTag("v1.2.3", "abc")).toBe("created");
+    });
+
+    it("skips push in dry-run", async () => {
+        const runner = new FakeRunner(() => ok());
+        const gh = new GitHubForge({ owner: "acme", repo: "widget", runner });
+        await gh.pushRef("abc", "refs/heads/release/1.2.3", { dryRun: true });
+        expect(runner.calls).toEqual([]);
+    });
+
+    it("pushes with an auth header from the token", async () => {
+        const runner = new FakeRunner(() => ok());
+        const gh = new GitHubForge({ owner: "acme", repo: "widget", runner, token: "t" });
+        await gh.pushRef("abc", "refs/heads/release/1.2.3");
+        expect(runner.calls[0]?.command).toEqual([
+            "git",
+            "push",
+            "https://github.com/acme/widget.git",
+            "abc:refs/heads/release/1.2.3",
+        ]);
+        expect(runner.calls[0]?.env?.GIT_CONFIG_VALUE_0).toContain("AUTHORIZATION: basic");
+    });
+});

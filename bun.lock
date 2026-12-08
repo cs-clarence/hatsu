@@ -29,6 +29,7 @@
         "@commander-js/extra-typings": "catalog:",
         "@hatsu-js/adapters-cocogitto": "workspace:^",
         "@hatsu-js/adapters-git": "workspace:^",
+        "@hatsu-js/adapters-github": "workspace:^",
         "@hatsu-js/command-runner": "workspace:^",
         "@hatsu-js/config": "workspace:^",
         "@hatsu-js/core": "workspace:^",
@@ -72,6 +73,22 @@
       "dependencies": {
         "@hatsu-js/command-runner": "workspace:^",
         "@hatsu-js/core": "workspace:^",
+        "@hatsu-js/plugin-api": "workspace:^",
+      },
+      "devDependencies": {
+        "@hatsu-js/tsconfig": "workspace:^",
+        "@hatsu-js/vite-config": "workspace:^",
+        "@hatsu-js/vitest-config": "workspace:^",
+        "@types/node": "catalog:",
+        "typescript": "catalog:",
+        "vite": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
+    "packages/adapters-github": {
+      "name": "@hatsu-js/adapters-github",
+      "version": "0.0.0",
+      "dependencies": {
         "@hatsu-js/plugin-api": "workspace:^",
       },
       "devDependencies": {
@@ -263,6 +280,8 @@
     "@hatsu-js/adapters-cocogitto": ["@hatsu-js/adapters-cocogitto@workspace:packages/adapters-cocogitto"],
 
     "@hatsu-js/adapters-git": ["@hatsu-js/adapters-git@workspace:packages/adapters-git"],
+
+    "@hatsu-js/adapters-github": ["@hatsu-js/adapters-github@workspace:packages/adapters-github"],
 
     "@hatsu-js/cli": ["@hatsu-js/cli@workspace:apps/cli"],
 

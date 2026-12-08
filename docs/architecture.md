@@ -351,13 +351,13 @@ hatsu ci check
 hatsu plan [--mode auto|explicit] [--base X.Y.Z] --channel <name>
 hatsu prepare --version <v> [--out-dir <dir>] [--dry-run]
 hatsu validate-bundle --bundle <file> --envelope <file> [--body <file>]
-hatsu push --bundle <file> --base-sha <sha> --version <v> [--dry-run]
-hatsu pr open --version <v> --body <file> [--dry-run]
+hatsu push --bundle <file> --envelope <file> [--dry-run]
+hatsu pr open --envelope <file> --body <file> [--dry-run]
 hatsu pr sync [--dry-run]
 
-hatsu tag wait --branch <ref> --sha <sha> [--timeout <s>]
+hatsu tag wait --sha <sha> [--timeout <s>]
 hatsu tag reconcile [--dry-run]
-hatsu tag create --version <v> --sha <sha> [--dry-run]
+hatsu tag create --version <v> --sha <sha> [--line <line>] [--dry-run]
 
 hatsu guard <tag>
 hatsu verify --tag <tag>

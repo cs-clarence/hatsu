@@ -1,5 +1,7 @@
-import type { PublishPlanEntry, TargetState } from "@hatsu-js/core";
+import type { CheckRun, PublishPlanEntry, TargetState } from "@hatsu-js/core";
 import type { Channel, ReleaseConfig, VersionGroup } from "@hatsu-js/schema";
+
+export type { CheckRun };
 
 export const PLUGIN_API_VERSION = 1;
 export type PluginApiVersion = typeof PLUGIN_API_VERSION;
@@ -41,7 +43,13 @@ export interface CommandResult {
 }
 
 export interface CommandRunner {
-    run(command: readonly string[], options?: { readonly cwd?: string }): Promise<CommandResult>;
+    run(
+        command: readonly string[],
+        options?: {
+            readonly cwd?: string;
+            readonly env?: Record<string, string>;
+        },
+    ): Promise<CommandResult>;
 }
 
 export interface CommitObject {
@@ -102,17 +110,10 @@ export interface OpenPull {
     readonly body: string;
 }
 
-export interface CheckRun {
-    readonly name: string;
-    readonly app?: string;
-    readonly status: "queued" | "in_progress" | "completed";
-    readonly conclusion: string | null;
-    readonly completedAt?: string;
-}
-
 export interface Marker {
     readonly name: string;
     readonly commit: string;
+    readonly pullId?: string;
 }
 
 export interface Forge {
@@ -136,8 +137,13 @@ export interface Forge {
         options?: EffectOptions,
     ): Promise<void>;
     markers(prefix: string): Promise<Marker[]>;
-    writeMarker(name: string, commit: string, options?: EffectOptions): Promise<void>;
-    deleteMarker(name: string, options?: EffectOptions): Promise<void>;
+    writeMarker(
+        pullId: string,
+        name: string,
+        commit: string,
+        options?: EffectOptions,
+    ): Promise<void>;
+    deleteMarker(pullId: string, name: string, options?: EffectOptions): Promise<void>;
 }
 
 export interface ArtifactRef {
