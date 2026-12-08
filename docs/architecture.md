@@ -398,6 +398,8 @@ hatsu/
 │   ├── config/               # defineConfig + deep merge
 │   ├── plugin-api/           # port + plugin contracts
 │   ├── manifest-sync/        # built-in manifest/pattern/lockfile writes
+│   ├── command-runner/       # Node argv-only subprocess runner
+│   ├── adapters-git/         # local Git plumbing
 │   ├── core/                 # pure policy; may use trusted libraries
 │   │   └── src/
 │   │       ├── semver-compare.ts, version.ts

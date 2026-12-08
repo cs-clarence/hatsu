@@ -2,6 +2,7 @@
 import { pathToFileURL } from "node:url";
 import { Command } from "@commander-js/extra-typings";
 import { runConfigCommand } from "./config.ts";
+import { runPlanCommand } from "./plan.ts";
 
 export function buildProgram(): Command {
     const program = new Command()
@@ -21,6 +22,23 @@ export function buildProgram(): Command {
                 program.error(`unknown config action: ${action}`);
             }
             await runConfigCommand(program, action, options);
+        });
+
+    program
+        .command("plan")
+        .description("Compute the next release version")
+        .requiredOption("--channel <name>", "channel to plan")
+        .option("--mode <mode>", "auto or explicit", "auto")
+        .option("--base <version>", "explicit version")
+        .action(async (options) => {
+            if (options.mode !== "auto" && options.mode !== "explicit") {
+                program.error(`unknown plan mode: ${options.mode}`);
+            }
+            await runPlanCommand(program, {
+                channel: options.channel,
+                mode: options.mode as "auto" | "explicit",
+                base: options.base,
+            });
         });
 
     return program;

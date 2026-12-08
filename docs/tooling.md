@@ -83,5 +83,8 @@ provenance and the Hatsu adaptations.
 - `packages/presets` — pure config presets (`nodeLibrary`, `nodeMonorepo`, `githubActions`).
 - `packages/plugin-api` — port interfaces, `HatsuPlugin`, and the plugin API version.
 - `packages/manifest-sync` — built-in `ManifestSync`: JSON/JSONC/YAML/TOML versions, regex patterns, lockfile refresh.
+- `packages/command-runner` — Node `CommandRunner` over argv-only subprocesses.
+- `packages/adapters-git` — local `Git` plumbing through the command runner.
+- `packages/adapters-cocogitto` — Cocogitto `VersionEngine` for detection, changelog, and message verification.
 - `packages/core` — pure release policy; no I/O; may use trusted, pinned libraries.
 - `apps/cli` — the `hatsu` command; runs from source with `node apps/cli/src/index.ts` (Node 26 strips types).

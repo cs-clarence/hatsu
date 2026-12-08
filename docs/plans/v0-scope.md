@@ -109,6 +109,7 @@ which is why M4 tests it before M6 publishes anything.
 
 - Done: architecture, config, versioning, and boundary design (docs); M0 scaffold; M1 core
   policy decisions; M2 config schema, merge, presets, config semantics, JCS lock, resolver, and
-  `hatsu config resolve|check|validate`; `manifest-sync`.
-- In progress: M3 local adapters and `hatsu plan`.
+  `hatsu config resolve|check|validate`; `manifest-sync`; local CommandRunner, Git, Cocogitto,
+  and `hatsu plan`.
+- In progress: M3 prepare/validate-bundle and the remaining multi-line Cocogitto scoping.
 - Detailed slices and per-item status: [v0-build.md](v0-build.md).

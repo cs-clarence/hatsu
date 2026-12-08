@@ -13,8 +13,15 @@
     },
     "dependencies": {
         "@commander-js/extra-typings": "catalog:",
+        "@hatsu-js/adapters-cocogitto": "workspace:^",
+        "@hatsu-js/adapters-git": "workspace:^",
+        "@hatsu-js/command-runner": "workspace:^",
         "@hatsu-js/config": "workspace:^",
         "@hatsu-js/core": "workspace:^",
+        "@hatsu-js/manifest-sync": "workspace:^",
+        "@hatsu-js/plugin-api": "workspace:^",
+        "@hatsu-js/schema": "workspace:^",
+        "@omni-oss/system-interface": "catalog:",
         "commander": "catalog:"
     },
     "devDependencies": {

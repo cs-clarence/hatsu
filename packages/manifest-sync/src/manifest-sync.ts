@@ -40,7 +40,11 @@ function readCurrent(file: WritableFile, content: string): string {
 export class BuiltinManifestSync implements ManifestSync {
     readonly id = "builtin";
 
-    constructor(private readonly options: BuiltinManifestSyncOptions) {}
+    private readonly options: BuiltinManifestSyncOptions;
+
+    constructor(options: BuiltinManifestSyncOptions) {
+        this.options = options;
+    }
 
     async read(groups: readonly VersionGroup[]): Promise<Record<string, string>> {
         const versions: Record<string, string> = {};

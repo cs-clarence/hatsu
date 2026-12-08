@@ -10,7 +10,7 @@
 
 - Bun 1.4.4 package manager, Node 26 runtime, TypeScript 7, Vite 8, Vitest 5, oxfmt/oxlint.
 - Root scripts: `bun run check`, `bun run test`, `bun run build`, `bun run schema:generate`.
-- `bun run check` passes; `bun run test` is **130 tests across 23 files**; every library package
+- `bun run check` passes; `bun run test` is **143 tests across 26 files**; every library package
   builds.
 - The repository is not yet `git init`'d and has no remote.
 
@@ -110,7 +110,7 @@ adapters have complete contracts to call.
 (`bump-shape.ts`), `PublishPlan` (`publish-policy.ts`), `CiVerdict` (`ci-verdict.ts`),
 completeness/abandonment, config semantics.
 
-**Status:** done. **Verification:** 130 tests across 23 files.
+**Status:** done. **Verification:** 143 tests across 26 files.
 
 ### S2 — Config resolver and lock
 
@@ -131,7 +131,7 @@ completeness/abandonment, config semantics.
 **Already done:** `hatsuConfigSchema` and generated JSON Schema (`schema`), `defineConfig` /
 `mergeConfig` (`config`), presets, and `configProblems` (`core`).
 
-**Decision:** JCS ([config-lock](../decisions/config-lock.md)). **Status:** done. **Verification:** 130 tests across 23 files; CLI resolve/check/validate exercised in a scratch directory.
+**Decision:** JCS ([config-lock](../decisions/config-lock.md)). **Status:** done. **Verification:** 143 tests across 26 files; CLI resolve/check/validate exercised in a scratch directory.
 
 ### S3 — Local effects and `hatsu plan`
 
@@ -139,21 +139,22 @@ completeness/abandonment, config semantics.
 
 **Work:**
 
-- `[ ]` `packages/command-runner` — Node `CommandRunner` over `node:child_process`; fake runner
-  for tests. (`CommandRunner` interface is `[done]` in `plugin-api`.)
-- `[ ]` `packages/adapters-git` — `Git`: HEAD, rev-parse, ancestry, tags, changes, commit, bundle,
-  read commit. (`Git` interface is `[done]` in `plugin-api`.)
-- `[ ]` `packages/adapters-cocogitto` — `VersionEngine.detect/changelog/verifyMessage`; scope
-  `cog bump` to the line’s paths. (`VersionEngine` interface is `[done]`.)
-- `[ ]` `apps/cli` — `hatsu plan`; load lock, last line tag, changed files, trigger, engine base,
-  `planVersion`; print the plan.
-- `[ ]` Core: `trigger.ts` from S1 is used here.
-- `[ ]` Tests: scratch git repo; fake engine; path trigger cases; no-change no-op; regression.
+- `[done]` `packages/command-runner` — Node `CommandRunner` over `node:child_process`; fake
+  runner tests. (`CommandRunner` interface was already done.)
+- `[done]` `packages/adapters-git` — `Git`: HEAD, rev-parse, ancestry, tags, changes, commit,
+  bundle, read commit. (`Git` interface was already done.)
+- `[partial]` `packages/adapters-cocogitto` — `VersionEngine.detect/changelog/verifyMessage`.
+  Per-line `cog bump` scoping remains for the multi-line case; the single-line plan works.
+- `[done]` `apps/cli` — `hatsu plan`; load lock, last line tag, changed files, trigger, engine
+  base, `planVersion`; print the plan.
+- `[done]` Core: `trigger.ts` from S1 is used here.
+- `[done]` Tests: fake engine/runner units; a scratch git repo plan produced `0.1.0` from a
+  `feat:` commit with no prior tag.
 
 **Already done:** `planVersion`, `changelogRange`, `compareSemver`, `versionOfTag`, and the
 engine/port types.
 
-**Decision:** `changelog.scope` ([release-data](../decisions/release-data.md)); engine scoping remains an adapter responsibility. **Status:** after S2.
+**Decision:** `changelog.scope` ([release-data](../decisions/release-data.md)). **Status:** done for the single-line local plan; multi-line Cocogitto scoping is the remaining S5 follow-up. **Verification:** 143 tests across 26 files; scratch plan works.
 
 ### S4 — `prepare` and `validate-bundle`
 
@@ -312,11 +313,12 @@ invariants; it does not need a live forge.
 - **Done:** S0 — workspace, schema, pure core subset, config merge, presets, plugin-api types,
   manifest-sync, CLI shell, scaffolder, docs; S1 — trigger matcher, bundle report, version
   agreement, publish order, sync plan; S2 — JCS, lock schema, resolver, lock read/write/check,
-  real `hatsu config resolve|check|validate`. **Verification:** 130 tests / 23 files; build green.
+  real `hatsu config resolve|check|validate`; S3 — Node CommandRunner, local Git, Cocogitto
+  engine, `hatsu plan` (single-line). **Verification:** 143 tests / 26 files; build green.
 - **Partial:**
-    - S3 prerequisites: `CommandRunner`, `Git`, `VersionEngine` contracts.
+    - S3: multi-line Cocogitto path scoping.
     - S4 prerequisites: `BuiltinManifestSync`, `BumpShape`, plan/counter/changelog range.
     - S7 prerequisites: `PublishPlan`, completeness, abandonment.
-- **Not started:** S3 adapters/`plan`, S4 prepare/validate, S5 GitHub, S6 CI workflows,
-  S7 publishers/commands, S8 acceptance.
-- **Next:** S3.
+- **Not started:** S4 prepare/validate, S5 GitHub, S6 CI workflows, S7 publishers/commands,
+  S8 acceptance.
+- **Next:** S4.
