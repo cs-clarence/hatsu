@@ -1,0 +1,15 @@
+Hatsu
+Copyright 2026 the Hatsu authors
+
+Portions adapted from launchpad-kit/launchpad (Apache-2.0):
+
+- packages/tsconfig (base.json, node.json, types.json, with-paths.json)
+- packages/vite-config (src/library.ts and re-exports)
+- packages/vitest-config (src/*.ts)
+- packages/core/src/semver-compare.ts
+- packages/core/src/channels.ts (from tooling/release-channels.ts)
+- cog.toml and tooling/versions.ts (from launchpad-kit/launchpad)
+- packages/manifest-sync (adapted from omni-oss/omni scripts/set-version at e595b68f525a4e3a984f9e2c9a2311f529040401, MIT)
+- omni/generators/ts-package (scaffold derived from Pureform, MIT; see omni/generators/ts-package/LICENSE)
+- omni/presets (from launchpad-kit/launchpad)
+- oxfmt.config.ts, oxlint.config.ts

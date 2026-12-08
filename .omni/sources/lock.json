@@ -1,0 +1,17 @@
+{
+  "version": "1.0.0",
+  "sources": {
+    "git": {
+      "https://github.com/cs-clarence/swe-docs": {
+        "main": {
+          "pin": "55c6b99914ac2ec3bf0e3e2f5559c18bcccb2dc6"
+        }
+      },
+      "https://github.com/cs-clarence/swe-skills": {
+        "main": {
+          "pin": "4d6230c613ff5cf44d3ee44a9300890eeee6e5c8"
+        }
+      }
+    }
+  }
+}

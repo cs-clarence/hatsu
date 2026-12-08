@@ -1,0 +1,205 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/omni-oss/json-schemas/refs/heads/main/generator.json
+name: ts-package
+display_name: TypeScript Package
+description: A TypeScript package generator
+
+inputs:
+  - name: scope_name
+    type: string
+    remember: true
+    message: What is the name of your package scope?
+    default: "hatsu-js"
+
+  - name: package_name
+    type: string
+    message: What is the name of your package?
+    default: "{{ output_dir | base_name }}"
+    validators:
+      - condition: "{{ value | length > 0 }}"
+        error_message: Package name must not be empty
+      - condition: "{{ value is matching(pat='^[a-zA-Z_]{1}[a-zA-Z0-9_-]*$') }}"
+        error_message: >
+          Package name must only contain alphanumeric characters, underscores, and hyphens,
+          and must start with a letter
+
+  - name: package_type
+    type: string
+    message: What type of package is this?
+    allowed:
+      - name: Library
+        value: lib
+      - name: Application
+        value: app
+      - name: Script
+        value: script
+      - name: Service Tests
+        value: service-tests
+      - name: E2E Tests
+        value: e2e-tests
+    default: lib
+
+  - name: published
+    type: boolean
+    message: Will the package be published to a registry?
+    default: false
+
+  - if: "{{ inputs.published }}"
+    name: publish_access
+    type: string
+    message: What is the publish access of your package?
+    allowed:
+      - name: Public
+        value: public
+      - name: Restricted
+        value: restricted
+    default: public
+
+  - if: "{{ inputs.package_type == 'script' }}"
+    name: script_can_be_used_as_lib
+    type: boolean
+    message: Can this script be used as a library?
+    default: false
+
+  - if: "{{ inputs.package_type == 'script' }}"
+    name: bin_name
+    type: string
+    message: What is the name of the command? (leave empty to use the package name)
+    default: ""
+    validators:
+      - condition: "{{ value == '' or value is matching(pat='^[a-zA-Z_]{1}[a-zA-Z0-9_-]*$') }}"
+        error_message: >
+          Command name must only contain alphanumeric characters, underscores, and hyphens,
+          and must start with a letter
+
+  - name: package_description
+    type: string
+    message: What is the description of your package?
+    default: A TypeScript Package
+
+  - if: "{{ inputs.package_type != 'e2e-tests' and inputs.package_type != 'service-tests' }}"
+    name: unit_test
+    type: boolean
+    message: Do you want to add unit tests?
+    default: true
+
+  - if: "{{ inputs.package_type != 'e2e-tests' and inputs.package_type != 'service-tests' }}"
+    name: integration_test
+    type: boolean
+    message: Do you want to add integration tests?
+    default: true
+
+  - name: package_version
+    type: string
+    message: What is the version of your package?
+    default: 0.0.0
+
+  - name: package_license
+    type: string
+    message: What is the license of your package?
+    default: Apache-2.0
+
+  - if: "{{ inputs.package_type == 'lib' or inputs.package_type == 'app' or inputs.package_type == 'script' }}"
+    name: release_group
+    type: string
+    message: How is this package versioned?
+    allowed:
+      - name: Core (one version with the shipped packages)
+        value: core
+      - name: Tooling (its own version)
+        value: tooling
+      - name: Not released
+        value: none
+    default: none
+
+vars:
+  scope_name: "{{ inputs.scope_name }}"
+  full_package_name: "@{{ inputs.scope_name }}/{{ inputs.package_name }}"
+  generated_dir: "{{ output_dir | relative_path(root=workspace_dir) | replace(from='\\\\', to='/') }}"
+  repository_url: "https://github.com/hatsu-js/hatsu"
+
+targets:
+  cog_config: "@workspace/cog.toml"
+
+actions:
+  - type: add-many
+    base_path: templates
+    files:
+      include:
+        - templates/**/*
+      exclude:
+        - "templates/src/add.ts.tpl"
+        - "templates/src/cli/index.ts.tpl"
+        - "templates/vitest.config.*.ts.tpl"
+        - "templates/src/__tests__/integration.spec.ts.tpl"
+        - "templates/src/add.spec.ts.tpl"
+        - "templates/src/example.e2e.spec.ts.tpl"
+        - "templates/src/example.service.spec.ts.tpl"
+
+  - if: "{{ inputs.package_type == 'lib' or inputs.package_type == 'script' or (inputs.package_type == 'app' and inputs.unit_test) }}"
+    type: add-many
+    base_path: templates
+    files:
+      - templates/src/add.ts.tpl
+
+  - if: "{{ inputs.package_type == 'script' }}"
+    type: add-many
+    base_path: templates
+    files:
+      - templates/src/cli/index.ts.tpl
+
+  - if: "{{ inputs.package_type == 'e2e-tests' }}"
+    type: add-many
+    base_path: templates
+    files:
+      - "templates/vitest.config.e2e.ts.tpl"
+      - "templates/src/example.e2e.spec.ts.tpl"
+
+  - if: "{{ inputs.package_type == 'service-tests' }}"
+    type: add-many
+    base_path: templates
+    files:
+      - "templates/vitest.config.service.ts.tpl"
+      - "templates/src/example.service.spec.ts.tpl"
+
+  - if: "{{ inputs.integration_test | default(value=false) }}"
+    type: add-many
+    base_path: templates
+    files:
+      - templates/vitest.config.integration.ts.tpl
+      - templates/src/__tests__/integration.spec.ts.tpl
+
+  - if: "{{ inputs.unit_test | default(value=false) }}"
+    type: add-many
+    base_path: templates
+    files:
+      - templates/vitest.config.unit.ts.tpl
+      - templates/src/add.spec.ts.tpl
+
+  - if: "{{ inputs.release_group | default(value='none') == 'core' }}"
+    type: prepend-content
+    target: cog_config
+    entries:
+      - content: |2-
+              "{{ vars.generated_dir }}/**",
+        pattern: "@anchor:new-core-package"
+
+  - if: "{{ inputs.release_group | default(value='none') == 'tooling' }}"
+    type: prepend-content
+    target: cog_config
+    entries:
+      - content: |
+          [monorepo.packages."{{ vars.full_package_name }}"]
+          path = "{{ vars.generated_dir }}"
+          include = [
+              "{{ vars.generated_dir }}/**",
+          ]
+        pattern: "@anchor:new-typescript-package"
+
+  - type: transform-many
+    command: bun x oxfmt --stdin-filepath=$FILEPATH
+    supports_dry_run: true
+    files:
+      - "**/*.ts"
+      - "**/*.json"
+      - "**/*.md"
+      - "**/*.yaml"

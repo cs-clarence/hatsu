@@ -1,0 +1,843 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://hatsu.dev/schemas/v1/hatsu.schema.json",
+    "title": "Hatsu configuration",
+    "description": "The resolved Hatsu policy. Authored directly as JSON/YAML, or emitted from hatsu.config.ts.",
+    "type": "object",
+    "properties": {
+        "schemaVersion": {
+            "default": 1,
+            "type": "number",
+            "const": 1
+        },
+        "repository": {
+            "type": "object",
+            "properties": {
+                "forge": {
+                    "type": "string",
+                    "minLength": 1
+                },
+                "owner": {
+                    "type": "string",
+                    "minLength": 1
+                },
+                "name": {
+                    "type": "string",
+                    "minLength": 1
+                },
+                "baseBranch": {
+                    "default": "main",
+                    "type": "string",
+                    "minLength": 1
+                },
+                "tagPrefix": {
+                    "default": "v",
+                    "type": "string"
+                }
+            },
+            "required": ["forge", "owner", "name"],
+            "additionalProperties": false
+        },
+        "engine": {
+            "type": "object",
+            "properties": {
+                "adapter": {
+                    "type": "string",
+                    "minLength": 1
+                },
+                "mode": {
+                    "default": "detect-and-render",
+                    "type": "string",
+                    "enum": ["detect-and-render", "full-bump"]
+                },
+                "options": {
+                    "type": "object",
+                    "propertyNames": {
+                        "type": "string"
+                    },
+                    "additionalProperties": {}
+                }
+            },
+            "required": ["adapter"],
+            "additionalProperties": false
+        },
+        "channels": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "pattern": "^[a-z]+$"
+                    },
+                    "rank": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                    },
+                    "preRelease": {
+                        "type": ["string", "null"]
+                    },
+                    "supports": {
+                        "minItems": 1,
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "enum": ["major", "minor", "patch"]
+                        }
+                    },
+                    "targets": {
+                        "type": "object",
+                        "propertyNames": {
+                            "type": "string"
+                        },
+                        "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                                "exact": {
+                                    "default": true,
+                                    "type": "boolean"
+                                },
+                                "tag": {
+                                    "type": ["string", "null"]
+                                },
+                                "tags": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "string",
+                                        "minLength": 1
+                                    }
+                                }
+                            },
+                            "additionalProperties": {}
+                        },
+                        "minProperties": 1
+                    },
+                    "trigger": {
+                        "default": "tag",
+                        "type": "string",
+                        "enum": ["tag", "schedule"]
+                    },
+                    "versionScheme": {
+                        "default": "counter",
+                        "type": "string",
+                        "enum": ["counter", "snapshot"]
+                    }
+                },
+                "required": ["name", "rank", "preRelease", "supports", "targets"],
+                "additionalProperties": false
+            }
+        },
+        "versioning": {
+            "type": "object",
+            "properties": {
+                "groups": {
+                    "type": "object",
+                    "propertyNames": {
+                        "type": "string"
+                    },
+                    "additionalProperties": {
+                        "oneOf": [
+                            {
+                                "type": "object",
+                                "properties": {
+                                    "files": {
+                                        "minItems": 1,
+                                        "type": "array",
+                                        "items": {
+                                            "oneOf": [
+                                                {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "path": {
+                                                            "type": "string",
+                                                            "minLength": 1
+                                                        },
+                                                        "kind": {
+                                                            "type": "string",
+                                                            "const": "manifest"
+                                                        }
+                                                    },
+                                                    "required": ["path", "kind"],
+                                                    "additionalProperties": false
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "path": {
+                                                            "type": "string",
+                                                            "minLength": 1
+                                                        },
+                                                        "kind": {
+                                                            "type": "string",
+                                                            "const": "lockfile"
+                                                        },
+                                                        "refresh": {
+                                                            "minItems": 1,
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "string"
+                                                            }
+                                                        }
+                                                    },
+                                                    "required": ["path", "kind", "refresh"],
+                                                    "additionalProperties": false
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "path": {
+                                                            "type": "string",
+                                                            "minLength": 1
+                                                        },
+                                                        "kind": {
+                                                            "type": "string",
+                                                            "const": "pattern"
+                                                        },
+                                                        "pattern": {
+                                                            "type": "string",
+                                                            "minLength": 1
+                                                        },
+                                                        "replace": {
+                                                            "type": "string",
+                                                            "minLength": 1
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "path",
+                                                        "kind",
+                                                        "pattern",
+                                                        "replace"
+                                                    ],
+                                                    "additionalProperties": false
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "changelog": {
+                                        "type": "object",
+                                        "properties": {
+                                            "path": {
+                                                "type": "string",
+                                                "minLength": 1
+                                            },
+                                            "also": {
+                                                "type": "array",
+                                                "items": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "scope": {
+                                                "type": "array",
+                                                "items": {
+                                                    "type": "string",
+                                                    "minLength": 1
+                                                }
+                                            }
+                                        },
+                                        "required": ["path"],
+                                        "additionalProperties": false
+                                    },
+                                    "check": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "after": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "channels": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "role": {
+                                        "type": "string",
+                                        "const": "driver"
+                                    },
+                                    "follows": {
+                                        "not": {}
+                                    },
+                                    "versionSource": {
+                                        "type": "string",
+                                        "minLength": 1
+                                    },
+                                    "trigger": {
+                                        "oneOf": [
+                                            {
+                                                "type": "object",
+                                                "properties": {
+                                                    "from": {
+                                                        "type": "string",
+                                                        "const": "paths"
+                                                    },
+                                                    "include": {
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "exclude": {
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "string"
+                                                        }
+                                                    }
+                                                },
+                                                "required": ["from"],
+                                                "additionalProperties": false
+                                            },
+                                            {
+                                                "type": "object",
+                                                "properties": {
+                                                    "from": {
+                                                        "type": "string",
+                                                        "const": "manual"
+                                                    }
+                                                },
+                                                "required": ["from"],
+                                                "additionalProperties": false
+                                            },
+                                            {
+                                                "type": "object",
+                                                "properties": {
+                                                    "from": {
+                                                        "type": "string",
+                                                        "const": "deps"
+                                                    },
+                                                    "depth": {
+                                                        "type": "string",
+                                                        "enum": ["self", "direct", "transitive"]
+                                                    }
+                                                },
+                                                "required": ["from"],
+                                                "additionalProperties": false
+                                            },
+                                            {
+                                                "type": "object",
+                                                "properties": {
+                                                    "from": {
+                                                        "type": "string",
+                                                        "const": "changesets"
+                                                    }
+                                                },
+                                                "required": ["from"],
+                                                "additionalProperties": false
+                                            }
+                                        ]
+                                    },
+                                    "tag": {
+                                        "type": "string",
+                                        "minLength": 1
+                                    }
+                                },
+                                "required": ["files", "role"],
+                                "additionalProperties": false
+                            },
+                            {
+                                "type": "object",
+                                "properties": {
+                                    "files": {
+                                        "minItems": 1,
+                                        "type": "array",
+                                        "items": {
+                                            "oneOf": [
+                                                {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "path": {
+                                                            "type": "string",
+                                                            "minLength": 1
+                                                        },
+                                                        "kind": {
+                                                            "type": "string",
+                                                            "const": "manifest"
+                                                        }
+                                                    },
+                                                    "required": ["path", "kind"],
+                                                    "additionalProperties": false
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "path": {
+                                                            "type": "string",
+                                                            "minLength": 1
+                                                        },
+                                                        "kind": {
+                                                            "type": "string",
+                                                            "const": "lockfile"
+                                                        },
+                                                        "refresh": {
+                                                            "minItems": 1,
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "string"
+                                                            }
+                                                        }
+                                                    },
+                                                    "required": ["path", "kind", "refresh"],
+                                                    "additionalProperties": false
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "path": {
+                                                            "type": "string",
+                                                            "minLength": 1
+                                                        },
+                                                        "kind": {
+                                                            "type": "string",
+                                                            "const": "pattern"
+                                                        },
+                                                        "pattern": {
+                                                            "type": "string",
+                                                            "minLength": 1
+                                                        },
+                                                        "replace": {
+                                                            "type": "string",
+                                                            "minLength": 1
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "path",
+                                                        "kind",
+                                                        "pattern",
+                                                        "replace"
+                                                    ],
+                                                    "additionalProperties": false
+                                                }
+                                            ]
+                                        }
+                                    },
+                                    "changelog": {
+                                        "type": "object",
+                                        "properties": {
+                                            "path": {
+                                                "type": "string",
+                                                "minLength": 1
+                                            },
+                                            "also": {
+                                                "type": "array",
+                                                "items": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "scope": {
+                                                "type": "array",
+                                                "items": {
+                                                    "type": "string",
+                                                    "minLength": 1
+                                                }
+                                            }
+                                        },
+                                        "required": ["path"],
+                                        "additionalProperties": false
+                                    },
+                                    "check": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "after": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "channels": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "role": {
+                                        "type": "string",
+                                        "const": "follower"
+                                    },
+                                    "follows": {
+                                        "type": "string",
+                                        "minLength": 1
+                                    },
+                                    "versionSource": {
+                                        "not": {}
+                                    },
+                                    "trigger": {
+                                        "not": {}
+                                    },
+                                    "tag": {
+                                        "type": "null"
+                                    }
+                                },
+                                "required": ["files", "role", "follows"],
+                                "additionalProperties": false
+                            }
+                        ]
+                    },
+                    "minProperties": 1
+                },
+                "internalDependencies": {
+                    "type": "object",
+                    "properties": {
+                        "range": {
+                            "default": "preserve",
+                            "type": "string",
+                            "enum": ["preserve", "workspace", "caret", "exact"]
+                        },
+                        "cascade": {
+                            "default": "none",
+                            "type": "string",
+                            "enum": ["none", "dependents"]
+                        }
+                    },
+                    "additionalProperties": false
+                }
+            },
+            "required": ["groups"],
+            "additionalProperties": false
+        },
+        "plugins": {
+            "default": [],
+            "anyOf": [
+                {
+                    "type": "array",
+                    "items": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "minLength": 1
+                            },
+                            {
+                                "type": "object",
+                                "properties": {
+                                    "id": {
+                                        "type": "string",
+                                        "minLength": 1
+                                    },
+                                    "options": {
+                                        "type": "object",
+                                        "propertyNames": {
+                                            "type": "string"
+                                        },
+                                        "additionalProperties": {}
+                                    }
+                                },
+                                "required": ["id"],
+                                "additionalProperties": false
+                            },
+                            {
+                                "type": "object",
+                                "propertyNames": {
+                                    "type": "string",
+                                    "minLength": 1
+                                },
+                                "additionalProperties": {
+                                    "type": "object",
+                                    "propertyNames": {
+                                        "type": "string"
+                                    },
+                                    "additionalProperties": {}
+                                }
+                            }
+                        ]
+                    }
+                },
+                {
+                    "type": "object",
+                    "propertyNames": {
+                        "type": "string",
+                        "minLength": 1
+                    },
+                    "additionalProperties": {
+                        "type": "object",
+                        "propertyNames": {
+                            "type": "string"
+                        },
+                        "additionalProperties": {}
+                    }
+                }
+            ]
+        },
+        "releasePr": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "default": true,
+                    "type": "boolean"
+                },
+                "commitMessage": {
+                    "default": "chore(version): v{{version}}",
+                    "type": "string",
+                    "minLength": 1
+                },
+                "prTitle": {
+                    "default": "chore(release): v{{version}}",
+                    "type": "string",
+                    "minLength": 1
+                },
+                "sync": {
+                    "type": "object",
+                    "properties": {
+                        "enabled": {
+                            "default": true,
+                            "type": "boolean"
+                        },
+                        "maxAttempts": {
+                            "default": 5,
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
+                        }
+                    },
+                    "additionalProperties": false
+                }
+            },
+            "additionalProperties": false
+        },
+        "tagging": {
+            "type": "object",
+            "properties": {
+                "requiredChecks": {
+                    "default": [],
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "name": {
+                                "type": "string",
+                                "minLength": 1
+                            },
+                            "allowSkipped": {
+                                "default": false,
+                                "type": "boolean"
+                            }
+                        },
+                        "required": ["name"],
+                        "additionalProperties": false
+                    }
+                },
+                "wait": {
+                    "type": "object",
+                    "properties": {
+                        "mode": {
+                            "default": "poll",
+                            "type": "string",
+                            "enum": ["poll", "ci-event"]
+                        },
+                        "timeoutSeconds": {
+                            "default": 3600,
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
+                        },
+                        "intervalSeconds": {
+                            "default": 30,
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
+                        }
+                    },
+                    "additionalProperties": false
+                }
+            },
+            "additionalProperties": false
+        },
+        "publish": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "default": false,
+                    "type": "boolean"
+                },
+                "artifacts": {
+                    "type": "object",
+                    "properties": {
+                        "store": {
+                            "default": "ci",
+                            "type": "string",
+                            "minLength": 1
+                        },
+                        "dir": {
+                            "type": "string",
+                            "minLength": 1
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "checks": {
+                    "type": "object",
+                    "properties": {
+                        "previousRelease": {
+                            "default": true,
+                            "type": "boolean"
+                        },
+                        "abandonmentFile": {
+                            "type": "string",
+                            "minLength": 1
+                        },
+                        "retryWindowHours": {
+                            "default": 48,
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "verify": {
+                    "type": "array",
+                    "items": {
+                        "minItems": 1,
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "minLength": 1
+                        }
+                    }
+                },
+                "after": {
+                    "type": "array",
+                    "items": {
+                        "minItems": 1,
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "minLength": 1
+                        }
+                    }
+                },
+                "publishers": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "type": "string",
+                                "minLength": 1
+                            },
+                            "adapter": {
+                                "type": "string",
+                                "minLength": 1
+                            },
+                            "order": {
+                                "type": "integer",
+                                "exclusiveMinimum": 0,
+                                "maximum": 9007199254740991
+                            }
+                        },
+                        "required": ["id", "adapter"],
+                        "additionalProperties": {}
+                    }
+                }
+            },
+            "additionalProperties": false
+        },
+        "ci": {
+            "type": "object",
+            "properties": {
+                "adapter": {
+                    "type": "string",
+                    "minLength": 1
+                },
+                "node": {
+                    "type": "string",
+                    "minLength": 1
+                },
+                "pin": {
+                    "default": "sha",
+                    "type": "string",
+                    "enum": ["sha", "tag"]
+                },
+                "hatsu": {
+                    "type": "object",
+                    "properties": {
+                        "version": {
+                            "type": "string",
+                            "minLength": 1
+                        },
+                        "integrity": {
+                            "type": "string",
+                            "pattern": "^sha(256|512)-[A-Za-z0-9+/]+={0,2}$"
+                        }
+                    },
+                    "required": ["version", "integrity"],
+                    "additionalProperties": false
+                },
+                "schedules": {
+                    "type": "object",
+                    "properties": {
+                        "releasePrSync": {
+                            "type": "string",
+                            "minLength": 1
+                        },
+                        "tagReconcile": {
+                            "type": "string",
+                            "minLength": 1
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "workflows": {
+                    "type": "object",
+                    "properties": {
+                        "releasePr": {
+                            "type": "string",
+                            "minLength": 1
+                        },
+                        "sync": {
+                            "type": "string",
+                            "minLength": 1
+                        },
+                        "tag": {
+                            "type": "string",
+                            "minLength": 1
+                        },
+                        "publish": {
+                            "type": "string",
+                            "minLength": 1
+                        }
+                    },
+                    "required": ["releasePr", "sync", "tag", "publish"],
+                    "additionalProperties": false
+                },
+                "environments": {
+                    "type": "object",
+                    "properties": {
+                        "releasePr": {
+                            "type": "string",
+                            "minLength": 1
+                        },
+                        "tag": {
+                            "type": "string",
+                            "minLength": 1
+                        },
+                        "publish": {
+                            "type": "string",
+                            "minLength": 1
+                        }
+                    },
+                    "required": ["releasePr", "tag", "publish"],
+                    "additionalProperties": false
+                },
+                "options": {
+                    "type": "object",
+                    "propertyNames": {
+                        "type": "string"
+                    },
+                    "additionalProperties": {}
+                }
+            },
+            "required": ["adapter"],
+            "additionalProperties": false
+        }
+    },
+    "required": ["repository", "engine", "channels", "versioning"],
+    "additionalProperties": false
+}

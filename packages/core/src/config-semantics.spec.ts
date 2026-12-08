@@ -1,0 +1,177 @@
+import { hatsuConfigSchema } from "@hatsu-js/schema";
+import { describe, expect, it } from "vitest";
+import { configProblems } from "./config-semantics.ts";
+
+function base(overrides: Record<string, unknown> = {}) {
+    return hatsuConfigSchema.parse({
+        repository: { forge: "github", owner: "acme", name: "widget" },
+        engine: { adapter: "cocogitto" },
+        channels: [
+            {
+                name: "stable",
+                rank: 1,
+                preRelease: null,
+                supports: ["major", "minor", "patch"],
+                targets: { npm: { tag: "latest" } },
+            },
+        ],
+        versioning: {
+            groups: {
+                core: {
+                    role: "driver",
+                    versionSource: "package.json",
+                    trigger: { from: "paths", include: ["**"] },
+                    tag: "v{{version}}",
+                    files: [{ path: "package.json", kind: "manifest" }],
+                },
+            },
+        },
+        publish: {
+            enabled: true,
+            publishers: [{ id: "npm", adapter: "npm" }],
+        },
+        ...overrides,
+    });
+}
+
+describe("configProblems", () => {
+    it("accepts a minimal valid config", () => {
+        expect(configProblems(base())).toEqual([]);
+    });
+
+    it("requires a driver and a driver version source", () => {
+        const config = base({
+            versioning: {
+                groups: {
+                    core: {
+                        role: "driver",
+                        files: [{ path: "package.json", kind: "manifest" }],
+                    },
+                },
+            },
+        });
+
+        expect(configProblems(config).join(" ")).toContain("needs a version source");
+    });
+
+    it("accepts a flat follower", () => {
+        const config = base({
+            versioning: {
+                groups: {
+                    core: {
+                        role: "driver",
+                        versionSource: "package.json",
+                        trigger: { from: "paths", include: ["**"] },
+                        tag: "v{{version}}",
+                        files: [{ path: "package.json", kind: "manifest" }],
+                    },
+                    tsconfig: {
+                        role: "follower",
+                        follows: "core",
+                        files: [{ path: "packages/tsconfig/package.json", kind: "manifest" }],
+                    },
+                },
+            },
+        });
+
+        expect(configProblems(config)).toEqual([]);
+    });
+
+    it("refuses a follower that follows another follower", () => {
+        const config = base({
+            versioning: {
+                groups: {
+                    core: {
+                        role: "driver",
+                        versionSource: "package.json",
+                        trigger: { from: "paths", include: ["**"] },
+                        tag: "v{{version}}",
+                        files: [{ path: "package.json", kind: "manifest" }],
+                    },
+                    a: {
+                        role: "follower",
+                        follows: "core",
+                        files: [{ path: "a/package.json", kind: "manifest" }],
+                    },
+                    b: {
+                        role: "follower",
+                        follows: "a",
+                        files: [{ path: "b/package.json", kind: "manifest" }],
+                    },
+                },
+            },
+        });
+
+        expect(configProblems(config).join(" ")).toContain("follows must name a driver");
+    });
+
+    it("refuses duplicate file ownership and tags", () => {
+        const config = base({
+            versioning: {
+                groups: {
+                    core: {
+                        role: "driver",
+                        versionSource: "package.json",
+                        trigger: { from: "paths", include: ["**"] },
+                        tag: "v{{version}}",
+                        files: [{ path: "package.json", kind: "manifest" }],
+                    },
+                    other: {
+                        role: "driver",
+                        versionSource: "other/package.json",
+                        trigger: { from: "paths", include: ["other/**"] },
+                        tag: "v{{version}}",
+                        files: [
+                            { path: "package.json", kind: "manifest" },
+                            { path: "other/package.json", kind: "manifest" },
+                        ],
+                    },
+                },
+            },
+        });
+
+        const problems = configProblems(config).join(" ");
+        expect(problems).toContain("owned by both");
+        expect(problems).toContain("is also owned by");
+    });
+
+    it("detects an after cycle", () => {
+        const config = base({
+            versioning: {
+                groups: {
+                    core: {
+                        role: "driver",
+                        versionSource: "package.json",
+                        trigger: { from: "paths", include: ["**"] },
+                        tag: "v{{version}}",
+                        after: ["other"],
+                        files: [{ path: "package.json", kind: "manifest" }],
+                    },
+                    other: {
+                        role: "driver",
+                        versionSource: "other/package.json",
+                        trigger: { from: "paths", include: ["other/**"] },
+                        tag: "other-v{{version}}",
+                        after: ["core"],
+                        files: [{ path: "other/package.json", kind: "manifest" }],
+                    },
+                },
+            },
+        });
+
+        expect(configProblems(config).join(" ")).toContain("after cycles");
+    });
+
+    it("requires channel targets to name a configured publisher", () => {
+        const config = base({
+            publish: { enabled: false, publishers: [] },
+        });
+
+        expect(configProblems(config).join(" ")).toContain("has no configured publisher");
+    });
+
+    it("requires unique plugin package ids", () => {
+        const config = base({ plugins: ["@acme/a", "@acme/a"] });
+        expect(configProblems(config).join(" ")).toContain("plugin package ids must be unique");
+    });
+});

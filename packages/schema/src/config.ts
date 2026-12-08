@@ -1,0 +1,262 @@
+import { z } from "zod";
+
+export const releaseKindSchema = z.enum(["major", "minor", "patch"]);
+export type ReleaseKind = z.infer<typeof releaseKindSchema>;
+
+export const targetSchema = z
+    .object({
+        exact: z.boolean().default(true),
+        tag: z.string().nullable().optional(),
+        tags: z.array(z.string().min(1)).optional(),
+    })
+    .catchall(z.unknown());
+export type Target = z.infer<typeof targetSchema>;
+export type Repository = z.infer<typeof repositorySchema>;
+export type Engine = z.infer<typeof engineSchema>;
+export type VersionFile = z.infer<typeof versionFileSchema>;
+export type Trigger = z.infer<typeof triggerSchema>;
+export type VersionGroup = z.infer<typeof versionGroupSchema>;
+export type Versioning = z.infer<typeof versioningSchema>;
+export type ReleasePr = z.infer<typeof releasePrSchema>;
+export type CheckRequirement = z.infer<typeof checkRequirementSchema>;
+export type Tagging = z.infer<typeof taggingSchema>;
+export type Publisher = z.infer<typeof publisherSchema>;
+export type Publish = z.infer<typeof publishSchema>;
+export type PluginReference = z.infer<typeof pluginReferenceSchema>;
+export type Plugins = z.infer<typeof pluginsSchema>;
+export type Ci = z.infer<typeof ciSchema>;
+
+export const channelSchema = z.strictObject({
+    name: z.string().regex(/^[a-z]+$/),
+    rank: z.number().int().positive(),
+    preRelease: z.string().nullable(),
+    supports: z.array(releaseKindSchema).min(1),
+    targets: z
+        .record(z.string(), targetSchema)
+        .refine((targets) => Object.keys(targets).length > 0, "at least one target")
+        .meta({ minProperties: 1 }),
+    trigger: z.enum(["tag", "schedule"]).default("tag"),
+    versionScheme: z.enum(["counter", "snapshot"]).default("counter"),
+});
+export type Channel = z.infer<typeof channelSchema>;
+
+export const repositorySchema = z.strictObject({
+    forge: z.string().min(1),
+    owner: z.string().min(1),
+    name: z.string().min(1),
+    baseBranch: z.string().min(1).default("main"),
+    tagPrefix: z.string().default("v"),
+});
+
+export const engineSchema = z.strictObject({
+    adapter: z.string().min(1),
+    mode: z.enum(["detect-and-render", "full-bump"]).default("detect-and-render"),
+    options: z.record(z.string(), z.unknown()).optional(),
+});
+
+export const versionFileSchema = z.discriminatedUnion("kind", [
+    z.strictObject({ path: z.string().min(1), kind: z.literal("manifest") }),
+    z.strictObject({
+        path: z.string().min(1),
+        kind: z.literal("lockfile"),
+        refresh: z.array(z.string()).min(1),
+    }),
+    z.strictObject({
+        path: z.string().min(1),
+        kind: z.literal("pattern"),
+        pattern: z.string().min(1),
+        replace: z.string().min(1),
+    }),
+]);
+
+export const triggerSchema = z.discriminatedUnion("from", [
+    z.strictObject({
+        from: z.literal("paths"),
+        include: z.array(z.string()).optional(),
+        exclude: z.array(z.string()).optional(),
+    }),
+    z.strictObject({
+        from: z.literal("manual"),
+    }),
+    z.strictObject({
+        from: z.literal("deps"),
+        depth: z.enum(["self", "direct", "transitive"]).optional(),
+    }),
+    z.strictObject({
+        from: z.literal("changesets"),
+    }),
+]);
+
+const versionGroupBase = {
+    files: z.array(versionFileSchema).min(1),
+    changelog: z
+        .strictObject({
+            path: z.string().min(1),
+            also: z.array(z.string()).optional(),
+            scope: z.array(z.string().min(1)).optional(),
+        })
+        .optional(),
+    check: z.array(z.string()).optional(),
+    after: z.array(z.string()).optional(),
+    channels: z.array(z.string()).optional(),
+};
+
+const driverGroupSchema = z.strictObject({
+    ...versionGroupBase,
+    role: z.literal("driver"),
+    follows: z.never().optional(),
+    versionSource: z.string().min(1).optional(),
+    trigger: triggerSchema.optional(),
+    tag: z.string().min(1).optional(),
+});
+
+const followerGroupSchema = z.strictObject({
+    ...versionGroupBase,
+    role: z.literal("follower"),
+    follows: z.string().min(1),
+    versionSource: z.never().optional(),
+    trigger: z.never().optional(),
+    tag: z.null().optional(),
+});
+
+export const versionGroupSchema = z.preprocess(
+    (value) => {
+        if (value && typeof value === "object" && !Array.isArray(value) && !("role" in value)) {
+            return { ...value, role: "follows" in value ? "follower" : "driver" };
+        }
+        return value;
+    },
+    z.discriminatedUnion("role", [driverGroupSchema, followerGroupSchema]),
+);
+
+export const versioningSchema = z.strictObject({
+    groups: z
+        .record(z.string(), versionGroupSchema)
+        .refine((groups) => Object.keys(groups).length > 0, "at least one group")
+        .meta({ minProperties: 1 }),
+    internalDependencies: z
+        .strictObject({
+            range: z.enum(["preserve", "workspace", "caret", "exact"]).default("preserve"),
+            cascade: z.enum(["none", "dependents"]).default("none"),
+        })
+        .optional(),
+});
+
+export const releasePrSchema = z.strictObject({
+    enabled: z.boolean().default(true),
+    commitMessage: z.string().min(1).default("chore(version): v{{version}}"),
+    prTitle: z.string().min(1).default("chore(release): v{{version}}"),
+    sync: z
+        .strictObject({
+            enabled: z.boolean().default(true),
+            maxAttempts: z.number().int().positive().default(5),
+        })
+        .optional(),
+});
+
+export const checkRequirementSchema = z.strictObject({
+    name: z.string().min(1),
+    allowSkipped: z.boolean().default(false),
+});
+
+export const taggingSchema = z.strictObject({
+    requiredChecks: z.array(checkRequirementSchema).default([]),
+    wait: z
+        .strictObject({
+            mode: z.enum(["poll", "ci-event"]).default("poll"),
+            timeoutSeconds: z.number().int().positive().default(3600),
+            intervalSeconds: z.number().int().positive().default(30),
+        })
+        .optional(),
+});
+
+export const publisherSchema = z
+    .object({
+        id: z.string().min(1),
+        adapter: z.string().min(1),
+        order: z.number().int().positive().optional(),
+    })
+    .catchall(z.unknown());
+
+export const publishSchema = z.strictObject({
+    enabled: z.boolean().default(false),
+    artifacts: z
+        .strictObject({
+            store: z.string().min(1).default("ci"),
+            dir: z.string().min(1).optional(),
+        })
+        .optional(),
+    checks: z
+        .strictObject({
+            previousRelease: z.boolean().default(true),
+            abandonmentFile: z.string().min(1).optional(),
+            retryWindowHours: z.number().int().positive().default(48),
+        })
+        .optional(),
+    verify: z.array(z.array(z.string().min(1)).min(1)).optional(),
+    after: z.array(z.array(z.string().min(1)).min(1)).optional(),
+    publishers: z.array(publisherSchema).optional(),
+});
+
+export const pluginOptionsSchema = z.record(z.string(), z.unknown());
+
+export const pluginReferenceSchema = z.union([
+    z.string().min(1),
+    z.strictObject({
+        id: z.string().min(1),
+        options: pluginOptionsSchema.optional(),
+    }),
+    z.record(z.string().min(1), pluginOptionsSchema),
+]);
+
+export const pluginsSchema = z
+    .union([z.array(pluginReferenceSchema), z.record(z.string().min(1), pluginOptionsSchema)])
+    .default([]);
+
+export const ciSchema = z.strictObject({
+    adapter: z.string().min(1),
+    node: z.string().min(1).optional(),
+    pin: z.enum(["sha", "tag"]).default("sha"),
+    hatsu: z
+        .strictObject({
+            version: z.string().min(1),
+            integrity: z.string().regex(/^sha(256|512)-[A-Za-z0-9+/]+={0,2}$/),
+        })
+        .optional(),
+    schedules: z
+        .strictObject({
+            releasePrSync: z.string().min(1).optional(),
+            tagReconcile: z.string().min(1).optional(),
+        })
+        .optional(),
+    workflows: z
+        .strictObject({
+            releasePr: z.string().min(1),
+            sync: z.string().min(1),
+            tag: z.string().min(1),
+            publish: z.string().min(1),
+        })
+        .optional(),
+    environments: z
+        .strictObject({
+            releasePr: z.string().min(1),
+            tag: z.string().min(1),
+            publish: z.string().min(1),
+        })
+        .optional(),
+    options: z.record(z.string(), z.unknown()).optional(),
+});
+
+export const hatsuConfigSchema = z.strictObject({
+    schemaVersion: z.literal(1).default(1),
+    repository: repositorySchema,
+    engine: engineSchema,
+    channels: z.array(channelSchema).min(1),
+    versioning: versioningSchema,
+    plugins: pluginsSchema,
+    releasePr: releasePrSchema.optional(),
+    tagging: taggingSchema.optional(),
+    publish: publishSchema.optional(),
+    ci: ciSchema.optional(),
+});
+export type HatsuConfig = z.infer<typeof hatsuConfigSchema>;

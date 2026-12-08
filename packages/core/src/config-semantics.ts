@@ -1,0 +1,135 @@
+import type { HatsuConfig, VersionGroup } from "@hatsu-js/schema";
+import { registryProblems } from "./channels.ts";
+import type { Problems } from "./problems.ts";
+
+function drivers(groups: Record<string, VersionGroup>): string[] {
+    return Object.entries(groups)
+        .filter(([, group]) => group.role === "driver")
+        .map(([name]) => name);
+}
+
+function pluginIds(plugins: unknown): string[] {
+    if (Array.isArray(plugins)) {
+        return plugins.flatMap((entry) => {
+            if (typeof entry === "string") return [entry];
+            if (entry && typeof entry === "object" && "id" in entry) {
+                return [String((entry as { id: unknown }).id)];
+            }
+            return Object.keys(entry as Record<string, unknown>);
+        });
+    }
+    if (plugins && typeof plugins === "object") return Object.keys(plugins);
+    return [];
+}
+
+function cycleProblems(groups: Record<string, VersionGroup>): Problems {
+    const state = new Map<string, "visiting" | "done">();
+    const problems: Problems = [];
+
+    const visit = (name: string, trail: string[]) => {
+        if (state.get(name) === "done") return;
+        if (state.get(name) === "visiting") {
+            problems.push(`after cycles through ${[...trail, name].join(" -> ")}`);
+            return;
+        }
+        state.set(name, "visiting");
+        for (const dependency of groups[name]?.after ?? []) {
+            if (!groups[dependency]) {
+                problems.push(`${name}: after names unknown group ${dependency}`);
+                continue;
+            }
+            visit(dependency, [...trail, name]);
+        }
+        state.set(name, "done");
+    };
+
+    for (const name of Object.keys(groups)) visit(name, []);
+    return problems;
+}
+
+/** Semantic checks for a resolved config; returns every problem rather than the first. */
+export function configProblems(config: HatsuConfig): Problems {
+    const problems: Problems = [...registryProblems(config.channels)];
+    const groups = config.versioning.groups;
+    const driverNames = drivers(groups);
+
+    if (driverNames.length === 0) problems.push("at least one driver group is required");
+
+    const paths = new Map<string, string>();
+    const tags = new Map<string, string>();
+    for (const [name, group] of Object.entries(groups)) {
+        if (group.role === "follower") {
+            if (!group.follows || groups[group.follows]?.role !== "driver") {
+                problems.push(`${name}: follows must name a driver`);
+            }
+            if (group.trigger) problems.push(`${name}: a follower must not declare a trigger`);
+            if (group.versionSource) {
+                problems.push(`${name}: a follower must not declare a version source`);
+            }
+            if (group.tag) problems.push(`${name}: a follower must not own a tag`);
+        } else {
+            if (!group.versionSource) problems.push(`${name}: a driver needs a version source`);
+            if (!group.trigger) problems.push(`${name}: a driver needs a trigger`);
+            if (!group.tag) problems.push(`${name}: a driver needs a tag template`);
+            else if (!group.tag.includes("{{version}}")) {
+                problems.push(`${name}: the tag template must contain {{version}}`);
+            }
+            if (group.tag) {
+                const other = tags.get(group.tag);
+                if (other) problems.push(`${name}: tag ${group.tag} is also owned by ${other}`);
+                else tags.set(group.tag, name);
+            }
+        }
+
+        for (const file of group.files) {
+            const owner = paths.get(file.path);
+            if (owner) problems.push(`${file.path} is owned by both ${owner} and ${name}`);
+            else paths.set(file.path, name);
+        }
+
+        for (const channel of group.channels ?? []) {
+            if (!config.channels.some((row) => row.name === channel)) {
+                problems.push(`${name}: unknown channel ${channel}`);
+            }
+        }
+    }
+    problems.push(...cycleProblems(groups));
+
+    const publishers = config.publish?.publishers ?? [];
+    const publisherIds = new Set<string>();
+    const orders = new Set<number>();
+    for (const publisher of publishers) {
+        if (publisherIds.has(publisher.id)) {
+            problems.push(`publisher id ${publisher.id} is not unique`);
+        }
+        publisherIds.add(publisher.id);
+        if (publisher.order !== undefined) {
+            if (orders.has(publisher.order)) {
+                problems.push(`publisher order ${publisher.order} is not unique`);
+            }
+            orders.add(publisher.order);
+        }
+    }
+    for (const channel of config.channels) {
+        for (const target of Object.keys(channel.targets)) {
+            if (!publisherIds.has(target)) {
+                problems.push(
+                    `${channel.name}: target ${target} has no configured publisher with that id`,
+                );
+            }
+        }
+    }
+
+    const checkNames = new Set<string>();
+    for (const check of config.tagging?.requiredChecks ?? []) {
+        if (checkNames.has(check.name)) {
+            problems.push(`required check ${check.name} is listed more than once`);
+        }
+        checkNames.add(check.name);
+    }
+
+    const ids = pluginIds(config.plugins);
+    if (new Set(ids).size !== ids.length) problems.push("plugin package ids must be unique");
+
+    return problems;
+}

@@ -1,0 +1,25 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://hatsu.dev/schemas/v1/hatsu.lock.schema.json",
+    "title": "Hatsu configuration lock",
+    "description": "The canonical, hashed form of hatsu.config.ts (or a static YAML/JSON config) that every phase executes.",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["schemaVersion", "source", "configHash", "config"],
+    "properties": {
+        "schemaVersion": { "const": 1 },
+        "source": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Repository path of the config that was resolved: hatsu.config.ts, .yaml, or .json."
+        },
+        "env": {
+            "type": "object",
+            "description": "Allowlisted HATSU_CONFIG_* values used during resolution; hashed with config.",
+            "propertyNames": { "pattern": "^HATSU_CONFIG_[A-Z0-9_]+$" },
+            "additionalProperties": { "type": "string" }
+        },
+        "configHash": { "type": "string", "pattern": "^sha256-[0-9a-f]{64}$" },
+        "config": { "$ref": "hatsu.schema.json" }
+    }
+}

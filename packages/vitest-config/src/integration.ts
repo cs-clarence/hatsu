@@ -1,0 +1,10 @@
+// Adapted from launchpad-kit/launchpad (Apache-2.0).
+import { defineProject } from "vitest/config";
+
+export default defineProject({
+    test: {
+        environment: "node",
+        include: ["src/**/__tests__/**/*.spec.ts"],
+        hookTimeout: 60_000,
+    },
+});

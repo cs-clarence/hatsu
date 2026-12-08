@@ -1,0 +1,87 @@
+# Tooling
+
+> **Keeping this up to date:** This doc describes the tools used in this repository today. Update it in the same PR whenever a runtime, task runner, generator, or CLI is added, changed, or removed.
+
+## Toolchain
+
+- **Node.js (v26 LTS)** — runtime for Hatsu (`node --version`; confirmed `v26.13.1` on this machine). Node is the runtime; Bun is used only as the package manager.
+- **Bun (1.4.4)** — package manager and workspace runner (`bun --version`; confirmed `1.4.4`), with a `catalog` in the root `package.json` and `workspace:^` for internal packages (`bun.lock`).
+- **Omni (`omni`)** — workspace task runner and projection manager (`omni --version`; confirmed `0.21.0`).
+    - `omni remote-sources install` — materialize pinned remote projections from `workspace.omni.yaml` into `.omni/sources/`.
+    - `omni projection sync` — symlink `swe-docs` (`docs/guidelines/`) and `swe-skills` (`.agents/skills/`).
+    - `omni ignore sync` — synchronize Omni-managed entries in `.gitignore`.
+
+## CLIs confirmed on this machine
+
+- **`git`** (`2.56.1`) — version control, bundle creation, and tag/ref operations.
+- **`gh`** (`2.106.1`) — GitHub CLI used by the GitHub forge adapter and release workflows.
+- **`cog`** (`7.0.0`) — Cocogitto CLI, the first `VersionEngine` target.
+- **`docker`** (`29.10.1`) — container builds and OCI registry operations (`docker buildx imagetools`).
+
+## Quality tools
+
+- **TypeScript 7** — type-checker (`bun run check:types`); configs in `packages/tsconfig`.
+- **`@typescript/typescript6`** — JS compiler API for `unplugin-dts`, which TypeScript 7 no longer ships.
+- **oxlint 1.97** — linter (`bun run check:lint`); config in `oxlint.config.ts`.
+- **oxfmt 0.82** — formatter (`bun run format`, `bun run check:format`); config in `oxfmt.config.ts`.
+- **Vitest 5.1** — test runner (`bun run test`); shared projects in `packages/vitest-config`.
+- **Vite 8.4** — bundler for packages that ship a build; shared config in `packages/vite-config`.
+- **zod 4** — schema and data modelling in `packages/schema`.
+- **commander 15 + `@commander-js/extra-typings`** — CLI in `apps/cli`.
+
+## Schema generation
+
+- `bun run schema:generate` — regenerate `docs/schemas/hatsu.schema.json` from the zod config schema with `z.toJSONSchema`, then format.
+- The committed JSON schema is generated; do not edit it by hand.
+- `bun run test` fails when the file differs from the generator output (`json-schema.spec.ts`).
+
+## Generate TypeScript projects
+
+New packages come from the local Omni generator; the rules are in
+[patterns/scaffolding.md](patterns/scaffolding.md).
+
+```sh
+omni gen run --name ts-package --output packages/my-package \
+  --use-defaults --value package_name=my-package \
+  --value release_group=core --value integration_test=false --save-session=false
+bun install
+bun run check:versions
+omni -i run check test build -p @hatsu-js/my-package
+```
+
+`release_group=core` adds the package to the core include list in `cog.toml`;
+`release_group=tooling` registers an independent package; `none` leaves release config
+unchanged. `bun run check:versions` verifies the chosen group and manifest versions.
+
+The generator is at `omni/generators/ts-package`, copied from launchpad-kit/launchpad and
+originally Pureform; its [README](../omni/generators/ts-package/README.md) records the
+provenance and the Hatsu adaptations.
+
+## Release configuration
+
+- `cog.toml` — adapted from launchpad-kit/launchpad. `core` is one version for the shipped
+  packages and `apps/**`; the shared `tsconfig`/`vite-config`/`vitest-config` packages and any
+  generator `tooling` package are independent. New packages are registered through the
+  generator's anchors.
+- `tooling/versions.ts` — Cocogitto's package bump hook rewrites the selected manifests and
+  refreshes `bun.lock`; `check` verifies all versions and group registration.
+- `bun run check:versions` — run the checker manually; it is not part of `bun run check` yet.
+
+## Omni workspace
+
+- `workspace.omni.yaml` — projects, local generator discovery, and projections.
+- `omni/generators/ts-package` — the TypeScript package generator.
+- `omni/presets` — shared project presets (`ts`, `ts-vite-lib`, `ts-vite-app`, `ts-vite-script`, `ts-vite-test`).
+
+## Workspace packages
+
+- `packages/tsconfig` — shared `tsconfig` bases (`base.json`, `node.json`, `types.json`, `with-paths.json`).
+- `packages/vitest-config` — shared Vitest projects (`unit`, `integration`, `component`, `e2e`, `service`).
+- `packages/vite-config` — shared Vite build config for libraries, apps, scripts, and tests.
+- `packages/schema` — zod schemas and inferred types for `hatsu.config.ts` and the resolved lock.
+- `packages/config` — `defineConfig` and the deep-merge contract used by presets.
+- `packages/presets` — pure config presets (`nodeLibrary`, `nodeMonorepo`, `githubActions`).
+- `packages/plugin-api` — port interfaces, `HatsuPlugin`, and the plugin API version.
+- `packages/manifest-sync` — built-in `ManifestSync`: JSON/JSONC/YAML/TOML versions, regex patterns, lockfile refresh.
+- `packages/core` — pure release policy; no I/O; may use trusted, pinned libraries.
+- `apps/cli` — the `hatsu` command; runs from source with `node apps/cli/src/index.ts` (Node 26 strips types).

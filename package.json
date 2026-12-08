@@ -1,0 +1,60 @@
+{
+    "name": "@hatsu-js/root",
+    "version": "0.0.0",
+    "private": true,
+    "license": "Apache-2.0",
+    "workspaces": [
+        "packages/*",
+        "apps/*",
+        "tests/*"
+    ],
+    "type": "module",
+    "scripts": {
+        "build": "bun run --filter '*' build",
+        "check": "bun run check:types && bun run check:lint && bun run check:format",
+        "check:types": "tsc -p tsconfig.tooling.json && bun run --filter '*' check:types",
+        "check:lint": "oxlint",
+        "check:format": "oxfmt --check .",
+        "format": "oxfmt .",
+        "schema:generate": "bun run --filter '@hatsu-js/schema' schema:generate && bun run format",
+        "test": "vitest run",
+        "test:watch": "vitest",
+        "check:versions": "bun tooling/versions.ts check"
+    },
+    "devDependencies": {
+        "@hatsu-js/tsconfig": "workspace:^",
+        "@types/node": "catalog:",
+        "@typescript/typescript6": "catalog:",
+        "comment-json": "catalog:",
+        "oxfmt": "catalog:",
+        "oxlint": "catalog:",
+        "smol-toml": "catalog:",
+        "typescript": "catalog:",
+        "vite": "catalog:",
+        "vitest": "catalog:"
+    },
+    "engines": {
+        "bun": ">=1.4",
+        "node": ">=26"
+    },
+    "packageManager": "bun@1.4.4",
+    "catalog": {
+        "@commander-js/extra-typings": "15.1.0",
+        "@types/node": "26.6.11",
+        "@typescript/typescript6": "6.0.2",
+        "commander": "15.1.0",
+        "oxfmt": "0.82.0",
+        "oxlint": "1.97.0",
+        "typescript": "7.0.2",
+        "unplugin-dts": "1.1.2",
+        "vite": "8.4.1",
+        "vitest": "5.1.2",
+        "zod": "4.6.7",
+        "@omni-oss/system-interface": "0.2.0",
+        "comment-json": "5.0.0",
+        "yaml": "2.9.1",
+        "smol-toml": "1.9.1",
+        "picomatch": "4.0.7",
+        "@types/picomatch": "4.0.3"
+    }
+}

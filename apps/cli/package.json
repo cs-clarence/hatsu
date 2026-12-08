@@ -1,0 +1,27 @@
+{
+    "name": "@hatsu-js/cli",
+    "version": "0.0.0",
+    "private": true,
+    "bin": {
+        "hatsu": "./dist/cli.mjs"
+    },
+    "type": "module",
+    "scripts": {
+        "build": "vite build",
+        "check:types": "tsc --noEmit -p tsconfig.json",
+        "test:unit": "vitest run --config vitest.config.unit.ts"
+    },
+    "dependencies": {
+        "@commander-js/extra-typings": "catalog:",
+        "commander": "catalog:"
+    },
+    "devDependencies": {
+        "@hatsu-js/tsconfig": "workspace:^",
+        "@hatsu-js/vite-config": "workspace:^",
+        "@hatsu-js/vitest-config": "workspace:^",
+        "@types/node": "catalog:",
+        "typescript": "catalog:",
+        "vite": "catalog:",
+        "vitest": "catalog:"
+    }
+}

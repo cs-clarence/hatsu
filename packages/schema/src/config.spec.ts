@@ -1,0 +1,213 @@
+import { describe, expect, it } from "vitest";
+import {
+    channelSchema,
+    ciSchema,
+    hatsuConfigSchema,
+    publishSchema,
+    taggingSchema,
+    triggerSchema,
+    versionGroupSchema,
+} from "./config.ts";
+
+describe("config schema", () => {
+    it("accepts a minimal config and applies defaults", () => {
+        const parsed = hatsuConfigSchema.parse({
+            repository: { forge: "github", owner: "acme", name: "widget" },
+            engine: { adapter: "cocogitto" },
+            channels: [
+                {
+                    name: "stable",
+                    rank: 1,
+                    preRelease: null,
+                    supports: ["major", "minor", "patch"],
+                    targets: { npm: { tag: "latest" } },
+                },
+            ],
+            versioning: {
+                groups: {
+                    default: {
+                        files: [{ path: "package.json", kind: "manifest" }],
+                    },
+                },
+            },
+        });
+
+        expect(parsed.schemaVersion).toBe(1);
+        expect(parsed.repository.baseBranch).toBe("main");
+        expect(parsed.channels[0]?.targets.npm?.exact).toBe(true);
+    });
+
+    it("rejects a channel name that is not lowercase letters", () => {
+        const result = channelSchema.safeParse({
+            name: "RC",
+            rank: 1,
+            preRelease: null,
+            supports: ["patch"],
+            targets: { npm: {} },
+        });
+
+        expect(result.success).toBe(false);
+    });
+
+    it("requires a refresh command for a lockfile", () => {
+        const result = hatsuConfigSchema.safeParse({
+            repository: { forge: "github", owner: "acme", name: "widget" },
+            engine: { adapter: "cocogitto" },
+            channels: [
+                {
+                    name: "stable",
+                    rank: 1,
+                    preRelease: null,
+                    supports: ["patch"],
+                    targets: { npm: {} },
+                },
+            ],
+            versioning: {
+                groups: { default: { files: [{ path: "package-lock.json", kind: "lockfile" }] } },
+            },
+        });
+
+        expect(result.success).toBe(false);
+    });
+
+    it("defaults checks to fail-closed and wait to polling", () => {
+        const parsed = taggingSchema.parse({
+            requiredChecks: [{ name: "CI Passed" }],
+            wait: {},
+        });
+
+        expect(parsed.requiredChecks[0]?.allowSkipped).toBe(false);
+        expect(parsed.wait?.mode).toBe("poll");
+        expect(parsed.wait?.timeoutSeconds).toBe(3600);
+    });
+
+    it("accepts the ci-event wait mode", () => {
+        const parsed = taggingSchema.parse({
+            wait: { mode: "ci-event", timeoutSeconds: 7200, intervalSeconds: 60 },
+        });
+
+        expect(parsed.wait?.mode).toBe("ci-event");
+        expect(parsed.wait?.timeoutSeconds).toBe(7200);
+    });
+
+    it("accepts plugin packages as strings, maps, and canonical entries", () => {
+        const parsed = hatsuConfigSchema.parse({
+            repository: { forge: "github", owner: "acme", name: "widget" },
+            engine: { adapter: "cocogitto" },
+            channels: [
+                {
+                    name: "stable",
+                    rank: 1,
+                    preRelease: null,
+                    supports: ["major", "minor", "patch"],
+                    targets: { npm: { tag: "latest" } },
+                },
+            ],
+            versioning: {
+                groups: { default: { files: [{ path: "package.json", kind: "manifest" }] } },
+            },
+            plugins: [
+                "@acme/hatsu-registries",
+                { "@acme/hatsu-cloud": { region: "eu" } },
+                { id: "@acme/hatsu-extra", options: { flag: true } },
+            ],
+        });
+
+        expect(parsed.plugins).toHaveLength(3);
+    });
+
+    it("accepts a plugin object map as the whole plugins value", () => {
+        const parsed = hatsuConfigSchema.parse({
+            repository: { forge: "github", owner: "acme", name: "widget" },
+            engine: { adapter: "cocogitto" },
+            channels: [
+                {
+                    name: "stable",
+                    rank: 1,
+                    preRelease: null,
+                    supports: ["major", "minor", "patch"],
+                    targets: { npm: { tag: "latest" } },
+                },
+            ],
+            versioning: {
+                groups: { default: { files: [{ path: "package.json", kind: "manifest" }] } },
+            },
+            plugins: {
+                "@acme/hatsu-cloud": { region: "eu" },
+                "@acme/hatsu-registries": {},
+            },
+        });
+
+        expect(parsed.plugins).toEqual({
+            "@acme/hatsu-cloud": { region: "eu" },
+            "@acme/hatsu-registries": {},
+        });
+    });
+
+    it("infers the group role when it is omitted", () => {
+        const driver = versionGroupSchema.parse({
+            files: [{ path: "package.json", kind: "manifest" }],
+        });
+        const follower = versionGroupSchema.parse({
+            follows: "core",
+            files: [{ path: "packages/tsconfig/package.json", kind: "manifest" }],
+        });
+
+        expect(driver.role).toBe("driver");
+        expect(follower.role).toBe("follower");
+    });
+
+    it("rejects role-specific fields on the wrong group branch", () => {
+        const files = [{ path: "package.json", kind: "manifest" as const }];
+
+        expect(
+            versionGroupSchema.safeParse({
+                role: "follower",
+                follows: "core",
+                trigger: { from: "manual" },
+                files,
+            }).success,
+        ).toBe(false);
+        expect(
+            versionGroupSchema.safeParse({
+                role: "follower",
+                follows: "core",
+                tag: "v{{version}}",
+                files,
+            }).success,
+        ).toBe(false);
+        expect(
+            versionGroupSchema.safeParse({ role: "driver", follows: "core", files }).success,
+        ).toBe(false);
+    });
+
+    it("rejects trigger fields that do not belong to the chosen kind", () => {
+        expect(triggerSchema.safeParse({ from: "manual", include: ["**"] }).success).toBe(false);
+        expect(triggerSchema.safeParse({ from: "paths", depth: "self" }).success).toBe(false);
+        expect(triggerSchema.safeParse({ from: "paths", include: ["**"] }).success).toBe(true);
+    });
+
+    it("accepts a changelog scope", () => {
+        const group = versionGroupSchema.parse({
+            files: [{ path: "package.json", kind: "manifest" }],
+            changelog: { path: "CHANGELOG.md", scope: ["src/**"] },
+        });
+
+        expect(group.changelog?.scope).toEqual(["src/**"]);
+    });
+
+    it("accepts the Hatsu bootstrap pin and publish hooks", () => {
+        const ci = ciSchema.parse({
+            adapter: "github-actions",
+            hatsu: { version: "0.1.0", integrity: "sha512-abc123" },
+        });
+        const publish = publishSchema.parse({
+            checks: {},
+            after: [["gh", "workflow", "run", "release-assets.yaml"]],
+        });
+
+        expect(ci.hatsu?.version).toBe("0.1.0");
+        expect(publish.checks?.retryWindowHours).toBe(48);
+        expect(publish.after?.[0]).toEqual(["gh", "workflow", "run", "release-assets.yaml"]);
+    });
+});

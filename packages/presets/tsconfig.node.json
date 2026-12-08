@@ -1,0 +1,4 @@
+{
+    "extends": ["@hatsu-js/tsconfig/node.json"],
+    "include": ["vite.config.ts", "vitest.config.unit.ts"]
+}

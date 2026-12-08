@@ -1,0 +1,40 @@
+{
+    "name": "@hatsu-js/core",
+    "version": "0.0.0",
+    "private": true,
+    "description": "Pure release policy decisions with no I/O",
+    "license": "Apache-2.0",
+    "type": "module",
+    "exports": {
+        ".": {
+            "types": "./src/index.ts",
+            "import": {
+                "development": "./src/index.ts",
+                "default": "./src/index.ts"
+            },
+            "require": {
+                "development": "./src/index.ts",
+                "default": "./src/index.ts"
+            }
+        }
+    },
+    "scripts": {
+        "build": "vite build",
+        "check:types": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json",
+        "test:unit": "vitest run --config vitest.config.unit.ts"
+    },
+    "dependencies": {
+        "picomatch": "catalog:"
+    },
+    "devDependencies": {
+        "@hatsu-js/schema": "workspace:^",
+        "@hatsu-js/tsconfig": "workspace:^",
+        "@hatsu-js/vite-config": "workspace:^",
+        "@hatsu-js/vitest-config": "workspace:^",
+        "@types/node": "catalog:",
+        "@types/picomatch": "catalog:",
+        "typescript": "catalog:",
+        "vite": "catalog:",
+        "vitest": "catalog:"
+    }
+}

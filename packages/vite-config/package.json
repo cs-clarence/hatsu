@@ -1,0 +1,21 @@
+{
+    "name": "@hatsu-js/vite-config",
+    "version": "0.0.0",
+    "private": true,
+    "type": "module",
+    "exports": {
+        "./*": "./src/*.ts"
+    },
+    "scripts": {
+        "check:types": "tsc --noEmit -p tsconfig.json"
+    },
+    "dependencies": {
+        "unplugin-dts": "catalog:",
+        "vite": "catalog:"
+    },
+    "devDependencies": {
+        "@hatsu-js/tsconfig": "workspace:^",
+        "@types/node": "catalog:",
+        "typescript": "catalog:"
+    }
+}
