@@ -24,7 +24,10 @@
         "test:unit": "vitest run --config vitest.config.unit.ts"
     },
     "dependencies": {
-        "@hatsu-js/schema": "workspace:^"
+        "@hatsu-js/core": "workspace:^",
+        "@hatsu-js/schema": "workspace:^",
+        "@omni-oss/system-interface": "catalog:",
+        "yaml": "catalog:"
     },
     "devDependencies": {
         "@hatsu-js/tsconfig": "workspace:^",

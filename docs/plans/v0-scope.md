@@ -108,7 +108,7 @@ which is why M4 tests it before M6 publishes anything.
 ## Status
 
 - Done: architecture, config, versioning, and boundary design (docs); M0 scaffold; M1 core
-  policy decisions; M2 config schema, merge, presets, config semantics; `manifest-sync`.
-- In progress: M2 resolver and lock.
-- Blocked on: `git init` and the remote.
+  policy decisions; M2 config schema, merge, presets, config semantics, JCS lock, resolver, and
+  `hatsu config resolve|check|validate`; `manifest-sync`.
+- In progress: M3 local adapters and `hatsu plan`.
 - Detailed slices and per-item status: [v0-build.md](v0-build.md).

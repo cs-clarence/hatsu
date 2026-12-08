@@ -237,7 +237,7 @@ interface CiWorkflow {
 }
 ```
 
-`generate` turns the resolved config into the privilege-split pipelines (permissions default-deny, approval environments, SHA-pinned actions, no `${{ }}` interpolation inside `run:`). Credentialed jobs run the `ci.hatsu` pinned bundle; the workflow verifies its SRI before use. `check` proves the committed files still match the config and still satisfy the security invariants — the generalized form of Launchpad's `ci.spec.ts` / `release.spec.ts` / `release-pr.spec.ts`. When `tagging.wait.mode` is `ci-event`, `generate` also emits the completion trigger (GitHub `workflow_run`) with a base-branch-only filter, and `check` proves a `pull_request` run cannot fire the credentialed tag job.
+`generate` turns the resolved config into the privilege-split pipelines (permissions default-deny, approval environments, SHA-pinned actions, no `${{ }}` interpolation inside `run:`). Credentialed jobs run the `ci.cli` pinned bundle; the workflow verifies its SRI before use. `check` proves the committed files still match the config and still satisfy the security invariants — the generalized form of Launchpad's `ci.spec.ts` / `release.spec.ts` / `release-pr.spec.ts`. When `tagging.wait.mode` is `ci-event`, `generate` also emits the completion trigger (GitHub `workflow_run`) with a base-branch-only filter, and `check` proves a `pull_request` run cannot fire the credentialed tag job.
 
 ### 4.6 The second crossing contract: channel targets
 

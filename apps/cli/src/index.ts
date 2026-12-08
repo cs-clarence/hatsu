@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { pathToFileURL } from "node:url";
 import { Command } from "@commander-js/extra-typings";
+import { runConfigCommand } from "./config.ts";
 
 export function buildProgram(): Command {
     const program = new Command()
@@ -13,11 +14,13 @@ export function buildProgram(): Command {
         .command("config")
         .description("Resolve, check, or validate hatsu.config.ts")
         .argument("<action>", "resolve, check, or validate")
-        .action((action) => {
+        .option("--out <path>", "lock output path (resolve)")
+        .option("--local", "merge hatsu.config.local.ts (resolve with --out)")
+        .action(async (action, options) => {
             if (action !== "resolve" && action !== "check" && action !== "validate") {
                 program.error(`unknown config action: ${action}`);
             }
-            console.log(`hatsu config ${action}: not implemented yet`);
+            await runConfigCommand(program, action, options);
         });
 
     return program;

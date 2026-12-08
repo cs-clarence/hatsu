@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
     channelSchema,
     ciSchema,
-    hatsuConfigSchema,
+    configSchema,
     publishSchema,
     taggingSchema,
     triggerSchema,
@@ -11,7 +11,7 @@ import {
 
 describe("config schema", () => {
     it("accepts a minimal config and applies defaults", () => {
-        const parsed = hatsuConfigSchema.parse({
+        const parsed = configSchema.parse({
             repository: { forge: "github", owner: "acme", name: "widget" },
             engine: { adapter: "cocogitto" },
             channels: [
@@ -50,7 +50,7 @@ describe("config schema", () => {
     });
 
     it("requires a refresh command for a lockfile", () => {
-        const result = hatsuConfigSchema.safeParse({
+        const result = configSchema.safeParse({
             repository: { forge: "github", owner: "acme", name: "widget" },
             engine: { adapter: "cocogitto" },
             channels: [
@@ -91,7 +91,7 @@ describe("config schema", () => {
     });
 
     it("accepts plugin packages as strings, maps, and canonical entries", () => {
-        const parsed = hatsuConfigSchema.parse({
+        const parsed = configSchema.parse({
             repository: { forge: "github", owner: "acme", name: "widget" },
             engine: { adapter: "cocogitto" },
             channels: [
@@ -117,7 +117,7 @@ describe("config schema", () => {
     });
 
     it("accepts a plugin object map as the whole plugins value", () => {
-        const parsed = hatsuConfigSchema.parse({
+        const parsed = configSchema.parse({
             repository: { forge: "github", owner: "acme", name: "widget" },
             engine: { adapter: "cocogitto" },
             channels: [
@@ -196,17 +196,17 @@ describe("config schema", () => {
         expect(group.changelog?.scope).toEqual(["src/**"]);
     });
 
-    it("accepts the Hatsu bootstrap pin and publish hooks", () => {
+    it("accepts the CLI bootstrap pin and publish hooks", () => {
         const ci = ciSchema.parse({
             adapter: "github-actions",
-            hatsu: { version: "0.1.0", integrity: "sha512-abc123" },
+            cli: { version: "0.1.0", integrity: "sha512-abc123" },
         });
         const publish = publishSchema.parse({
             checks: {},
             after: [["gh", "workflow", "run", "release-assets.yaml"]],
         });
 
-        expect(ci.hatsu?.version).toBe("0.1.0");
+        expect(ci.cli?.version).toBe("0.1.0");
         expect(publish.checks?.retryWindowHours).toBe(48);
         expect(publish.after?.[0]).toEqual(["gh", "workflow", "run", "release-assets.yaml"]);
     });

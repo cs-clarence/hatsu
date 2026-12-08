@@ -5,6 +5,8 @@
     "": {
       "name": "@hatsu-js/root",
       "devDependencies": {
+        "@hatsu-js/config": "workspace:^",
+        "@hatsu-js/presets": "workspace:^",
         "@hatsu-js/tsconfig": "workspace:^",
         "@types/node": "catalog:",
         "@typescript/typescript6": "catalog:",
@@ -25,6 +27,8 @@
       },
       "dependencies": {
         "@commander-js/extra-typings": "catalog:",
+        "@hatsu-js/config": "workspace:^",
+        "@hatsu-js/core": "workspace:^",
         "commander": "catalog:",
       },
       "devDependencies": {
@@ -41,7 +45,10 @@
       "name": "@hatsu-js/config",
       "version": "0.0.0",
       "dependencies": {
+        "@hatsu-js/core": "workspace:^",
         "@hatsu-js/schema": "workspace:^",
+        "@omni-oss/system-interface": "catalog:",
+        "yaml": "catalog:",
       },
       "devDependencies": {
         "@hatsu-js/tsconfig": "workspace:^",

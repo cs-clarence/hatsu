@@ -13,6 +13,8 @@
     },
     "dependencies": {
         "@commander-js/extra-typings": "catalog:",
+        "@hatsu-js/config": "workspace:^",
+        "@hatsu-js/core": "workspace:^",
         "commander": "catalog:"
     },
     "devDependencies": {

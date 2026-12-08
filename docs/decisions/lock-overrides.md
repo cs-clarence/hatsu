@@ -6,14 +6,14 @@ Status: accepted
 ## Context
 
 `hatsu.config.ts` is lowered to a committed lock. Two inputs could make the lock differ by
-machine: the `HATSU_CONFIG_*` allowlist and a git-ignored `hatsu.config.local.ts`. The first is
+machine: the `RELEASE_CONFIG_*` allowlist and a git-ignored `hatsu.config.local.ts`. The first is
 part of the policy and must be auditable; the second is a developer convenience and must not
 enter the artifact CI executes. Recording local overrides in the committed lock would either
 leak machine-specific values or make the hash fail on every CI run.
 
 ## Decision
 
-- The lock records allowlisted `HATSU_CONFIG_*` values in a top-level `env` map.
+- The lock records allowlisted `RELEASE_CONFIG_*` values in a top-level `env` map.
 - `configHash` is SHA-256 over canonical `{ config, env }`, so a changed environment changes
   the lock and is reviewable.
 - `hatsu.config.local.ts` is merged only by `hatsu config resolve --local --out <path>`.
@@ -25,7 +25,7 @@ leak machine-specific values or make the hash fail on every CI run.
 
 - The committed lock is machine-independent and safe to review and execute in CI.
 - Local experimentation still works, against a separate output path.
-- A changed `HATSU_CONFIG_*` value is a visible lock diff, not an invisible environment
+- A changed `RELEASE_CONFIG_*` value is a visible lock diff, not an invisible environment
   difference.
 - Supporting local overrides in CI would require a new, explicit decision; it is not a
   silent fallback.

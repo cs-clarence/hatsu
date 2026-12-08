@@ -23,7 +23,7 @@ hatsu.config.ts --resolve (untrusted)--> hatsu.config.lock.json --read--> every 
 ```
 
 - `hatsu config resolve` evaluates the config to canonical JSON, hashes it, and writes
-  `hatsu.config.lock.json`. The lock records the allowlisted `HATSU_CONFIG_*` values in
+  `hatsu.config.lock.json`. The lock records the allowlisted `RELEASE_CONFIG_*` values in
   `env`, and the hash covers `{ config, env }`.
 - Credentialed commands read the lock and fail when it is missing, stale, or invalid.
   They never evaluate a `.ts` file.
@@ -34,7 +34,7 @@ hatsu.config.ts --resolve (untrusted)--> hatsu.config.lock.json --read--> every 
 
 Determinism is required for the hash to mean anything: the config is a pure function of
 the repository tree — no network, no clock, no `process.env` beyond a recorded
-`HATSU_CONFIG_*` allowlist — and the resolved value is JSON-serializable, so hooks are
+`RELEASE_CONFIG_*` allowlist — and the resolved value is JSON-serializable, so hooks are
 command arrays rather than closures. Erasable TypeScript syntax only, because Node strips
 types rather than transpiling.
 
@@ -43,6 +43,6 @@ types rather than transpiling.
 - Composition, presets, and type checking at authoring time.
 - Credentialed jobs keep executing zero repository code; the lock is the reviewed artifact.
 - The committed lock is machine-independent: local overrides cannot leak into CI, and a
-  changed `HATSU_CONFIG_*` value invalidates the hash.
+  changed `RELEASE_CONFIG_*` value invalidates the hash.
 - `.ts` configs need a resolver step in CI, which `hatsu ci generate` wires in.
 - A stale lock is a hard failure, never a silent fallback to the source.

@@ -217,7 +217,7 @@ export const ciSchema = z.strictObject({
     adapter: z.string().min(1),
     node: z.string().min(1).optional(),
     pin: z.enum(["sha", "tag"]).default("sha"),
-    hatsu: z
+    cli: z
         .strictObject({
             version: z.string().min(1),
             integrity: z.string().regex(/^sha(256|512)-[A-Za-z0-9+/]+={0,2}$/),
@@ -247,7 +247,7 @@ export const ciSchema = z.strictObject({
     options: z.record(z.string(), z.unknown()).optional(),
 });
 
-export const hatsuConfigSchema = z.strictObject({
+export const configSchema = z.strictObject({
     schemaVersion: z.literal(1).default(1),
     repository: repositorySchema,
     engine: engineSchema,
@@ -259,4 +259,4 @@ export const hatsuConfigSchema = z.strictObject({
     publish: publishSchema.optional(),
     ci: ciSchema.optional(),
 });
-export type HatsuConfig = z.infer<typeof hatsuConfigSchema>;
+export type ReleaseConfig = z.infer<typeof configSchema>;

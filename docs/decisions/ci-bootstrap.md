@@ -11,7 +11,7 @@ repositories need to trigger an existing workflow after publish. A tag created w
 
 ## Decision
 
-- **Hatsu bootstrap pin.** `ci.hatsu: { version, integrity }` records the CLI version and SRI.
+- **Hatsu bootstrap pin.** `ci.cli: { version, integrity }` records the CLI version and SRI.
   Generated workflows download the pinned single-file CLI bundle, verify the integrity, and run
   it with Node. The lock records the pin; `ci check` proves the workflow uses it. No repository
   install and no package-manager install are needed for Hatsu itself.

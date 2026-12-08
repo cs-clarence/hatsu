@@ -39,7 +39,7 @@ environments). If a field only makes sense on GitHub, it is not policy yet.
 Config is a pure function of the repository tree:
 
 - No network, no clock.
-- No `process.env`, except an explicit `HATSU_CONFIG_*` allowlist whose values are recorded
+- No `process.env`, except an explicit `RELEASE_CONFIG_*` allowlist whose values are recorded
   in the lock's `env` map and hashed with the config.
 - Local file reads (workspaces, manifests) are allowed and expected.
 - The resolved value is JSON-serializable. A function, class instance, or `Symbol` in the
@@ -389,7 +389,7 @@ file exists, so CI never depends on it.
 ```
 
 - `configHash` is SHA-256 over RFC 8785 (JCS) canonical JSON of `{ config, env }`.
-- `env` records the allowlisted `HATSU_CONFIG_*` values used during resolution; it is part
+- `env` records the allowlisted `RELEASE_CONFIG_*` values used during resolution; it is part
   of the hash, so a changed environment changes the lock.
 - `source` records which file was resolved, so the lock is auditable for any source.
 - `plugins` is normalized to `[{ id, options }]` in the lock, whichever source form was used.
@@ -499,9 +499,9 @@ heals missed events.
 - `after` — argv command arrays run after `post-verify` in the credentialed publish job, e.g.
   `[["gh", "workflow", "run", "release-assets.yaml"]]`. A dry run prints them without running.
 
-### `ci.hatsu`
+### `ci.cli`
 
-`ci.hatsu: { version, integrity }` pins the Hatsu CLI used by generated workflows. The workflow
+`ci.cli: { version, integrity }` pins the Hatsu CLI used by generated workflows. The workflow
 downloads that single-file bundle, verifies the SRI, and runs it with Node; it does not install
 the repository or Hatsu through the package manager. `ci check` verifies the pin matches the
 lock.
@@ -547,7 +547,7 @@ these specs; the config never repeats the allowlist and the adapter never decide
    internal dependency graph; `fallbackTag` collides with no channel tag.
 6. **Abandonment** — the file, if present, holds unique stable SemVers with reasons, each tagged.
 7. **Lock** — `configHash` recomputes over `{ config, env }`; `config` validates; `source`
-   exists; `env` keys match `^HATSU_CONFIG_`. A local override file present in CI is a failure.
+   exists; `env` keys match `^RELEASE_CONFIG_`. A local override file present in CI is a failure.
 8. **Checks** — required check names are unique and non-empty; `wait.intervalSeconds` is less
    than `wait.timeoutSeconds`; `wait.mode: ci-event` requires a CI adapter that can emit a
    completion trigger and a `ci.schedules.tagReconcile` backstop.

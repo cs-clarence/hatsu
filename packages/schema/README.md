@@ -7,8 +7,10 @@ JSON Schema is generated, never hand-edited:
 bun run schema:generate
 ```
 
-`src/config.ts` is the source of truth. `src/json-schema.ts` converts it with
-`z.toJSONSchema`; `json-schema.spec.ts` fails when `docs/schemas/hatsu.schema.json` drifts.
+`src/config.ts` is the source of truth for the config; `src/lock.ts` defines the lock wrapper
+(`schemaVersion`, `source`, `env`, `configHash`, `config`). `src/json-schema.ts` converts the
+config with `z.toJSONSchema`; `json-schema.spec.ts` fails when
+`docs/schemas/hatsu.schema.json` drifts.
 
 ## Tasks
 

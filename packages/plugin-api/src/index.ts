@@ -1,11 +1,11 @@
 import type { PublishPlanEntry, TargetState } from "@hatsu-js/core";
-import type { Channel, HatsuConfig, VersionGroup } from "@hatsu-js/schema";
+import type { Channel, ReleaseConfig, VersionGroup } from "@hatsu-js/schema";
 
 export const PLUGIN_API_VERSION = 1;
 export type PluginApiVersion = typeof PLUGIN_API_VERSION;
 
 export interface EngineContext {
-    readonly config: HatsuConfig;
+    readonly config: ReleaseConfig;
     readonly line: string;
     readonly cwd?: string;
 }
@@ -152,7 +152,7 @@ export interface ArtifactStore {
 }
 
 export interface PublishContext {
-    readonly config: HatsuConfig;
+    readonly config: ReleaseConfig;
     readonly line: string;
     readonly tag: string;
     readonly version: string;
@@ -217,8 +217,8 @@ export interface WorkflowProblem {
 
 export interface CiWorkflow {
     readonly id: string;
-    generate(config: HatsuConfig): Promise<GeneratedFile[]>;
-    check(config: HatsuConfig): Promise<WorkflowProblem[]>;
+    generate(config: ReleaseConfig): Promise<GeneratedFile[]>;
+    check(config: ReleaseConfig): Promise<WorkflowProblem[]>;
 }
 
 export interface Ci {
@@ -231,7 +231,7 @@ export interface Runtime {
     sleep(milliseconds: number): Promise<void>;
 }
 
-export interface HatsuPlugin {
+export interface Plugin {
     readonly id: string;
     readonly apiVersion: PluginApiVersion;
     readonly options?: Record<string, unknown>;
@@ -244,4 +244,4 @@ export interface HatsuPlugin {
     };
 }
 
-export type PluginFactory = (options?: Record<string, unknown>) => HatsuPlugin;
+export type PluginFactory = (options?: Record<string, unknown>) => Plugin;

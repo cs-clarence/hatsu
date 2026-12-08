@@ -22,6 +22,8 @@
         "check:versions": "bun tooling/versions.ts check"
     },
     "devDependencies": {
+        "@hatsu-js/config": "workspace:^",
+        "@hatsu-js/presets": "workspace:^",
         "@hatsu-js/tsconfig": "workspace:^",
         "@types/node": "catalog:",
         "@typescript/typescript6": "catalog:",

@@ -1,4 +1,4 @@
-import type { HatsuConfig, VersionGroup } from "@hatsu-js/schema";
+import type { ReleaseConfig, VersionGroup } from "@hatsu-js/schema";
 import { registryProblems } from "./channels.ts";
 import type { Problems } from "./problems.ts";
 
@@ -48,7 +48,7 @@ function cycleProblems(groups: Record<string, VersionGroup>): Problems {
 }
 
 /** Semantic checks for a resolved config; returns every problem rather than the first. */
-export function configProblems(config: HatsuConfig): Problems {
+export function configProblems(config: ReleaseConfig): Problems {
     const problems: Problems = [...registryProblems(config.channels)];
     const groups = config.versioning.groups;
     const driverNames = drivers(groups);

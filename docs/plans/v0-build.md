@@ -10,7 +10,7 @@
 
 - Bun 1.4.4 package manager, Node 26 runtime, TypeScript 7, Vite 8, Vitest 5, oxfmt/oxlint.
 - Root scripts: `bun run check`, `bun run test`, `bun run build`, `bun run schema:generate`.
-- `bun run check` passes; `bun run test` is **118 tests across 21 files**; every library package
+- `bun run check` passes; `bun run test` is **130 tests across 23 files**; every library package
   builds.
 - The repository is not yet `git init`'d and has no remote.
 
@@ -74,7 +74,7 @@ exists but is not wired; `[ ]` not started.
 | Changelog scope        | S3/S4     | `changelog.scope`, default group directories — [release-data](../decisions/release-data.md)           |
 | Bundle envelope        | S4        | Sidecar `hatsu.bundle.json`; `push` re-validates — [release-data](../decisions/release-data.md)       |
 | Lockfile rule          | S4        | Path allowlist + same commit — [release-data](../decisions/release-data.md)                           |
-| Hatsu bootstrap        | S6        | `ci.hatsu: { version, integrity }` — [ci-bootstrap](../decisions/ci-bootstrap.md)                     |
+| Hatsu bootstrap        | S6        | `ci.cli: { version, integrity }` — [ci-bootstrap](../decisions/ci-bootstrap.md)                       |
 | Post-publish dispatch  | S6        | `publish.after` argv commands — [ci-bootstrap](../decisions/ci-bootstrap.md)                          |
 | Publish retry / ledger | S7        | 48h default; `{ version, reason }` — [publish-retry](../decisions/publish-retry.md)                   |
 | Per-line checks        | post-v0   | Global list in v0                                                                                     |
@@ -85,7 +85,7 @@ exists but is not wired; `[ ]` not started.
 ### S0 — Scaffold and shared contracts (done)
 
 **Outcome:** a reproducible workspace, schema, pure policy core, shared config packages, and the
-first adapter. **Verification:** `bun run check`, `bun run test`, `bun run build`; 118 tests.
+first adapter. **Verification:** `bun run check`, `bun run test`, `bun run build`; current 130 tests.
 
 ### S1 — Finish the core decisions
 
@@ -110,7 +110,7 @@ adapters have complete contracts to call.
 (`bump-shape.ts`), `PublishPlan` (`publish-policy.ts`), `CiVerdict` (`ci-verdict.ts`),
 completeness/abandonment, config semantics.
 
-**Status:** done. **Verification:** 118 tests across 21 files.
+**Status:** done. **Verification:** 130 tests across 23 files.
 
 ### S2 — Config resolver and lock
 
@@ -118,21 +118,20 @@ completeness/abandonment, config semantics.
 
 **Work:**
 
-- `[ ]` `packages/schema/src/lock.ts` — zod lock schema (`schemaVersion`, `source`, `env`,
+- `[done]` `packages/schema/src/lock.ts` — zod lock schema (`schemaVersion`, `source`, `env`,
   `configHash`, `config`, normalized `plugins`).
-- `[ ]` `packages/config/src/resolver.ts` — discover exactly one source; load `.ts` via Node type
+- `[done]` `packages/config/src/resolver.ts` — discover exactly one source; load `.ts` via Node type
   stripping, or parse YAML/JSON; merge via `defineConfig`; validate with `hatsuConfigSchema` and
-  `configProblems`.
-- `[ ]` `packages/config/src/canonical.ts` — canonical JSON (JCS) and SHA-256.
-- `[ ]` `packages/config/src/lock.ts` — read/write/validate the lock; `--local --out` dev lock.
-- `[ ]` `apps/cli` — real `config resolve|check|validate`; stale lock and local-file failure.
-- `[ ]` Tests: determinism (resolve twice = same hash), source precedence, env hashing, stale lock,
+  `configProblems`; read/write/check the lock; `--local --out` dev lock.
+- `[done]` `packages/config/src/canonical.ts` — RFC 8785 JCS and SHA-256.
+- `[done]` `apps/cli` — real `config resolve|check|validate`; stale lock and local-file failure.
+- `[done]` Tests: determinism (resolve twice = same hash), source precedence, env hashing, stale lock,
   local override exclusion.
 
 **Already done:** `hatsuConfigSchema` and generated JSON Schema (`schema`), `defineConfig` /
 `mergeConfig` (`config`), presets, and `configProblems` (`core`).
 
-**Decision:** JCS ([config-lock](../decisions/config-lock.md)). **Status:** after S1.
+**Decision:** JCS ([config-lock](../decisions/config-lock.md)). **Status:** done. **Verification:** 130 tests across 23 files; CLI resolve/check/validate exercised in a scratch directory.
 
 ### S3 — Local effects and `hatsu plan`
 
@@ -192,7 +191,7 @@ engine/port types.
 **Already done:** `CiVerdict`, `regressionProblems`, and the `Forge`/`EffectOptions` contracts;
 `SyncPlan` lands in S1.
 
-**Decision:** `ci.hatsu` pin; GitHub credentials in integration tests ([ci-bootstrap](../decisions/ci-bootstrap.md)).
+**Decision:** `ci.cli` pin; GitHub credentials in integration tests ([ci-bootstrap](../decisions/ci-bootstrap.md)).
 **Status:** after S4.
 
 ### S6 — CI workflow generation
@@ -213,7 +212,7 @@ workflows.
 **Already done:** the `CiWorkflow`/`CiRuntime`/workflow types and the accepted security
 invariants; the four workflow paths already exist in `githubActions()`.
 
-**Decision:** `ci.hatsu` + `publish.after` ([ci-bootstrap](../decisions/ci-bootstrap.md)). **Status:** after S2/S5; can run in parallel
+**Decision:** `ci.cli` + `publish.after` ([ci-bootstrap](../decisions/ci-bootstrap.md)). **Status:** after S2/S5; can run in parallel
 with S5 once S2 is done.
 
 ### S7 — Publish
@@ -312,13 +311,12 @@ invariants; it does not need a live forge.
 
 - **Done:** S0 — workspace, schema, pure core subset, config merge, presets, plugin-api types,
   manifest-sync, CLI shell, scaffolder, docs; S1 — trigger matcher, bundle report, version
-  agreement, publish order, sync plan. **Verification:** 118 tests / 21 files; build green.
+  agreement, publish order, sync plan; S2 — JCS, lock schema, resolver, lock read/write/check,
+  real `hatsu config resolve|check|validate`. **Verification:** 130 tests / 23 files; build green.
 - **Partial:**
-    - S2 prerequisites: config schema, `defineConfig`/merge, presets, `configProblems`.
     - S3 prerequisites: `CommandRunner`, `Git`, `VersionEngine` contracts.
     - S4 prerequisites: `BuiltinManifestSync`, `BumpShape`, plan/counter/changelog range.
     - S7 prerequisites: `PublishPlan`, completeness, abandonment.
-- **Not started:** S2 resolver/lock, S3 adapters/`plan`, S4 prepare/validate, S5 GitHub,
-  S6 CI workflows, S7 publishers/commands, S8 acceptance.
-- **Next:** S2.
-- **Operational blocker:** `git init` and a remote.
+- **Not started:** S3 adapters/`plan`, S4 prepare/validate, S5 GitHub, S6 CI workflows,
+  S7 publishers/commands, S8 acceptance.
+- **Next:** S3.

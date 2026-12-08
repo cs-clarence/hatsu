@@ -1,36 +1,27 @@
 # @hatsu-js/config
 
-A TypeScript Package
+Configuration authoring and resolution.
 
-> Placeholder: say what the package is for, who uses it, and what it depends on, then keep the
-> sections below in step with the package.
+- `defineConfig` / `mergeConfig` — compose presets and overrides; objects merge, arrays replace,
+  `undefined` is skipped.
+- `canonicalJson` / `sha256Canonical` — RFC 8785 JCS and SHA-256 for the lock.
+- `resolveConfig` — discover exactly one of `hatsu.config.ts`, `.yaml`, `.json`; evaluate or
+  parse it; merge a local override only when requested; validate with the schema and the core
+  semantic checks; normalize plugin declarations.
+- `readLock` / `writeLock` / `checkLock` — lock I/O and stale-lock comparison.
+- The CLI exposes it as `hatsu config resolve|check|validate`.
 
-## Layout
+```sh
+hatsu config resolve
+hatsu config check
+hatsu config validate
+hatsu config resolve --local --out hatsu.config.lock.local.json
+```
 
-At the package's root:
-
-- `package.json`: the name, the version, the `exports`, and the dependencies.
-- `project.omni.yaml`: the omni project: the preset it extends, and which tasks are enabled.
-- `vite.config.ts`: the package's Vite config, built on the shared one from `vite-config`.
-- `tsconfig*.json`: the TypeScript configs of the sources, the Node config files, and the declarations.
-- `vitest.config.unit.ts`: the unit tests' Vitest config.
-
-In `src/`:
-
-- `index.ts`: the package's entry.
-- `add.ts`: an example module. Replace it.
-- `add.spec.ts`: an example unit test. Unit tests sit next to the code they test.
+The resolver records `RELEASE_CONFIG_*` values in the lock and hashes `{ config, env }` with JCS.
+Local overrides are never written to the committed lock.
 
 ## Tasks
 
-Run them with omni, for example `omni run test -p @hatsu-js/config`.
-
-| Task        | What it does                   |
-| ----------- | ------------------------------ |
-| `build`     | Vite build into `dist/`.       |
-| `check`     | Format, lint, and type checks. |
-| `test:unit` | Unit tests: `src/**/*.spec.*`. |
-
-## Release
-
-Not published. Keep it private until a release policy exists for it.
+Run `omni run test -p @hatsu-js/config` or `bun run test:unit` in this package. `build`
+produces the package bundle; `check:types` type-checks sources and config files.

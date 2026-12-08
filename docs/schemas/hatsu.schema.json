@@ -1,8 +1,8 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "https://hatsu.dev/schemas/v1/hatsu.schema.json",
-    "title": "Hatsu configuration",
-    "description": "The resolved Hatsu policy. Authored directly as JSON/YAML, or emitted from hatsu.config.ts.",
+    "title": "Release configuration",
+    "description": "The resolved release policy. Authored directly as JSON/YAML, or emitted from the repository config.",
     "type": "object",
     "properties": {
         "schemaVersion": {
@@ -755,7 +755,7 @@
                     "type": "string",
                     "enum": ["sha", "tag"]
                 },
-                "hatsu": {
+                "cli": {
                     "type": "object",
                     "properties": {
                         "version": {

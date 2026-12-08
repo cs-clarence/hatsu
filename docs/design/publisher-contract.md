@@ -56,7 +56,7 @@ publish: {
 - `capabilities` is required for `exec` and static, because CI generation needs it before
   anything runs. `publish` is always implied. The runtime checks the declared set against
   the hooks present and fails on a mismatch.
-- `env` is an allowlist. Only these names, plus `HATSU_*`, are visible; everything else is
+- `env` is an allowlist. Only these names, plus `RELEASE_*`, are visible; everything else is
   removed.
 - `timeoutSeconds` applies per hook and defaults to 600.
 
@@ -106,15 +106,15 @@ release log.
 
 ## Hooks
 
-| Hook         | Extra request fields       | Success response                            | Must be                              |
-| ------------ | -------------------------- | ------------------------------------------- | ------------------------------------ |
-| `snapshot`   | `targets: string[]`        | `targets: Record<tag, TargetState>`         | read-only                            |
-| `build`      | —                          | `artifacts: Artifact[]`                     | write only to `$HATSU_ARTIFACTS_DIR` |
-| `stage`      | `artifacts: Artifact[]`    | `staged: { digest, reference }`             | immutable                            |
-| `smoke`      | `staged`                   | —                                           | read-only                            |
-| `publish`    | `plan: PlannedTarget[]`    | `results: PublishResult[]`                  | idempotent                           |
-| `inspect`    | `version: string`          | `{ complete: boolean, problems: string[] }` | read-only                            |
-| `postVerify` | `results: PublishResult[]` | —                                           | read-only                            |
+| Hook         | Extra request fields       | Success response                            | Must be                                |
+| ------------ | -------------------------- | ------------------------------------------- | -------------------------------------- |
+| `snapshot`   | `targets: string[]`        | `targets: Record<tag, TargetState>`         | read-only                              |
+| `build`      | —                          | `artifacts: Artifact[]`                     | write only to `$RELEASE_ARTIFACTS_DIR` |
+| `stage`      | `artifacts: Artifact[]`    | `staged: { digest, reference }`             | immutable                              |
+| `smoke`      | `staged`                   | —                                           | read-only                              |
+| `publish`    | `plan: PlannedTarget[]`    | `results: PublishResult[]`                  | idempotent                             |
+| `inspect`    | `version: string`          | `{ complete: boolean, problems: string[] }` | read-only                              |
+| `postVerify` | `results: PublishResult[]` | —                                           | read-only                              |
 
 ### `snapshot`
 
@@ -183,7 +183,7 @@ reorder them, or turn `skip` into a write.
 must not create, move, or delete a registry target, write an attestation, or post a
 verification result. `publish` is not called for a dry-run of the publish phase: Hatsu stops
 after the core `PublishPlan` and prints it. `build` may produce local output under
-`$HATSU_ARTIFACTS_DIR` if the command asks for it; `stage` and `publish` must be no-ops or be
+`$RELEASE_ARTIFACTS_DIR` if the command asks for it; `stage` and `publish` must be no-ops or be
 skipped.
 
 ## Obligations
@@ -196,7 +196,7 @@ skipped.
    publisher must not apply one if it receives one as a defence in depth.
 4. **Truthful facts.** `snapshot` and `inspect` report what exists; "unverifiable" is a
    failure, not a pass. This is what makes the partial-release check safe.
-5. **No source writes.** Build output goes to `$HATSU_ARTIFACTS_DIR`; the repository tree is
+5. **No source writes.** Build output goes to `$RELEASE_ARTIFACTS_DIR`; the repository tree is
    never modified.
 6. **No secret echo.** Responses and stderr must not contain credential values; Hatsu
    redacts known secrets before logging, and the conformance suite checks it.

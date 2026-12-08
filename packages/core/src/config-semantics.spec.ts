@@ -1,9 +1,9 @@
-import { hatsuConfigSchema } from "@hatsu-js/schema";
+import { configSchema } from "@hatsu-js/schema";
 import { describe, expect, it } from "vitest";
 import { configProblems } from "./config-semantics.ts";
 
 function base(overrides: Record<string, unknown> = {}) {
-    return hatsuConfigSchema.parse({
+    return configSchema.parse({
         repository: { forge: "github", owner: "acme", name: "widget" },
         engine: { adapter: "cocogitto" },
         channels: [
