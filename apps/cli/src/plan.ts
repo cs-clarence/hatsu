@@ -5,9 +5,9 @@ import { CocogittoEngine } from "@hatsu-js/adapters-cocogitto";
 import { Git } from "@hatsu-js/adapters-git";
 import { LOCK_FILE, readLock } from "@hatsu-js/config";
 import { compareSemver, planVersion, triggerMatches, type Problems } from "@hatsu-js/core";
-import type { VersionGroup } from "@hatsu-js/schema";
 import { OptimizedSystem } from "@omni-oss/system-interface";
 import type { Command } from "@commander-js/extra-typings";
+import { lineTags } from "./lines.ts";
 
 const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 
@@ -15,33 +15,6 @@ export interface PlanCommandOptions {
     readonly channel: string;
     readonly mode?: "auto" | "explicit";
     readonly base?: string;
-}
-
-function escapeRegex(value: string): string {
-    return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-function versionPattern(template: string): RegExp {
-    const escaped = escapeRegex(template)
-        .replaceAll("\\{\\{version\\}\\}", "(?<version>\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?)")
-        .replaceAll("\\{\\{X.Y\\}\\}", "\\d+\\.\\d+")
-        .replaceAll("\\{\\{X\\}\\}", "\\d+")
-        .replaceAll("\\{\\{package\\}\\}", ".*")
-        .replaceAll("\\{\\{channel\\}\\}", ".*");
-    return new RegExp(`^${escaped}$`);
-}
-
-function lineTags(
-    group: VersionGroup,
-    tags: readonly string[],
-): { tag: string; version: string }[] {
-    if (!group.tag) return [];
-    const pattern = versionPattern(group.tag);
-    return tags.flatMap((tag) => {
-        const match = pattern.exec(tag);
-        const version = match?.groups?.version;
-        return version ? [{ tag, version }] : [];
-    });
 }
 
 interface LinePlan {

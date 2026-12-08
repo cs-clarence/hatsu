@@ -111,5 +111,5 @@ which is why M4 tests it before M6 publishes anything.
   policy decisions; M2 config schema, merge, presets, config semantics, JCS lock, resolver, and
   `hatsu config resolve|check|validate`; `manifest-sync`; local CommandRunner, Git, Cocogitto,
   and `hatsu plan`.
-- In progress: M3 `prepare` and the remaining multi-line Cocogitto scoping; bundle validation is done.
+- In progress: M3 GitHub forge/PR/tag lifecycle; local prepare/validate and bundle validation are done.
 - Detailed slices and per-item status: [v0-build.md](v0-build.md).

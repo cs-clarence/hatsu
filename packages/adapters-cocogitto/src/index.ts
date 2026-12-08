@@ -48,7 +48,6 @@ export class CocogittoEngine implements VersionEngine {
         }
         const args = ["cog", "changelog"];
         if (range.from) args.push(`${range.from}..${range.to}`);
-        else args.push("--at", range.to);
         const result = await this.runner.run(args, { cwd: ctx.cwd });
         if (result.code !== 0) {
             throw new CocogittoError(

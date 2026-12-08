@@ -105,6 +105,25 @@ describe("checkBundle", () => {
         expect(checkBundle(bundle, shape, expected).problems.join(" ")).toContain("deleted");
     });
 
+    it("allows an added file with the git added-file mode", () => {
+        const bundle = {
+            ...base,
+            commit: {
+                ...base.commit,
+                files: [
+                    base.commit.files[0]!,
+                    {
+                        path: "CHANGELOG.md",
+                        status: "added" as const,
+                        mode: "100644",
+                        oldMode: "000000",
+                    },
+                ],
+            },
+        };
+        expect(checkBundle(bundle, shape, expected)).toEqual({ ok: true, problems: [] });
+    });
+
     it("requires lines for a version-only path", () => {
         const bundle = {
             ...base,

@@ -3,13 +3,14 @@ import { pathToFileURL } from "node:url";
 import { Command } from "@commander-js/extra-typings";
 import { runConfigCommand } from "./config.ts";
 import { runPlanCommand } from "./plan.ts";
+import { runPrepareCommand } from "./prepare.ts";
 import { runValidateBundleCommand } from "./validate-bundle.ts";
 
 export function buildProgram(): Command {
     const program = new Command()
         .name("hatsu")
         .description("CI-agnostic release orchestrator")
-        .version("0.0.0")
+        .version("0.0.0", "-V, --app-version", "output the application version")
         .option("--dry-run", "print planned effects without writing");
 
     program
@@ -40,6 +41,17 @@ export function buildProgram(): Command {
                 mode: options.mode as "auto" | "explicit",
                 base: options.base,
             });
+        });
+
+    program
+        .command("prepare")
+        .description("Create the bump commit, changelog, bundle, and PR body")
+        .requiredOption("--version <version>", "version to prepare")
+        .option("--line <line>", "driver line")
+        .option("--channel <name>", "channel (derived from the version by default)")
+        .option("--out-dir <dir>", "artifact output directory", ".hatsu")
+        .action(async (options) => {
+            await runPrepareCommand(program, options);
         });
 
     program

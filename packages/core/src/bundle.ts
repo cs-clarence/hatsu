@@ -82,7 +82,7 @@ export function checkBundle(
         if (file.mode && !ALLOWED_MODES.has(file.mode)) {
             problems.push(`${file.path} has unsupported mode ${file.mode}`);
         }
-        if (file.mode && file.oldMode && file.mode !== file.oldMode) {
+        if (file.mode && file.oldMode && file.status !== "added" && file.mode !== file.oldMode) {
             problems.push(`${file.path} changes mode from ${file.oldMode} to ${file.mode}`);
         }
 

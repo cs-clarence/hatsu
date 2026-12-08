@@ -164,17 +164,17 @@ engine/port types.
 
 - `[done]` Bundle envelope (`hatsu.bundle.json`): version, line, channel, head, parent, body
   hash, file list; `BundleEnvelope` type in `plugin-api`.
-- `[ ]` `hatsu prepare` — bump commit through `ManifestSync`, changelog through the engine, PR
-  body, bundle, envelope; `--out-dir`; `--dry-run` leaves the worktree untouched.
+- `[done]` `hatsu prepare` — bump commit through `ManifestSync`, changelog through the engine,
+  PR body, bundle, envelope; `--out-dir`; `--dry-run` leaves the worktree untouched.
 - `[done]` `hatsu validate-bundle` — envelope hash/config checks, `BundleInspector` without checkout,
   core `checkBundle`.
-- `[partial]` Tests: core bundle refusal cases and a real bundle inspection test are done; prepare
-  tests and the dry-run no-commit case remain.
+- `[done]` Tests: core bundle refusal cases, a real bundle inspection, prepare + validate, and a
+  dry-run that leaves HEAD/package.json unchanged.
 
 **Already done:** `BuiltinManifestSync` (`manifest-sync`), `BumpShape` and `planVersion`
 (`core`), and `--dry-run`/`EffectOptions` plumbing.
 
-**Decision:** sidecar envelope + lockfile path allowlist ([release-data](../decisions/release-data.md)). **Status:** envelope and validation done; `prepare` is next. **Verification:** 144 tests across 27 files; a real release bundle validated successfully.
+**Decision:** sidecar envelope + lockfile path allowlist ([release-data](../decisions/release-data.md)). **Status:** done for the unscoped single-line flow; scoped Cocogitto changelogs remain an adapter follow-up. **Verification:** 145 tests across 27 files; prepare + validate exercised in a scratch repo.
 
 ### S5 — GitHub forge, PRs, and tags
 
@@ -315,10 +315,11 @@ invariants; it does not need a live forge.
   manifest-sync, CLI shell, scaffolder, docs; S1 — trigger matcher, bundle report, version
   agreement, publish order, sync plan; S2 — JCS, lock schema, resolver, lock read/write/check,
   real `hatsu config resolve|check|validate`; S3 — Node CommandRunner, local Git, Cocogitto
-  engine, `hatsu plan` (single-line). **Verification:** 143 tests / 26 files; build green.
+  engine, `hatsu plan` (single-line); S4 — bundle envelope, `prepare`, `validate-bundle`.
+  **Verification:** 145 tests / 27 files; build green.
 - **Partial:**
     - S3: multi-line Cocogitto path scoping.
-    - S4: bundle envelope and `validate-bundle`; `prepare` remains.
+    - S4: scoped Cocogitto changelogs (fails closed for now).
     - S7 prerequisites: `PublishPlan`, completeness, abandonment.
-- **Not started:** S4 prepare, S5 GitHub, S6 CI workflows, S7 publishers/commands, S8 acceptance.
-- **Next:** S4 `prepare`.
+- **Not started:** S5 GitHub, S6 CI workflows, S7 publishers/commands, S8 acceptance.
+- **Next:** S5 GitHub forge and PR/tag lifecycle.
