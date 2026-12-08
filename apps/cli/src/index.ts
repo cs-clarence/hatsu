@@ -3,6 +3,7 @@ import { pathToFileURL } from "node:url";
 import { Command } from "@commander-js/extra-typings";
 import { runConfigCommand } from "./config.ts";
 import { runPlanCommand } from "./plan.ts";
+import { runValidateBundleCommand } from "./validate-bundle.ts";
 
 export function buildProgram(): Command {
     const program = new Command()
@@ -39,6 +40,16 @@ export function buildProgram(): Command {
                 mode: options.mode as "auto" | "explicit",
                 base: options.base,
             });
+        });
+
+    program
+        .command("validate-bundle")
+        .description("Validate a prepared release bundle without checking it out")
+        .requiredOption("--bundle <file>", "git bundle")
+        .requiredOption("--envelope <file>", "hatsu.bundle.json")
+        .option("--body <file>", "PR body")
+        .action(async (options) => {
+            await runValidateBundleCommand(program, options);
         });
 
     return program;

@@ -10,7 +10,7 @@
 
 - Bun 1.4.4 package manager, Node 26 runtime, TypeScript 7, Vite 8, Vitest 5, oxfmt/oxlint.
 - Root scripts: `bun run check`, `bun run test`, `bun run build`, `bun run schema:generate`.
-- `bun run check` passes; `bun run test` is **143 tests across 26 files**; every library package
+- `bun run check` passes; `bun run test` is **144 tests across 27 files**; every library package
   builds.
 - The repository is not yet `git init`'d and has no remote.
 
@@ -110,7 +110,7 @@ adapters have complete contracts to call.
 (`bump-shape.ts`), `PublishPlan` (`publish-policy.ts`), `CiVerdict` (`ci-verdict.ts`),
 completeness/abandonment, config semantics.
 
-**Status:** done. **Verification:** 143 tests across 26 files.
+**Status:** done. **Verification:** 144 tests across 27 files.
 
 ### S2 — Config resolver and lock
 
@@ -131,7 +131,7 @@ completeness/abandonment, config semantics.
 **Already done:** `hatsuConfigSchema` and generated JSON Schema (`schema`), `defineConfig` /
 `mergeConfig` (`config`), presets, and `configProblems` (`core`).
 
-**Decision:** JCS ([config-lock](../decisions/config-lock.md)). **Status:** done. **Verification:** 143 tests across 26 files; CLI resolve/check/validate exercised in a scratch directory.
+**Decision:** JCS ([config-lock](../decisions/config-lock.md)). **Status:** done. **Verification:** 144 tests across 27 files; CLI resolve/check/validate exercised in a scratch directory.
 
 ### S3 — Local effects and `hatsu plan`
 
@@ -154,7 +154,7 @@ completeness/abandonment, config semantics.
 **Already done:** `planVersion`, `changelogRange`, `compareSemver`, `versionOfTag`, and the
 engine/port types.
 
-**Decision:** `changelog.scope` ([release-data](../decisions/release-data.md)). **Status:** done for the single-line local plan; multi-line Cocogitto scoping is the remaining S5 follow-up. **Verification:** 143 tests across 26 files; scratch plan works.
+**Decision:** `changelog.scope` ([release-data](../decisions/release-data.md)). **Status:** done for the single-line local plan; multi-line Cocogitto scoping is the remaining S5 follow-up. **Verification:** 144 tests across 27 files; scratch plan works.
 
 ### S4 — `prepare` and `validate-bundle`
 
@@ -162,18 +162,19 @@ engine/port types.
 
 **Work:**
 
-- `[ ]` Bundle envelope (`hatsu.bundle.json`): version, line, channel, head, parent, body hash,
-  file list.
+- `[done]` Bundle envelope (`hatsu.bundle.json`): version, line, channel, head, parent, body
+  hash, file list; `BundleEnvelope` type in `plugin-api`.
 - `[ ]` `hatsu prepare` — bump commit through `ManifestSync`, changelog through the engine, PR
   body, bundle, envelope; `--out-dir`; `--dry-run` leaves the worktree untouched.
-- `[ ]` `hatsu validate-bundle` — core `checkBundle`; no checkout.
-- `[ ]` Tests: wrong parent, extra path, mode change, non-version line, lockfile path, oversized
-  message, dry-run no commit.
+- `[done]` `hatsu validate-bundle` — envelope hash/config checks, `BundleInspector` without checkout,
+  core `checkBundle`.
+- `[partial]` Tests: core bundle refusal cases and a real bundle inspection test are done; prepare
+  tests and the dry-run no-commit case remain.
 
 **Already done:** `BuiltinManifestSync` (`manifest-sync`), `BumpShape` and `planVersion`
 (`core`), and `--dry-run`/`EffectOptions` plumbing.
 
-**Decision:** sidecar envelope + lockfile path allowlist ([release-data](../decisions/release-data.md)). **Status:** after S3.
+**Decision:** sidecar envelope + lockfile path allowlist ([release-data](../decisions/release-data.md)). **Status:** envelope and validation done; `prepare` is next. **Verification:** 144 tests across 27 files; a real release bundle validated successfully.
 
 ### S5 — GitHub forge, PRs, and tags
 
@@ -317,8 +318,7 @@ invariants; it does not need a live forge.
   engine, `hatsu plan` (single-line). **Verification:** 143 tests / 26 files; build green.
 - **Partial:**
     - S3: multi-line Cocogitto path scoping.
-    - S4 prerequisites: `BuiltinManifestSync`, `BumpShape`, plan/counter/changelog range.
+    - S4: bundle envelope and `validate-bundle`; `prepare` remains.
     - S7 prerequisites: `PublishPlan`, completeness, abandonment.
-- **Not started:** S4 prepare/validate, S5 GitHub, S6 CI workflows, S7 publishers/commands,
-  S8 acceptance.
-- **Next:** S4.
+- **Not started:** S4 prepare, S5 GitHub, S6 CI workflows, S7 publishers/commands, S8 acceptance.
+- **Next:** S4 `prepare`.

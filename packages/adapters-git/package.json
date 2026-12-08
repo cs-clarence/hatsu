@@ -25,6 +25,7 @@
     },
     "dependencies": {
         "@hatsu-js/command-runner": "workspace:^",
+        "@hatsu-js/core": "workspace:^",
         "@hatsu-js/plugin-api": "workspace:^"
     },
     "devDependencies": {

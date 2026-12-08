@@ -350,7 +350,7 @@ hatsu ci check
 
 hatsu plan [--mode auto|explicit] [--base X.Y.Z] --channel <name>
 hatsu prepare --version <v> [--out-dir <dir>] [--dry-run]
-hatsu validate-bundle --bundle <file> --base-sha <sha> --version <v>
+hatsu validate-bundle --bundle <file> --envelope <file> [--body <file>]
 hatsu push --bundle <file> --base-sha <sha> --version <v> [--dry-run]
 hatsu pr open --version <v> --body <file> [--dry-run]
 hatsu pr sync [--dry-run]

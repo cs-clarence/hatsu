@@ -1,3 +1,5 @@
+export * from "./bundle.ts";
+
 import type { CommandRunner } from "@hatsu-js/plugin-api";
 import type {
     ChangedFile,
