@@ -28,7 +28,13 @@ const channel: Channel = {
     versionScheme: "counter",
 };
 
-const ctx = { config: {} as EngineContext["config"], line: "core" };
+const ctx = {
+    config: {
+        repository: { tagPrefix: "v" },
+        versioning: { groups: { core: { tag: "v{{version}}" } } },
+    } as unknown as EngineContext["config"],
+    line: "core",
+};
 
 describe("CocogittoEngine", () => {
     it("returns the base version from cog bump output", async () => {
@@ -56,6 +62,29 @@ describe("CocogittoEngine", () => {
     it("fails closed on an unexpected cog error", async () => {
         const runner = new FakeRunner(() => ({ code: 1, stdout: "", stderr: "boom" }));
         await expect(new CocogittoEngine(runner).detect(ctx, channel)).rejects.toThrow("boom");
+    });
+
+    it("renders the changelog from the last tag to HEAD", async () => {
+        const runner = new FakeRunner(() => ({ code: 0, stdout: "changes", stderr: "" }));
+
+        expect(
+            await new CocogittoEngine(runner).changelog(ctx, { from: "0.1.0", to: "0.2.0" }),
+        ).toBe("changes");
+        expect(runner.calls[0]).toEqual(["cog", "changelog", "v0.1.0..HEAD"]);
+    });
+
+    it("uses the group tag template when it has no prefix", async () => {
+        const runner = new FakeRunner(() => ({ code: 0, stdout: "changes", stderr: "" }));
+        const bare = {
+            config: {
+                repository: { tagPrefix: "v" },
+                versioning: { groups: { core: { tag: "{{version}}" } } },
+            } as unknown as EngineContext["config"],
+            line: "core",
+        };
+
+        await new CocogittoEngine(runner).changelog(bare, { from: "0.1.0", to: "0.2.0" });
+        expect(runner.calls[0]).toEqual(["cog", "changelog", "0.1.0..HEAD"]);
     });
 
     it("reports an invalid message", async () => {

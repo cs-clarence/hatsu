@@ -519,7 +519,8 @@ build jobs may install dependencies.
 `tagging.wait.mode` is `ci-event`: an array of workflow names whose completion schedules the tag
 job. The generated `workflow_run` trigger is filtered to the base branch and the tag job accepts
 only `push` or `merge_group` runs, never `pull_request` runs. Without it, `ci generate` fails
-closed for `ci-event`.
+closed for `ci-event`. Event mode also requires `ci.schedules.tagReconcile`; the scheduled job
+runs `hatsu tag reconcile` as the backstop for a dropped event.
 
 The GitHub Actions adapter requires `ci.pin: "sha"`; every `uses:` is a full commit SHA from the
 shipped pin table. `ci generate` fails closed on `ci.pin: "tag"` rather than emitting workflows

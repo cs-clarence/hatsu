@@ -15,6 +15,18 @@ export class CocogittoError extends Error {
 
 const VERSION = /(?:^|[-/])v?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?)/;
 
+function tagFor(ctx: EngineContext, version: string): string {
+    const group = ctx.config.versioning.groups[ctx.line];
+    const template = group?.tag ?? `${ctx.config.repository.tagPrefix}{{version}}`;
+    const [major, minor] = version.split(".");
+    return template
+        .replaceAll("{{version}}", version)
+        .replaceAll("{{X.Y}}", `${major}.${minor}`)
+        .replaceAll("{{X}}", String(major))
+        .replaceAll("{{package}}", ctx.line.split("/").at(-1) ?? ctx.line)
+        .replaceAll("{{channel}}", "");
+}
+
 export class CocogittoEngine implements VersionEngine {
     readonly id = "cocogitto";
 
@@ -47,7 +59,7 @@ export class CocogittoEngine implements VersionEngine {
             throw new CocogittoError("Cocogitto per-group changelog scope is not implemented yet");
         }
         const args = ["cog", "changelog"];
-        if (range.from) args.push(`${range.from}..${range.to}`);
+        if (range.from) args.push(`${tagFor(ctx, range.from)}..HEAD`);
         const result = await this.runner.run(args, { cwd: ctx.cwd });
         if (result.code !== 0) {
             throw new CocogittoError(

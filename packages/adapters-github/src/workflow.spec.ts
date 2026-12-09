@@ -51,6 +51,7 @@ function makeConfig(
             node: "26",
             cli: { version: "0.1.0", integrity: INTEGRITY },
             options: options.ciEvent ? { tagWaitWorkflows: ["CI"] } : undefined,
+            schedules: options.ciEvent ? { tagReconcile: "*/15 * * * *" } : undefined,
             workflows: options.workflows,
         },
         tagging: options.ciEvent ? { wait: { mode: "ci-event" } } : undefined,
@@ -148,11 +149,22 @@ describe("GitHubActionsWorkflow", () => {
 
         const event = await generate(makeConfig({ ciEvent: true }));
         const tag = event.byPath[".github/workflows/hatsu-release-tag.yaml"]!;
+        expect(() => parseYaml(tag)).not.toThrow();
         expect(tag).toContain("workflow_run:");
         expect(tag).toContain('workflows: ["CI"]');
         expect(tag).toContain("github.event.workflow_run.event == 'push'");
         expect(tag).toContain("github.event.workflow_run.event == 'merge_group'");
         expect(tag).toContain('github.event.workflow_run.head_branch == "main"');
+        expect(tag).toContain("schedule:");
+        expect(tag).toContain('cron: "*/15 * * * *"');
+        expect(tag).toContain("tag-reconcile:");
+    });
+
+    it("requires a reconcile schedule for ci-event", async () => {
+        const config = makeConfig({ ciEvent: true });
+        config.ci!.schedules = undefined;
+
+        await expect(new GitHubActionsWorkflow().generate(config)).rejects.toThrow(/tagReconcile/);
     });
 
     it("fails closed when ci-event has no watched workflows", async () => {

@@ -214,12 +214,14 @@ workflows.
   prepare/build jobs install repository dependencies. The push and open-pr jobs re-run
   `validate-bundle` on the handed-over data before touching the forge.
 - `[done]` `ci check`: drift plus each security invariant with a mutation that fails.
+- `[done]` `tagging.wait.mode: ci-event` emits a base-branch-filtered `workflow_run` trigger,
+  a scheduled `tag reconcile` backstop, and the event guard that rejects `pull_request` runs.
 - `[done]` Tests: generated snapshots; mutation cases; dry-run flags.
 
 **Already done:** the `CiWorkflow`/`CiRuntime`/workflow types and the accepted security
 invariants; the four workflow paths already exist in `githubActions()`.
 
-**Decision:** `ci.cli` + `publish.after` ([ci-bootstrap](../decisions/ci-bootstrap.md)). **Status:** done. **Verification:** 175 tests / 30 files; `ci generate --write` and `ci check` exercised against a scratch lock, including a failing permissions mutation.
+**Decision:** `ci.cli` + `publish.after` ([ci-bootstrap](../decisions/ci-bootstrap.md)). **Status:** done. **Verification:** 178 tests / 30 files; `ci generate --write` and `ci check` exercised against a scratch lock, including a failing permissions mutation.
 
 ### S7 — Publish
 
@@ -321,8 +323,10 @@ invariants; it does not need a live forge.
   real `hatsu config resolve|check|validate`; S3 — Node CommandRunner, local Git, Cocogitto
   engine, `hatsu plan` (single-line); S4 — bundle envelope, `prepare`, `validate-bundle`;
   S5 code — GitHub forge, push, PR open/sync, tag wait/create/reconcile; S6 — CI workflow
-  generation, drift checks, and the single-file CLI bundle. **Verification:** 175 tests / 30
+  generation, drift checks, and the single-file CLI bundle. **Verification:** 178 tests / 30
   files; build green.
+- **Docs:** user docs in `docs/user/` cover install, configuration, the CLI, GitHub Actions,
+  concepts, and troubleshooting. The planned publish commands are marked as unavailable.
 - **Partial:**
     - S3: multi-line Cocogitto path scoping.
     - S4: scoped Cocogitto changelogs (fails closed for now).
