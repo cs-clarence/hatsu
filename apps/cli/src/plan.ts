@@ -1,12 +1,13 @@
 import path from "node:path";
 import { BuiltinManifestSync } from "@hatsu-js/manifest-sync";
 import { NodeCommandRunner } from "@hatsu-js/command-runner";
-import { CocogittoEngine } from "@hatsu-js/adapters-cocogitto";
 import { Git } from "@hatsu-js/adapters-git";
 import { LOCK_FILE, readLock } from "@hatsu-js/config";
 import { compareSemver, planVersion, triggerMatches, type Problems } from "@hatsu-js/core";
+import type { VersionEngine } from "@hatsu-js/plugin-api";
 import { OptimizedSystem } from "@omni-oss/system-interface";
 import type { Command } from "@commander-js/extra-typings";
+import { engineFor } from "./engine.ts";
 import { lineTags } from "./lines.ts";
 
 const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
@@ -46,7 +47,14 @@ export async function runPlanCommand(
 
     const runner = new NodeCommandRunner();
     const git = new Git(runner);
-    const engine = new CocogittoEngine(runner);
+    let engine: VersionEngine;
+    try {
+        engine = engineFor(lock.config, runner);
+    } catch (error) {
+        console.error(error instanceof Error ? error.message : String(error));
+        process.exitCode = 1;
+        return;
+    }
     const system = await OptimizedSystem.create();
     const manifests = new BuiltinManifestSync({ system });
     const tags = await git.tags();

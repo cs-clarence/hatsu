@@ -1,0 +1,49 @@
+# git-cliff configuration for this repository, plus the release groups read by
+# tooling/versions.ts and the TypeScript package generator.
+#
+# git-cliff reads [git] and [changelog]. The [hatsu.*] tables are repository release
+# metadata and are ignored by git-cliff.
+
+[changelog]
+# Use git-cliff's default template. Add header/body/footer here to customize.
+
+[git]
+tag_pattern = "^v(?P<version>[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?)$"
+sort_commits = "oldest"
+
+[bump]
+initial_tag = "v0.1.0"
+
+# Everything that ships together shares one version. The shared tooling packages are
+# registered independently below. `bun run check:versions` enforces the split.
+[hatsu.packages.core]
+path = "."
+changelog_path = "CHANGELOG.md"
+include = [
+    "packages/schema/**",
+    "packages/core/**",
+    "packages/config/**",
+    "packages/presets/**",
+    "packages/plugin-api/**",
+    "packages/manifest-sync/**",
+    "packages/command-runner/**",
+    "packages/adapters-git/**",
+    "packages/adapters-git-cliff/**",
+    "packages/adapters-github/**",
+    "apps/**",
+    # @anchor:new-core-package
+]
+
+[hatsu.packages."@hatsu-js/tsconfig"]
+path = "packages/tsconfig"
+include = ["packages/tsconfig/**"]
+
+[hatsu.packages."@hatsu-js/vite-config"]
+path = "packages/vite-config"
+include = ["packages/vite-config/**"]
+
+[hatsu.packages."@hatsu-js/vitest-config"]
+path = "packages/vitest-config"
+include = ["packages/vitest-config/**"]
+
+# @anchor:new-typescript-package

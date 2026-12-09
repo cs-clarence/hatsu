@@ -13,7 +13,7 @@ describe("config schema", () => {
     it("accepts a minimal config and applies defaults", () => {
         const parsed = configSchema.parse({
             repository: { forge: "github", owner: "acme", name: "widget" },
-            engine: { adapter: "cocogitto" },
+            engine: { adapter: "git-cliff" },
             channels: [
                 {
                     name: "stable",
@@ -52,7 +52,7 @@ describe("config schema", () => {
     it("requires a refresh command for a lockfile", () => {
         const result = configSchema.safeParse({
             repository: { forge: "github", owner: "acme", name: "widget" },
-            engine: { adapter: "cocogitto" },
+            engine: { adapter: "git-cliff" },
             channels: [
                 {
                     name: "stable",
@@ -93,7 +93,7 @@ describe("config schema", () => {
     it("accepts plugin packages as strings, maps, and canonical entries", () => {
         const parsed = configSchema.parse({
             repository: { forge: "github", owner: "acme", name: "widget" },
-            engine: { adapter: "cocogitto" },
+            engine: { adapter: "git-cliff" },
             channels: [
                 {
                     name: "stable",
@@ -119,7 +119,7 @@ describe("config schema", () => {
     it("accepts a plugin object map as the whole plugins value", () => {
         const parsed = configSchema.parse({
             repository: { forge: "github", owner: "acme", name: "widget" },
-            engine: { adapter: "cocogitto" },
+            engine: { adapter: "git-cliff" },
             channels: [
                 {
                     name: "stable",

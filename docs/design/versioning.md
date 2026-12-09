@@ -89,15 +89,15 @@ trigger: {
 3. Core matches each path against the trigger's `include` and `exclude`; `exclude` wins. A
    change outside the line is ignored, and a line with no match gets no plan.
 4. Only after a match does the engine run: `VersionEngine.detect(ctx, channel)` supplies the
-   base `X.Y.Z`. Cocogitto maps to `cog bump --dry-run --auto`, scoped to the line.
+   base `X.Y.Z`. git-cliff maps to `git-cliff --bumped-version`, scoped to the line.
 5. Core `planVersion` applies the channel, counter, and no-regression rules to produce the
    final version.
 
-Cocogitto is not the source of the changed-file set. It may read git internally, but the
+git-cliff is not the source of the changed-file set. It may read git internally, but the
 `paths` decision is made from `ChangedFile` facts and the config, so it stays auditable. The
-Cocogitto adapter must scope its own detection to the same line paths (`--include-packages` or
-its monorepo package config); otherwise a commit outside the line could inflate the base
-version.
+git-cliff adapter must scope its own detection to the same line paths and tag pattern
+(`--include-path`, `--exclude-path`, `--tag-pattern`); otherwise a commit outside the line
+could inflate the base version.
 
 ---
 

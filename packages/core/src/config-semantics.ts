@@ -74,7 +74,7 @@ export function configProblems(config: ReleaseConfig): Problems {
             else if (!group.tag.includes("{{version}}")) {
                 problems.push(`${name}: the tag template must contain {{version}}`);
             }
-            if (group.tag) {
+            if (group.tag && !group.tag.includes("{{package}}")) {
                 const other = tags.get(group.tag);
                 if (other) problems.push(`${name}: tag ${group.tag} is also owned by ${other}`);
                 else tags.set(group.tag, name);

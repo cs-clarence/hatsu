@@ -13,8 +13,8 @@
     },
     "dependencies": {
         "@commander-js/extra-typings": "catalog:",
-        "@hatsu-js/adapters-cocogitto": "workspace:^",
         "@hatsu-js/adapters-git": "workspace:^",
+        "@hatsu-js/adapters-git-cliff": "workspace:^",
         "@hatsu-js/adapters-github": "workspace:^",
         "@hatsu-js/command-runner": "workspace:^",
         "@hatsu-js/config": "workspace:^",

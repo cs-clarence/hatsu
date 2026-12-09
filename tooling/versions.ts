@@ -1,7 +1,7 @@
-// One version for everything that ships together, kept in step by Cocogitto's bump hook.
+// One version for everything that ships together, kept in step by the release manifest sync.
 // Adapted from launchpad-kit/launchpad's tooling/versions.ts (Apache-2.0).
 //
-//   bun tooling/versions.ts sync <package|core> <version>   (the cog hook)
+//   bun tooling/versions.ts sync <package|core> <version>   (sync the manifests and lockfile)
 //   bun tooling/versions.ts check                          (repository check)
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
@@ -20,13 +20,14 @@ const SEMVER = new RegExp(
 );
 const VERSION_LINE = /^(\s*"version":\s*)"[^"]*"/m;
 
-interface CogPackage {
+interface ReleasePackage {
     path: string;
+    changelog_path?: string;
     include?: string[];
 }
 
-interface CogConfig {
-    monorepo?: { packages?: Record<string, CogPackage> };
+interface CliffConfig {
+    hatsu?: { packages?: Record<string, ReleasePackage> };
 }
 
 export interface Workspace {
@@ -38,20 +39,20 @@ export interface Workspace {
 const readJson = (file: string) =>
     JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
 
-function cogConfig(root: string): CogConfig {
-    return parseToml(readFileSync(path.join(root, "cog.toml"), "utf8")) as CogConfig;
+function cliffConfig(root: string): CliffConfig {
+    return parseToml(readFileSync(path.join(root, "cliff.toml"), "utf8")) as CliffConfig;
 }
 
 export function independentPackages(root: string): Map<string, string> {
     const found = new Map<string, string>();
-    for (const [name, entry] of Object.entries(cogConfig(root).monorepo?.packages ?? {})) {
+    for (const [name, entry] of Object.entries(cliffConfig(root).hatsu?.packages ?? {})) {
         if (name !== CORE) found.set(name, path.posix.normalize(entry.path));
     }
     return found;
 }
 
 export function coreIncludes(root: string): string[] {
-    return cogConfig(root).monorepo?.packages?.[CORE]?.include ?? [];
+    return cliffConfig(root).hatsu?.packages?.[CORE]?.include ?? [];
 }
 
 export function workspaces(root: string): Workspace[] {
@@ -116,7 +117,7 @@ export function checkVersions(root: string): string[] {
             );
         }
         if (workspace.dir !== "." && !covered(includes, workspace.dir)) {
-            problems.push(`${workspace.dir} is not in the core include list of cog.toml`);
+            problems.push(`${workspace.dir} is not in the core include list of cliff.toml`);
         }
     }
 
@@ -157,7 +158,7 @@ export function syncVersions(root: string, pkg: string, version: string): string
         dirs = sharedWorkspaces(root).map((workspace) => workspace.dir);
     } else {
         const dir = independentPackages(root).get(pkg);
-        if (!dir) throw new Error(`${pkg} is not a package registered in cog.toml`);
+        if (!dir) throw new Error(`${pkg} is not a package registered in cliff.toml`);
         dirs = [dir];
     }
     for (const dir of dirs) setVersion(path.join(root, dir, "package.json"), version);

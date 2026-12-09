@@ -4,7 +4,7 @@
 
 Like Google's `release-please`, Hatsu automates the path from commits to release PRs, tags, and published artifacts. Unlike `release-please`, Hatsu:
 
-- **Does not replace your versioning/changelog tool** — it orchestrates existing engines (starting with [Cocogitto](https://docs.cocogitto.io/)) through a `VersionEngine` port.
+- **Does not replace your versioning/changelog tool** — it orchestrates existing engines (starting with [git-cliff](https://git-cliff.org/)) through a `VersionEngine` port.
 - **Is not tied to any CI runner or Git forge** — the workflow state machine and release policies are platform-neutral; CI runners (GitHub Actions, GitLab CI, local CLI) and forges (GitHub, GitLab, Gitea) are adapters.
 - **Treats security boundaries as first-class primitives** — privilege splitting between untrusted build/prepare steps and credentialed push/tag/publish steps is built into the core design, not bolted on in YAML.
 - **Covers the full release lifecycle** — channels, release PRs, PR sync/regeneration, create-only tagging, artifact handoff, staging, forward-only idempotent publishing, partial-release detection, and post-publish verification — all driven by a single repository config, `hatsu.config.ts`, lowered to a committed lock.
@@ -20,7 +20,7 @@ The durable decision behind the boundaries below is recorded in [decisions/abstr
     - Production CLI wires `NodeFileSystem` + `NodeProcess`.
     - Tests wire `VirtualFileSystem` + `VirtualProcess`, allowing deterministic, zero-I/O testing of every policy and orchestration step.
     - Capability-filtered `Env` prevents untrusted steps from reading unintended environment variables.
-- **Subprocess Abstraction**: A thin `CommandRunner` port wraps external binaries (`git`, `cog`, `npm`, `docker`, `gh`, …) with structured `{ code, stdout, stderr }` results and injectable fakes for tests.
+- **Subprocess Abstraction**: A thin `CommandRunner` port wraps external binaries (`git`, `git-cliff`, `npm`, `docker`, `gh`, …) with structured `{ code, stdout, stderr }` results and injectable fakes for tests.
 - **Configuration is code, lowered to data.** `hatsu.config.ts` (or static YAML/JSON) is resolved in the untrusted phase to a canonical, hashed `hatsu.config.lock.json`; every phase, including credentialed ones, executes the lock. Config is a pure function of the repository tree — no network, clock, or ambient env — so the hash is meaningful.
 - **Dependency Hygiene**: The **policy core** owns release decisions and may use trusted supporting libraries pinned in the root catalog. It stays free of I/O, network, clock, and repository code. Credentialed CI jobs install only Hatsu's pinned runtime and the configured adapter packages; they never run repository source, engine hooks, or build/test scripts.
 
@@ -107,17 +107,17 @@ The domain these ports serve — values, policy entities, decisions, and facts �
 
 Nine ports. Each lists what it _owns_, what varies behind it, and what is deliberately **not** in it. Adapters are built in or supplied by a configured package ([§4.8](#48-package-based-adapter-plugins)); either way the port contract is identical.
 
-| Port            | Owns                                                                               | Varies by                                                        | Deliberately excluded                                 |
-| --------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ----------------------------------------------------- |
-| `VersionEngine` | Commit analysis, next version, changelog text, message convention                  | `cocogitto`, conventional-commits, changesets, git-cliff, `exec` | Version math, channel rules, tag shapes               |
-| `ManifestSync`  | Reading/writing version files and lockfiles                                        | npm/pnpm/yarn/bun, cargo, pyproject, helm, `exec`, `pattern`     | `BumpShape`, whether the version is allowed, PR shape |
-| `Git`           | Local plumbing: HEAD, rev-parse, ancestry, tags, commit, bundle, `cat-file`, diffs | any git binary                                                   | Remote refs, PRs                                      |
-| `Forge`         | Remote refs, tags, PRs/MRs, checks, dispatch, markers                              | GitHub, GitLab, Gitea, `local`                                   | Push/publish permissions, policy                      |
-| `ArtifactStore` | Moving built artifacts between jobs (content-addressed, checksum-verified)         | CI artifacts, dir, S3, OCI                                       | What to build, whether to publish                     |
-| `Publisher`     | Build/stage/smoke/publish/post-verify/inspect per registry                         | npm, OCI, crates, PyPI, JSR, GH Releases, `exec`                 | Tag-selection policy, ordering, partial-release rules |
-| `CiRuntime`     | Reading runner context; writing outputs/summaries                                  | GitHub Actions, GitLab, local                                    | The pipeline itself                                   |
-| `CiWorkflow`    | Generating and drift-checking the pipeline files                                   | GitHub Actions, GitLab CI, Woodpecker                            | Release decisions                                     |
-| `Runtime`       | Clock and sleep (testable waits/polling)                                           | real, virtual                                                    | —                                                     |
+| Port            | Owns                                                                               | Varies by                                                    | Deliberately excluded                                 |
+| --------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------ | ----------------------------------------------------- |
+| `VersionEngine` | Commit analysis, next version, changelog text, message convention                  | `git-cliff`, conventional-commits, changesets, `exec`        | Version math, channel rules, tag shapes               |
+| `ManifestSync`  | Reading/writing version files and lockfiles                                        | npm/pnpm/yarn/bun, cargo, pyproject, helm, `exec`, `pattern` | `BumpShape`, whether the version is allowed, PR shape |
+| `Git`           | Local plumbing: HEAD, rev-parse, ancestry, tags, commit, bundle, `cat-file`, diffs | any git binary                                               | Remote refs, PRs                                      |
+| `Forge`         | Remote refs, tags, PRs/MRs, checks, dispatch, markers                              | GitHub, GitLab, Gitea, `local`                               | Push/publish permissions, policy                      |
+| `ArtifactStore` | Moving built artifacts between jobs (content-addressed, checksum-verified)         | CI artifacts, dir, S3, OCI                                   | What to build, whether to publish                     |
+| `Publisher`     | Build/stage/smoke/publish/post-verify/inspect per registry                         | npm, OCI, crates, PyPI, JSR, GH Releases, `exec`             | Tag-selection policy, ordering, partial-release rules |
+| `CiRuntime`     | Reading runner context; writing outputs/summaries                                  | GitHub Actions, GitLab, local                                | The pipeline itself                                   |
+| `CiWorkflow`    | Generating and drift-checking the pipeline files                                   | GitHub Actions, GitLab CI, Woodpecker                        | Release decisions                                     |
+| `Runtime`       | Clock and sleep (testable waits/polling)                                           | real, virtual                                                | —                                                     |
 
 An optional `Approval` interaction (interactive `--yes`/prompt) covers local runs; in CI, approval is an environment gate owned by `CiWorkflow`.
 
@@ -143,7 +143,7 @@ interface VersionEngine {
 
 - **`detect-and-render` (default).** Hatsu asks the engine for the base and the changelog, then writes files through `ManifestSync` and commits through `Git`. This keeps the bump commit shape known and validatable, and keeps the tag Hatsu's to create.
 - **`full-bump`.** For engines that must own the commit (hooks, lockfile rewrites). The produced commit is still validated against `BumpShape`; the engine's tags are ignored and deleted locally.
-- Cocogitto maps to: `cog bump --dry-run --auto [--pre '<channel>.*']`, `cog changelog`, `cog verify`.
+- git-cliff maps to: `git-cliff --bumped-version --tag-pattern '<line tag pattern>' --include-path '<line paths>'`, `git-cliff --tag <version> --tag-pattern '<line tag pattern>' --include-path '<scope>'`. It does not verify commit messages; the adapter leaves `verifyMessage` unimplemented.
 
 ### 4.2 `ManifestSync`
 
@@ -307,7 +307,7 @@ interface HatsuPlugin {
   `@acme/hatsu-cloud/ghcr`. Adapter slots reference the namespaced id:
   `engine.adapter`, `repository.forge`, `publish.artifacts.store`,
   `publish.publishers[].adapter`, `ci.adapter`.
-- **Built-ins** are always available by bare id (`npm`, `ghcr`, `github`, `cocogitto`, `ci`,
+- **Built-ins** are always available by bare id (`npm`, `ghcr`, `github`, `git-cliff`, `ci`,
   `dir`, …) or explicitly as `builtin/<id>`. Both namespaces are reserved.
 - **Uniqueness** is enforced by the host: plugin ids unique in `plugins`, local ids unique
   within a plugin, fully qualified adapter ids unique across built-ins and plugins.
@@ -407,7 +407,7 @@ hatsu/
 │   │       ├── bump-shape.ts, publish-policy.ts
 │   │       ├── ci-verdict.ts, partial-release.ts
 │   │       └── abandonment.ts, config-semantics.ts, problems.ts
-│   ├── adapters-cocogitto/
+│   ├── adapters-git-cliff/
 │   ├── adapters-github/      # Forge + CiWorkflow + CiRuntime
 │   ├── adapters-npm/         # ManifestSync + Publisher
 │   ├── adapters-oci/         # Publisher

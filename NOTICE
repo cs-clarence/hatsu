@@ -8,7 +8,7 @@ Portions adapted from launchpad-kit/launchpad (Apache-2.0):
 - packages/vitest-config (src/*.ts)
 - packages/core/src/semver-compare.ts
 - packages/core/src/channels.ts (from tooling/release-channels.ts)
-- cog.toml and tooling/versions.ts (from launchpad-kit/launchpad)
+- cliff.toml and tooling/versions.ts (release groups adapted from launchpad-kit/launchpad's release config)
 - the generated GitHub Actions setup action in packages/adapters-github (from launchpad-kit/launchpad)
 - packages/manifest-sync (adapted from omni-oss/omni scripts/set-version at e595b68f525a4e3a984f9e2c9a2311f529040401, MIT)
 - omni/projections/skills/projection.omni.yaml (from omni-oss/omni, MIT; narrowed to pstack's unslop skill)

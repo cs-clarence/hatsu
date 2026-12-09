@@ -2,7 +2,7 @@
 
 Hatsu runs a release from one repository config. It computes the next version, prepares one reviewable release commit, opens the release PR, waits for the checks you already run, creates the tag, and starts the publish workflow. It does not run your tests or replace your CI. It gates the release on checks that already exist.
 
-These docs are for maintainers of a GitHub repository that uses Cocogitto and Node or Bun. You need write access to the repository and permission to create environments and tags.
+These docs are for maintainers of a GitHub repository that uses git-cliff and Node or Bun. You need write access to the repository and permission to create environments and tags.
 
 v0 is pre-release. v0 implements local planning, preparation, release PRs, and tags. It does not implement publishing or other forges. See [status and limits](concepts.md#status-and-limits) before you depend on it.
 

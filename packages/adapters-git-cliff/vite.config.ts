@@ -13,8 +13,8 @@ export default createConfig({
                 },
                 formats: ["es"],
                 fileName: (format, entryName) =>
-                    `${entryName || "adapters-cocogitto"}.${format === "cjs" ? "cjs" : "mjs"}`,
-                name: "AdaptersCocogitto",
+                    `${entryName || "adapters-git-cliff"}.${format === "cjs" ? "cjs" : "mjs"}`,
+                name: "AdaptersGitCliff",
             },
         },
     },

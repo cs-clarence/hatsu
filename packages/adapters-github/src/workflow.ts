@@ -7,10 +7,10 @@ import type {
 import type { ReleaseConfig } from "@hatsu-js/schema";
 import { ACTION_PINS } from "./actions.ts";
 
-// Cocogitto's release asset and digest are pinned here, not read from the repository: a
-// generated workflow must install exactly the engine the plan was validated against.
-const COCOGITTO_VERSION = "7.0.0";
-const COCOGITTO_SHA256 = "e03938ff2c4c86d71c00c0f3284dbbe95c5ca76fe34a51f33e945c23010d59bb";
+// git-cliff is installed with cargo-binstall. Pin the installer and the engine so a generated
+// workflow runs the same binary the plan was validated against.
+const CARGO_BINSTALL_VERSION = "1.29.0";
+const GIT_CLIFF_VERSION = "2.14.2";
 
 interface WorkflowPaths {
     readonly releasePr: string;
@@ -82,7 +82,7 @@ function setupAction(config: ReleaseConfig): string {
 # pinned tools. Dependency installation is opt-in because credentialed jobs never run repository
 # code, and Hatsu itself is a pinned single-file bundle fetched by the workflow.
 name: Hatsu setup
-description: Install Bun, Node, Cocogitto, and optionally dependencies
+description: Install Bun, Node, git-cliff, and optionally dependencies
 inputs:
   install-dependencies:
     description: Install the repository's dependencies from its lockfile
@@ -100,17 +100,19 @@ runs:
       with:
         node-version: ${yaml(node)}
         package-manager-cache: false
-    - name: Install Cocogitto
+    - name: Install git-cliff
       shell: bash
       env:
-        COG_VERSION: ${yaml(COCOGITTO_VERSION)}
-        COG_SHA256: ${yaml(COCOGITTO_SHA256)}
+        BINSTALL_VERSION: ${yaml(CARGO_BINSTALL_VERSION)}
+        GIT_CLIFF_VERSION: ${yaml(GIT_CLIFF_VERSION)}
       run: |
-        curl -fsSL -o "$RUNNER_TEMP/cog.tar.gz" "https://github.com/cocogitto/cocogitto/releases/download/$COG_VERSION/cocogitto-$COG_VERSION-x86_64-unknown-linux-musl.tar.gz"
-        echo "$COG_SHA256  $RUNNER_TEMP/cog.tar.gz" | sha256sum -c -
-        mkdir -p "$RUNNER_TEMP/cog-bin"
-        tar -xzf "$RUNNER_TEMP/cog.tar.gz" -C "$RUNNER_TEMP/cog-bin" --strip-components=1 x86_64-unknown-linux-musl/cog
-        echo "$RUNNER_TEMP/cog-bin" >> "$GITHUB_PATH"
+        export PATH="$HOME/.cargo/bin:$PATH"
+        if ! command -v cargo-binstall >/dev/null 2>&1; then
+          curl -L --proto '=https' --tlsv1.2 -sSf "https://raw.githubusercontent.com/cargo-bins/cargo-binstall/v$BINSTALL_VERSION/install-from-binstall-release.sh" | bash
+        fi
+        cargo binstall "git-cliff@$GIT_CLIFF_VERSION" --no-confirm --locked
+        echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+        git-cliff --version
     - name: Install dependencies
       if: inputs.install-dependencies == 'true'
       shell: bash

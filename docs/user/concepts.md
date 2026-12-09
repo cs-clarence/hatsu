@@ -30,7 +30,7 @@ The version plan is a pure decision. The core reads tags and a detected version,
 
 ## The privilege split
 
-The release path crosses a trust boundary. Preparing a release runs repository code: Cocogitto hooks, manifest refreshes, and build scripts. Pushing, tagging, and publishing hold write tokens and OIDC credentials.
+The release path crosses a trust boundary. Preparing a release runs repository code: engine commands, manifest refreshes, and build scripts. Pushing, tagging, and publishing hold write tokens and OIDC credentials.
 
 Hatsu splits the path at that boundary. The prepare job has read-only permissions and produces data: a git bundle of one commit, an envelope, and a PR body. The push job has `contents: write` and runs only the pinned Hatsu bundle and workflow commands. It validates the data again and pushes only the release branch. The open-pr job has `pull-requests: write` and validates the data again. The tag job has `contents: write` and `actions: write`, re-reads the required checks, and creates the tag create-only. The publish job has the registry and OIDC permissions and an approval environment.
 
@@ -93,7 +93,7 @@ See [publish retry](../decisions/publish-retry.md) and [publisher contract](../d
 v0 is pre-release. v0 supports:
 
 - GitHub as the forge
-- Cocogitto as the version and changelog engine
+- git-cliff as the version and changelog engine
 - Node and Bun repositories
 - the local plan, prepare, validate, push, PR, and tag commands
 - generated GitHub Actions workflows

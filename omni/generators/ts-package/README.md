@@ -14,9 +14,9 @@ updated vendor snapshot.
 - Default scope `hatsu-js`, default version `0.0.0`, Node 26 runtime.
 - Scripts always use the `node` shebang; the Bun/Deno executor choice is removed.
 - No UI-library, browser, or component-test scaffold; Hatsu is a Node release orchestrator.
-- Release groups: `core` adds the package glob to `[monorepo.packages.core]` in `cog.toml`;
-  `tooling` registers an independent `[monorepo.packages."…"]` entry; `none` leaves
-  `cog.toml` unchanged.
+- Release groups: `core` adds the package glob to `[hatsu.packages.core]` in `cliff.toml`;
+  `tooling` registers an independent `[hatsu.packages."…"]` entry; `none` leaves
+  `cliff.toml` unchanged.
 - The published-metadata URL points at `https://github.com/hatsu-js/hatsu`.
 - Shared config packages are `@hatsu-js/tsconfig`, `@hatsu-js/vite-config`, and
   `@hatsu-js/vitest-config`; the presets in `omni/presets/` are adapted to the same scope.
@@ -33,7 +33,7 @@ omni -i run check test build -p @hatsu-js/my-package
 ```
 
 Omit `--use-defaults` to choose library, application, script, service tests, end-to-end tests,
-and the release group. `core` adds the package to `cog.toml`'s core include list; `tooling`
+and the release group. `core` adds the package to `cliff.toml`'s core include list; `tooling`
 registers an independent package; `none` leaves release config unchanged. The generator
 formats its output; the generated `check:types`, test, and build scripts pass as generated.
 `omni -i run check` additionally uses repository-wide lint/format tasks and needs a git

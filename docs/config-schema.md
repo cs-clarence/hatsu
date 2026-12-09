@@ -63,7 +63,7 @@ hold the resolved shape directly and cannot compose:
 ```yaml
 # yaml-language-server: $schema=./docs/schemas/hatsu.schema.json
 repository: { forge: github, owner: acme, name: my-lib }
-engine: { adapter: cocogitto }
+engine: { adapter: git-cliff }
 channels:
     - {
           name: stable,
@@ -129,9 +129,9 @@ export default defineConfig({
     },
 
     engine: {
-        adapter: "cocogitto",
+        adapter: "git-cliff",
         mode: "detect-and-render",
-        options: { config: "cog.toml", verifyMessage: true },
+        options: { config: "cliff.toml" },
     },
 
     channels: [
@@ -304,7 +304,7 @@ import { defineConfig } from "@hatsu-js/config";
 
 export default defineConfig({
     repository: { forge: "github", owner: "acme", name: "my-lib" },
-    engine: { adapter: "cocogitto" },
+    engine: { adapter: "git-cliff" },
     channels: [
         {
             name: "stable",
@@ -467,7 +467,7 @@ publish: {
   exposed as `@acme/hatsu-cloud/ghcr`; the host does the namespacing, never the plugin.
 - Adapter slots reference the namespaced id: `engine.adapter`, `repository.forge`,
   `publish.artifacts.store`, `publish.publishers[].adapter`, `ci.adapter`.
-- Built-ins need no `plugins` entry. Use the bare id (`npm`, `ghcr`, `github`, `cocogitto`,
+- Built-ins need no `plugins` entry. Use the bare id (`npm`, `ghcr`, `github`, `git-cliff`,
   `ci`, `dir`, …) or `builtin/<id>`. The `builtin` namespace and bare built-in ids are
   reserved.
 - Plugin ids are unique; local ids are unique within a plugin; fully qualified adapter ids
@@ -510,10 +510,10 @@ or set `ci.cli.url` to a location the runner can fetch.
 
 `ci generate` writes the four workflows and one composite action,
 `.github/actions/hatsu-setup/action.yaml`. The action is adapted from Launchpad's
-`setup-workspace`: it installs Bun, the configured Node version, and a digest-pinned Cocogitto,
-and it installs repository dependencies only when a job passes `install-dependencies: "true"`.
-Credentialed jobs pass `"false"` and run only the pinned Hatsu bundle; the untrusted prepare and
-build jobs may install dependencies.
+`setup-workspace`: it installs Bun, the configured Node version, and git-cliff with
+`cargo-binstall`, and it installs repository dependencies only when a job passes
+`install-dependencies: "true"`. Credentialed jobs pass `"false"` and run only the pinned Hatsu
+bundle; the untrusted prepare and build jobs may install dependencies.
 
 `ci.options.tagWaitWorkflows` is the GitHub Actions adapter option used when
 `tagging.wait.mode` is `ci-event`: an array of workflow names whose completion schedules the tag

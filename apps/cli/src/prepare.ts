@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { CocogittoEngine } from "@hatsu-js/adapters-cocogitto";
 import { Git } from "@hatsu-js/adapters-git";
 import { NodeCommandRunner } from "@hatsu-js/command-runner";
 import { LOCK_FILE, readLock } from "@hatsu-js/config";
@@ -16,6 +15,7 @@ import { BuiltinManifestSync } from "@hatsu-js/manifest-sync";
 import type { BundleEnvelope } from "@hatsu-js/plugin-api";
 import { OptimizedSystem } from "@omni-oss/system-interface";
 import type { Command } from "@commander-js/extra-typings";
+import { engineFor } from "./engine.ts";
 import { driverNames, groupsForLine, lineTags } from "./lines.ts";
 
 export interface PrepareCommandOptions {
@@ -65,7 +65,7 @@ export async function runPrepareCommand(
 
         const runner = new NodeCommandRunner();
         const git = new Git(runner);
-        const engine = new CocogittoEngine(runner);
+        const engine = engineFor(lock.config, runner);
         const system = await OptimizedSystem.create();
         const manifests = new BuiltinManifestSync({ system, runner });
         const tags = await git.tags();

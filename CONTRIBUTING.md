@@ -10,16 +10,16 @@ Follow the engineering guidelines in [`docs/guidelines/`](docs/guidelines/README
 
 Run from the repository root. All are fast and run locally as well as in CI.
 
-| Command                  | Area                                                     | Slow | CI-only |
-| ------------------------ | -------------------------------------------------------- | ---- | ------- |
-| `bun run check:types`    | type-check root tooling and every workspace              | no   | no      |
-| `bun run check:lint`     | `oxlint` across the repository                           | no   | no      |
-| `bun run check:format`   | `oxfmt --check` (reports, does not rewrite)              | no   | no      |
-| `bun run test`           | `vitest` across every workspace project                  | no   | no      |
-| `bun run check:versions` | manifest versions agree and are registered in `cog.toml` | no   | no      |
-| `bun run check`          | types, lint, and format together                         | no   | no      |
-| `bun run format`         | rewrite formatting with `oxfmt`                          | no   | no      |
-| `bun run build`          | build every workspace that declares a `build` script     | no   | no      |
+| Command                  | Area                                                       | Slow | CI-only |
+| ------------------------ | ---------------------------------------------------------- | ---- | ------- |
+| `bun run check:types`    | type-check root tooling and every workspace                | no   | no      |
+| `bun run check:lint`     | `oxlint` across the repository                             | no   | no      |
+| `bun run check:format`   | `oxfmt --check` (reports, does not rewrite)                | no   | no      |
+| `bun run test`           | `vitest` across every workspace project                    | no   | no      |
+| `bun run check:versions` | manifest versions agree and are registered in `cliff.toml` | no   | no      |
+| `bun run check`          | types, lint, and format together                           | no   | no      |
+| `bun run format`         | rewrite formatting with `oxfmt`                            | no   | no      |
+| `bun run build`          | build every workspace that declares a `build` script       | no   | no      |
 
 ## Tooling
 
@@ -45,7 +45,7 @@ See [`docs/patterns/README.md`](docs/patterns/README.md) for architectural and l
 > _Proposed default_ (this repository does not have an established git history yet):
 
 - Never commit directly to the default branch (`main`); work on short-lived branches named `<type>/<short-slug>`.
-- Write small, focused commits following Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, etc.), matching the Cocogitto workflow Hatsu orchestrates.
+- Write small, focused commits following Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, etc.), matching the conventional-commit workflow Hatsu orchestrates.
 - Open a pull request for every change; squash-merge to keep history linear and delete the branch after merge.
 - Require passing checks (from the Checks section above) and review before merge.
 - Never force-push shared branches, rewrite published history, skip hooks (`--no-verify`), or commit secrets; use `--force-with-lease` only on your own branch.

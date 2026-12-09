@@ -15,7 +15,7 @@ function makeConfig(
 ): ReleaseConfig {
     return configSchema.parse({
         repository: { forge: "github", owner: "acme", name: "widget" },
-        engine: { adapter: "cocogitto" },
+        engine: { adapter: "git-cliff" },
         channels: [
             {
                 name: "stable",
@@ -94,6 +94,14 @@ describe("GitHubActionsWorkflow", () => {
         for (const [path, content] of Object.entries(byPath)) {
             expect(() => parseYaml(content), path).not.toThrow();
         }
+    });
+
+    it("installs git-cliff with cargo binstall in the setup action", async () => {
+        const { byPath } = await generate();
+        const setup = byPath[setupActionPath()]!;
+
+        expect(setup).toContain("cargo-binstall");
+        expect(setup).toContain('cargo binstall "git-cliff@$GIT_CLIFF_VERSION"');
     });
 
     it("satisfies every security invariant it checks", async () => {

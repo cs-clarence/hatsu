@@ -33,4 +33,4 @@ Run them with omni, for example `omni run test -p @hatsu-js/adapters-github`.
 
 ## Release
 
-Not registered in a release group. Add it to `cog.toml` when it should be released.
+Not registered in a release group. Add it to `cliff.toml` when it should be released.

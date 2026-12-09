@@ -15,7 +15,8 @@
 
 - **`git`** (`2.56.1`) — version control, bundle creation, and tag/ref operations.
 - **`gh`** (`2.106.1`) — GitHub CLI used by the GitHub forge adapter and release workflows.
-- **`cog`** (`7.0.0`) — Cocogitto CLI, the first `VersionEngine` target.
+- **`git-cliff`** (`2.14.2`) — version and changelog engine used by the shipped adapter.
+- **`cargo-binstall`** (`1.26.0` locally) — installs prebuilt Rust binaries; generated workflows pin `1.29.0` for git-cliff.
 - **`docker`** (`29.10.1`) — container builds and OCI registry operations (`docker buildx imagetools`).
 
 ## Quality tools
@@ -49,7 +50,7 @@ bun run check:versions
 omni -i run check test build -p @hatsu-js/my-package
 ```
 
-`release_group=core` adds the package to the core include list in `cog.toml`;
+`release_group=core` adds the package to the core include list in `cliff.toml`;
 `release_group=tooling` registers an independent package; `none` leaves release config
 unchanged. `bun run check:versions` verifies the chosen group and manifest versions.
 
@@ -59,13 +60,12 @@ provenance and the Hatsu adaptations.
 
 ## Release configuration
 
-- `cog.toml` — adapted from launchpad-kit/launchpad. `core` is one version for the shipped
-  packages and `apps/**`; the shared `tsconfig`/`vite-config`/`vitest-config` packages and any
-  generator `tooling` package are independent. New packages are registered through the
-  generator's anchors.
-- `tooling/versions.ts` — Cocogitto's package bump hook rewrites the selected manifests and
-  refreshes `bun.lock`; `check` verifies all versions and group registration.
+The repository's own release config is `cliff.toml`. The `[git]` and `[changelog]` tables are read by git-cliff; the `[hatsu.packages.*]` tables are release groups read by `tooling/versions.ts` and the generator.
+
+- `cliff.toml` — release groups adapted from launchpad-kit/launchpad's release config. `core` is one version for the shipped packages and `apps/**`; the shared `tsconfig`/`vite-config`/`vitest-config` packages and any generator `tooling` package are independent. New packages are registered through the generator's anchors.
+- `tooling/versions.ts` — syncs the selected manifests and refreshes `bun.lock`; `check` verifies all versions and group registration.
 - `bun run check:versions` — run the checker manually; it is not part of `bun run check` yet.
+- `tooling/verify-commit.ts` — checks conventional commit headers for a message file or a git range. The repository does not install hooks automatically; point `.git/hooks/commit-msg` at this script if you want local enforcement.
 
 ## Omni workspace
 
@@ -86,7 +86,7 @@ provenance and the Hatsu adaptations.
 - `packages/manifest-sync` — built-in `ManifestSync`: JSON/JSONC/YAML/TOML versions, regex patterns, lockfile refresh.
 - `packages/command-runner` — Node `CommandRunner` over argv-only subprocesses.
 - `packages/adapters-git` — local `Git` plumbing through the command runner.
-- `packages/adapters-cocogitto` — Cocogitto `VersionEngine` for detection, changelog, and message verification.
+- `packages/adapters-git-cliff` — git-cliff `VersionEngine` for detection and scoped changelogs.
 - `packages/adapters-github` — GitHub `Forge`: refs, tags, PRs, checks, dispatch, comments/markers.
 - `packages/core` — pure release policy; no I/O; may use trusted, pinned libraries.
 - `apps/cli` — the `hatsu` command; runs from source with `node apps/cli/src/index.ts` (Node 26 strips types). Its build is a single self-contained `dist/hatsu.mjs` (all dependencies and platform chunks inlined) so generated workflows can download one asset and verify its SRI.

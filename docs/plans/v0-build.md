@@ -30,8 +30,8 @@
 ### Tooling and docs
 
 - Omni `ts-package` generator and shared presets; new packages scaffold consistently,
-  including `cog.toml` core/tooling registration.
-- `cog.toml` and `tooling/versions.ts`; `bun run check:versions` verifies group registration and
+  including `cliff.toml` core/tooling registration.
+- `cliff.toml` and `tooling/versions.ts`; `bun run check:versions` verifies group registration and
   manifest agreement.
 - Config and lock JSON Schema in `docs/schemas/`; schema drift test.
 - Architecture, config reference, versioning, core model, publisher contract, and all accepted
@@ -41,7 +41,7 @@
 ### What is not built
 
 - Config resolver, lock generation, `config check/validate`.
-- Local Git/CommandRunner production wiring, Cocogitto adapter.
+- Local Git/CommandRunner production wiring, git-cliff adapter.
 - `plan`, `prepare`, `validate-bundle`, `push`, `pr`, `tag`, `guard`, `verify`, `build`, `stage`,
   `smoke`, `publish`, `post-verify`.
 - GitHub forge, CI workflow generation, npm/OCI publishers, artifact stores.
@@ -72,6 +72,7 @@ exists but is not wired; `[ ]` not started.
 | Canonical JSON         | S2        | RFC 8785 (JCS) — [config-lock](../decisions/config-lock.md)                                           |
 | Published specifier    | S2, S8    | `@hatsu-js/config`, `@hatsu-js/presets`, `@hatsu-js/cli` — [config-lock](../decisions/config-lock.md) |
 | Changelog scope        | S3/S4     | `changelog.scope`, default group directories — [release-data](../decisions/release-data.md)           |
+| Engine adapter         | S3/S4     | git-cliff for detection and scoped changelogs — [engine-git-cliff](../decisions/engine-git-cliff.md)  |
 | Bundle envelope        | S4        | Sidecar `hatsu.bundle.json`; `push` re-validates — [release-data](../decisions/release-data.md)       |
 | Lockfile rule          | S4        | Path allowlist + same commit — [release-data](../decisions/release-data.md)                           |
 | Hatsu bootstrap        | S6        | `ci.cli: { version, integrity }` — [ci-bootstrap](../decisions/ci-bootstrap.md)                       |
@@ -143,8 +144,9 @@ completeness/abandonment, config semantics.
   runner tests. (`CommandRunner` interface was already done.)
 - `[done]` `packages/adapters-git` — `Git`: HEAD, rev-parse, ancestry, tags, changes, commit,
   bundle, read commit. (`Git` interface was already done.)
-- `[partial]` `packages/adapters-cocogitto` — `VersionEngine.detect/changelog/verifyMessage`.
-  Per-line `cog bump` scoping remains for the multi-line case; the single-line plan works.
+- `[done]` `packages/adapters-git-cliff` — `VersionEngine.detect/changelog`. Detection uses the
+  line's tag pattern and trigger paths; changelogs use the line's tag pattern and scope. Per-line
+  scoping works for multi-line repositories.
 - `[done]` `apps/cli` — `hatsu plan`; load lock, last line tag, changed files, trigger, engine
   base, `planVersion`; print the plan.
 - `[done]` Core: `trigger.ts` from S1 is used here.
@@ -154,7 +156,7 @@ completeness/abandonment, config semantics.
 **Already done:** `planVersion`, `changelogRange`, `compareSemver`, `versionOfTag`, and the
 engine/port types.
 
-**Decision:** `changelog.scope` ([release-data](../decisions/release-data.md)). **Status:** done for the single-line local plan; multi-line Cocogitto scoping is the remaining S5 follow-up. **Verification:** 144 tests across 27 files; scratch plan works.
+**Decision:** `changelog.scope` ([release-data](../decisions/release-data.md)). **Status:** done; multi-line git-cliff scoping is covered by the adapter tests and a two-driver scratch plan. **Verification:** 144 tests across 27 files at the time; scratch plan works.
 
 ### S4 — `prepare` and `validate-bundle`
 
@@ -174,7 +176,7 @@ engine/port types.
 **Already done:** `BuiltinManifestSync` (`manifest-sync`), `BumpShape` and `planVersion`
 (`core`), and `--dry-run`/`EffectOptions` plumbing.
 
-**Decision:** sidecar envelope + lockfile path allowlist ([release-data](../decisions/release-data.md)). **Status:** done for the unscoped single-line flow; scoped Cocogitto changelogs remain an adapter follow-up. **Verification:** 152 tests across 29 files; prepare + validate exercised in a scratch repo.
+**Decision:** sidecar envelope + lockfile path allowlist ([release-data](../decisions/release-data.md)). **Status:** done; per-group changelog scope and the default scope work through git-cliff. **Verification:** 152 tests across 29 files at the time; prepare + validate exercised in a scratch repo, including a scoped two-driver changelog.
 
 ### S5 — GitHub forge, PRs, and tags
 
@@ -210,7 +212,7 @@ workflows.
 - `[done]` Default-deny permissions, pinned action SHAs from a shipped table, approval
   environments, no `${{ }}` in `run:`, no `pull_request_target`, concurrency per line.
 - `[done]` Credentialed jobs install only Hatsu’s pinned runtime/adapters; no repository install.
-  The setup action installs Bun, Node, and a digest-pinned Cocogitto; only the untrusted
+  The setup action installs Bun, Node, and git-cliff with `cargo-binstall`; only the untrusted
   prepare/build jobs install repository dependencies. The push and open-pr jobs re-run
   `validate-bundle` on the handed-over data before touching the forge.
 - `[done]` `ci check`: drift plus each security invariant with a mutation that fails.
@@ -221,7 +223,7 @@ workflows.
 **Already done:** the `CiWorkflow`/`CiRuntime`/workflow types and the accepted security
 invariants; the four workflow paths already exist in `githubActions()`.
 
-**Decision:** `ci.cli` + `publish.after` ([ci-bootstrap](../decisions/ci-bootstrap.md)). **Status:** done. **Verification:** 178 tests / 30 files; `ci generate --write` and `ci check` exercised against a scratch lock, including a failing permissions mutation.
+**Decision:** `ci.cli` + `publish.after` ([ci-bootstrap](../decisions/ci-bootstrap.md)). **Status:** done. **Verification:** 182 tests / 30 files; `ci generate --write` and `ci check` exercised against a scratch lock, including a failing permissions mutation.
 
 ### S7 — Publish
 
@@ -298,14 +300,14 @@ invariants; it does not need a live forge.
 
 ## Risks
 
-| Risk                            | Mitigation                                                        |
-| ------------------------------- | ----------------------------------------------------------------- |
-| Irreversible publish            | Dry run, approval env, idempotent skip only on verified integrity |
-| Privilege split regresses       | Generated workflows + mutation-tested `ci check`                  |
-| Cocogitto hides manifest writes | `detect-and-render` default; validate any engine commit           |
-| Bundle/validation drift         | Core-owned `BumpShape`; bundle-envelope contract                  |
-| Scope creep                     | Closed v0 adapter list; plugins are post-v0                       |
-| Plugin supply chain             | Package-manager pinning; no repo code in credentialed jobs        |
+| Risk                                | Mitigation                                                        |
+| ----------------------------------- | ----------------------------------------------------------------- |
+| Irreversible publish                | Dry run, approval env, idempotent skip only on verified integrity |
+| Privilege split regresses           | Generated workflows + mutation-tested `ci check`                  |
+| Engine output hides manifest writes | Hatsu owns `ManifestSync`; validate the bundle with `BumpShape`   |
+| Bundle/validation drift             | Core-owned `BumpShape`; bundle-envelope contract                  |
+| Scope creep                         | Closed v0 adapter list; plugins are post-v0                       |
+| Plugin supply chain                 | Package-manager pinning; no repo code in credentialed jobs        |
 
 ## Deferred
 
@@ -320,16 +322,15 @@ invariants; it does not need a live forge.
 - **Done:** S0 — workspace, schema, pure core subset, config merge, presets, plugin-api types,
   manifest-sync, CLI shell, scaffolder, docs; S1 — trigger matcher, bundle report, version
   agreement, publish order, sync plan; S2 — JCS, lock schema, resolver, lock read/write/check,
-  real `hatsu config resolve|check|validate`; S3 — Node CommandRunner, local Git, Cocogitto
-  engine, `hatsu plan` (single-line); S4 — bundle envelope, `prepare`, `validate-bundle`;
-  S5 code — GitHub forge, push, PR open/sync, tag wait/create/reconcile; S6 — CI workflow
-  generation, drift checks, and the single-file CLI bundle. **Verification:** 178 tests / 30
-  files; build green.
+  real `hatsu config resolve|check|validate`; S3 — Node CommandRunner, local Git, git-cliff
+  engine, `hatsu plan` (multi-line); S4 — bundle envelope, `prepare`, `validate-bundle`,
+  scoped changelogs; S5 code — GitHub forge, push, PR open/sync, tag wait/create/reconcile;
+  S6 — CI workflow generation, drift checks, and the single-file CLI bundle. **Verification:**
+  182 tests / 30 files at the S6 checkpoint; build green.
+- **Engine:** git-cliff provides version detection, changelogs, and this repository's own release config under `cliff.toml`.
 - **Docs:** user docs in `docs/user/` cover install, configuration, the CLI, GitHub Actions,
   concepts, and troubleshooting. The planned publish commands are marked as unavailable.
 - **Partial:**
-    - S3: multi-line Cocogitto path scoping.
-    - S4: scoped Cocogitto changelogs (fails closed for now).
     - S5: real-credential integration.
     - S7 prerequisites: `PublishPlan`, completeness, abandonment.
 - **Not started:** S7 publishers/commands, S8 acceptance.

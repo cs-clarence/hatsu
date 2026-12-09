@@ -46,7 +46,7 @@ same `plugins` declaration must work in TypeScript, JSON, and YAML.
   `publish.publishers[].adapter`, `engine.adapter`, `repository.forge`,
   `publish.artifacts.store`, `ci.adapter`.
 - **Built-ins are special.** They are always available without a `plugins` entry, using their
-  bare id (`npm`, `ghcr`, `github`, `cocogitto`, `ci`, `dir`), or explicitly as
+  bare id (`npm`, `ghcr`, `github`, `git-cliff`, `ci`, `dir`), or explicitly as
   `builtin/<id>`. The `builtin` namespace and bare built-in ids are reserved.
 - **Uniqueness is enforced by the host.** Plugin package ids are unique in `plugins`; local
   ids are unique within a plugin; fully qualified adapter ids are unique across built-ins and

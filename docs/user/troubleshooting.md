@@ -72,27 +72,37 @@ git commit -m "chore: regenerate Hatsu workflows"
 
 Run `hatsu ci check` before you commit. It also reports missing files and security regressions.
 
-## `cog bump failed ... Untracked files` or `modified: ...`
+## `git-cliff failed` or `git-cliff: command not found`
 
-Cocogitto's `cog bump --dry-run` refuses a dirty worktree. Commit or stash every change, including a new lock file, before you run `hatsu plan`.
+The prepare job installs git-cliff with `cargo-binstall`. Locally, install it the same way:
+
+```sh
+cargo binstall git-cliff@2.14.2 --no-confirm
+```
+
+If git-cliff runs but fails, read its stderr. A tag pattern that does not match the line's tags is the usual cause.
+
+## `There is nothing to bump`
+
+git-cliff found no release-triggering commit after the line's last tag. Add a `feat`, `fix`, or other release-triggering commit, or use an explicit version.
 
 ## `0.1.0 is not newer than the current version 0.1.0`
 
-No commit after the last tag triggers a release. Add a `feat`, `fix`, or other release-triggering commit, or use an explicit version:
+No commit after the last tag triggers a release, or the tag pattern does not match the line's tags. Add a release-triggering commit, or use an explicit version:
 
 ```sh
 hatsu plan --channel stable --mode explicit --base 0.2.0
 ```
 
-Check that the tag template and `tag_prefix` in `cog.toml` match. A `v{{version}}` template needs `tag_prefix = "v"` so Cocogitto reads the same tags.
+Check the group `tag` template. Hatsu turns it into a git-cliff `--tag-pattern`. A `v{{version}}` template matches `v0.1.0`; a `{{package}}-v{{version}}` template matches `tooling-v0.1.0`.
 
 ## `prepare produced no changed files`
 
 The requested version already matches every configured file, or the file list points at the wrong paths. Check `versioning.groups[].files` and the current version in the manifest. A release still needs at least one changed file to make a commit.
 
-## `Cocogitto per-group changelog scope is not implemented yet`
+## The changelog is empty or has the wrong commits
 
-The group sets `changelog.scope`, and the Cocogitto adapter does not implement scoped changelogs. Remove `scope` or use one changelog for the group. The command fails instead of writing an unscoped file.
+The changelog scope comes from `changelog.scope`, or from the group's file directories when no scope is set. If the scope is wrong, git-cliff finds no matching commits. Check `changelog.scope` and the group `files`. The tag pattern must also match the line's tags.
 
 ## `unknown or unregistered channel for <version>`
 

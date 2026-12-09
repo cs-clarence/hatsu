@@ -69,11 +69,11 @@ Run them with omni, for example `omni run test -p {{ vars.full_package_name }}`.
 ## Release
 
 {% if inputs.release_group == 'core' -%}
-Versioned with the core: one version, registered in `cog.toml`'s core include list.
+Versioned with the core: one version, registered in `cliff.toml`'s core include list.
 {% elif inputs.release_group == 'tooling' -%}
-Independently versioned tooling: registered as its own `cog.toml` package.
+Independently versioned tooling: registered as its own `cliff.toml` package.
 {% else -%}
-Not registered in a release group. Add it to `cog.toml` when it should be released.
+Not registered in a release group. Add it to `cliff.toml` when it should be released.
 {% endif %}
 {% if inputs.published -%}
 Publishable, access `{{ inputs.publish_access }}`; add it to the Hatsu publish policy when ready.

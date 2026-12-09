@@ -6,7 +6,7 @@ This tutorial takes an empty repository to a prepared release bundle. You create
 
 - Node 26 or newer: `node --version`
 - Git: `git --version`
-- Cocogitto 7: `cog --version`
+- git-cliff 2.14: `cargo binstall git-cliff@2.14.2`, then `git-cliff --version`
 - A terminal and a directory where you can create a scratch repository
 
 Bun is optional for this tutorial. You only need it if you build the Hatsu CLI from source.
@@ -48,16 +48,10 @@ Create `package.json`:
 }
 ```
 
-Create `cog.toml` so Cocogitto reads the `v` tag prefix:
-
-```toml
-tag_prefix = "v"
-```
-
-Commit the files and tag the first release:
+Commit the file and tag the first release:
 
 ```sh
-git add package.json cog.toml
+git add package.json
 git commit -m "feat: initial release"
 git tag v0.1.0
 ```
@@ -70,7 +64,7 @@ Create `hatsu.config.json`:
 {
     "schemaVersion": 1,
     "repository": { "forge": "github", "owner": "acme", "name": "hatsu-demo" },
-    "engine": { "adapter": "cocogitto" },
+    "engine": { "adapter": "git-cliff" },
     "channels": [
         {
             "name": "stable",
@@ -115,7 +109,7 @@ Expected output:
 wrote hatsu.config.lock.json
 ```
 
-Commit the lock before you plan. Cocogitto's `cog bump --dry-run` refuses a dirty worktree:
+Commit the lock before you plan. The release PR workflow reads the committed lock, so the local tutorial should match it:
 
 ```sh
 git add hatsu.config.lock.json
@@ -130,7 +124,7 @@ git add greet.js
 git commit -m "feat: add greet"
 ```
 
-The `feat` commit tells Cocogitto that the next release is a minor bump.
+The `feat` commit tells git-cliff that the next release is a minor bump.
 
 ## Step 5: plan the version
 

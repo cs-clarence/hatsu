@@ -5,7 +5,7 @@ import { configProblems } from "./config-semantics.ts";
 function base(overrides: Record<string, unknown> = {}) {
     return configSchema.parse({
         repository: { forge: "github", owner: "acme", name: "widget" },
-        engine: { adapter: "cocogitto" },
+        engine: { adapter: "git-cliff" },
         channels: [
             {
                 name: "stable",
@@ -69,6 +69,31 @@ describe("configProblems", () => {
                         role: "follower",
                         follows: "core",
                         files: [{ path: "packages/tsconfig/package.json", kind: "manifest" }],
+                    },
+                },
+            },
+        });
+
+        expect(configProblems(config)).toEqual([]);
+    });
+
+    it("allows a package tag template on several drivers", () => {
+        const config = base({
+            versioning: {
+                groups: {
+                    "@acme/a": {
+                        role: "driver",
+                        versionSource: "packages/a/package.json",
+                        trigger: { from: "paths", include: ["packages/a/**"] },
+                        tag: "{{package}}-v{{version}}",
+                        files: [{ path: "packages/a/package.json", kind: "manifest" }],
+                    },
+                    "@acme/b": {
+                        role: "driver",
+                        versionSource: "packages/b/package.json",
+                        trigger: { from: "paths", include: ["packages/b/**"] },
+                        tag: "{{package}}-v{{version}}",
+                        files: [{ path: "packages/b/package.json", kind: "manifest" }],
                     },
                 },
             },

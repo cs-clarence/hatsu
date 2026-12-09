@@ -23,7 +23,7 @@ import { githubActions, nodeLibrary } from "@hatsu-js/presets";
 export default defineConfig(
     {
         repository: { forge: "github", owner: "acme", name: "my-lib" },
-        engine: { adapter: "cocogitto" },
+        engine: { adapter: "git-cliff" },
     },
     nodeLibrary({ name: "@acme/my-lib", dir: "." }),
     githubActions({ node: "26" }),
@@ -33,6 +33,8 @@ export default defineConfig(
 `defineConfig` deep-merges each partial from left to right. Objects merge, arrays replace, and `defineConfig` skips `undefined`. The presets return partials, so the order matters when two presets set the same key.
 
 `nodeLibrary` declares one driver, a `package.json`, a lockfile, a changelog, and an npm publisher. It defaults to Bun; pass `packageManager: "npm"`, `"pnpm"`, or `"yarn"` to match your lockfile. `githubActions` declares the four workflow paths and three environments. Neither preset sets `ci.cli`; add that yourself before you generate workflows.
+
+The git-cliff adapter accepts `engine.options.config` with a `cliff.toml` path. Without it, git-cliff uses its built-in template. Hatsu derives the tag pattern from the group tag template and passes the line's path scope, so no separate tag prefix setting is needed.
 
 The `@hatsu-js/config` and `@hatsu-js/presets` packages are not published yet. Until they are, use the JSON form from the [quickstart](quickstart.md) or run the config inside a checkout that links the workspace packages.
 
@@ -158,9 +160,9 @@ Set `changelog.path` to the file Hatsu writes. `also` lists extra paths that rec
 changelog: { path: "CHANGELOG.md", also: ["docs/CHANGELOG.md"], scope: ["packages/**"] },
 ```
 
-Cocogitto does not implement per-group `scope` yet. `prepare` stops with an error when a group sets a non-empty scope. Omit `scope` for a single changelog.
+git-cliff filters the changelog by `scope`. When a group has no `scope`, Hatsu derives it from the group's file directories.
 
-The changelog range starts at the last matching tag and ends at `HEAD`. The pending release has no tag yet, so Cocogitto labels the section `Unreleased`. The tag workflow creates the tag after the release PR merges.
+The changelog range starts at the last matching tag. Hatsu passes the pending version to git-cliff, so the section carries that version and date. The tag workflow creates the tag after the release PR merges.
 
 ## Configure the release PR
 

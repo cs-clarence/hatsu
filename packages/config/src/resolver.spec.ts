@@ -15,7 +15,7 @@ const root = fileURLToPath(new URL("../../..", import.meta.url));
 const tempDirs: string[] = [];
 
 const yamlConfig = `repository: { forge: github, owner: acme, name: widget }
-engine: { adapter: cocogitto }
+engine: { adapter: git-cliff }
 channels:
     - name: stable
       rank: 1
@@ -68,7 +68,7 @@ describe("resolveConfig", () => {
 
 export default defineConfig({
     repository: { forge: "github", owner: "acme", name: "widget" },
-    engine: { adapter: "cocogitto" },
+    engine: { adapter: "git-cliff" },
     channels: [{ name: "stable", rank: 1, preRelease: null, supports: ["major", "minor", "patch"], targets: { npm: { tag: "latest" } } }],
     versioning: { groups: { core: { role: "driver", versionSource: "package.json", trigger: { from: "paths", include: ["**"] }, tag: "v{{version}}", files: [{ path: "package.json", kind: "manifest" }] } } },
     publish: { enabled: true, publishers: [{ id: "npm", adapter: "npm" }] },

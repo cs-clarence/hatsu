@@ -23,12 +23,12 @@
       "name": "@hatsu-js/cli",
       "version": "0.0.0",
       "bin": {
-        "hatsu": "./dist/cli.mjs",
+        "hatsu": "./dist/hatsu.mjs",
       },
       "dependencies": {
         "@commander-js/extra-typings": "catalog:",
-        "@hatsu-js/adapters-cocogitto": "workspace:^",
         "@hatsu-js/adapters-git": "workspace:^",
+        "@hatsu-js/adapters-git-cliff": "workspace:^",
         "@hatsu-js/adapters-github": "workspace:^",
         "@hatsu-js/command-runner": "workspace:^",
         "@hatsu-js/config": "workspace:^",
@@ -49,13 +49,13 @@
         "vitest": "catalog:",
       },
     },
-    "packages/adapters-cocogitto": {
-      "name": "@hatsu-js/adapters-cocogitto",
+    "packages/adapters-git": {
+      "name": "@hatsu-js/adapters-git",
       "version": "0.0.0",
       "dependencies": {
         "@hatsu-js/command-runner": "workspace:^",
+        "@hatsu-js/core": "workspace:^",
         "@hatsu-js/plugin-api": "workspace:^",
-        "@hatsu-js/schema": "workspace:^",
       },
       "devDependencies": {
         "@hatsu-js/tsconfig": "workspace:^",
@@ -67,13 +67,13 @@
         "vitest": "catalog:",
       },
     },
-    "packages/adapters-git": {
-      "name": "@hatsu-js/adapters-git",
+    "packages/adapters-git-cliff": {
+      "name": "@hatsu-js/adapters-git-cliff",
       "version": "0.0.0",
       "dependencies": {
         "@hatsu-js/command-runner": "workspace:^",
-        "@hatsu-js/core": "workspace:^",
         "@hatsu-js/plugin-api": "workspace:^",
+        "@hatsu-js/schema": "workspace:^",
       },
       "devDependencies": {
         "@hatsu-js/tsconfig": "workspace:^",
@@ -279,9 +279,9 @@
   "packages": {
     "@commander-js/extra-typings": ["@commander-js/extra-typings@15.1.0", "", { "peerDependencies": { "commander": "~15.1.0" } }, "sha512-FsI7l5tFON52RyyDKyCkvwFl+peHZuP5TZ7AhxbDFGo/5T6KQd4+KE48aJ8jrDSSAQDvZ8hYKX47fmwZ5bGFNw=="],
 
-    "@hatsu-js/adapters-cocogitto": ["@hatsu-js/adapters-cocogitto@workspace:packages/adapters-cocogitto"],
-
     "@hatsu-js/adapters-git": ["@hatsu-js/adapters-git@workspace:packages/adapters-git"],
+
+    "@hatsu-js/adapters-git-cliff": ["@hatsu-js/adapters-git-cliff@workspace:packages/adapters-git-cliff"],
 
     "@hatsu-js/adapters-github": ["@hatsu-js/adapters-github@workspace:packages/adapters-github"],
 

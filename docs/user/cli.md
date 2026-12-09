@@ -100,7 +100,7 @@ hatsu plan --channel <name> [--mode auto|explicit] [--base <version>]
 | `--mode <mode>`    | No              | `auto` reads the conventional commits. `explicit` uses `--base`. Default: `auto`. |
 | `--base <version>` | With `explicit` | Explicit base version.                                                            |
 
-This command reads the lock, git tags, the configured manifests, and the engine. It runs `cog bump --dry-run --auto` in `auto` mode and writes nothing.
+This command reads the lock, git tags, the configured manifests, and the engine. It runs `git-cliff --bumped-version` with the line's tag pattern and path scope in `auto` mode and writes nothing.
 
 It prints a JSON object:
 

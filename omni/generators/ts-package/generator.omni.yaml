@@ -118,7 +118,7 @@ vars:
   repository_url: "https://github.com/hatsu-js/hatsu"
 
 targets:
-  cog_config: "@workspace/cog.toml"
+  cliff_config: "@workspace/cliff.toml"
 
 actions:
   - type: add-many
@@ -177,7 +177,7 @@ actions:
 
   - if: "{{ inputs.release_group | default(value='none') == 'core' }}"
     type: prepend-content
-    target: cog_config
+    target: cliff_config
     entries:
       - content: |2-
               "{{ vars.generated_dir }}/**",
@@ -185,10 +185,10 @@ actions:
 
   - if: "{{ inputs.release_group | default(value='none') == 'tooling' }}"
     type: prepend-content
-    target: cog_config
+    target: cliff_config
     entries:
       - content: |
-          [monorepo.packages."{{ vars.full_package_name }}"]
+          [hatsu.packages."{{ vars.full_package_name }}"]
           path = "{{ vars.generated_dir }}"
           include = [
               "{{ vars.generated_dir }}/**",

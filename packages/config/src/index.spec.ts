@@ -38,7 +38,7 @@ describe("mergeConfig", () => {
 describe("defineConfig", () => {
     it("composes partials left to right", () => {
         const config = defineConfig(
-            { engine: { adapter: "cocogitto" } },
+            { engine: { adapter: "git-cliff" } },
             { engine: { adapter: "changesets" } },
         );
 

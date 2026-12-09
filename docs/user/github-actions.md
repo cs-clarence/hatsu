@@ -6,7 +6,7 @@ This guide sets up the generated GitHub Actions workflows for a repository. The 
 
 - A GitHub repository with Actions enabled
 - A `hatsu.config.ts`, `hatsu.config.yaml`, or `hatsu.config.json` at the repository root
-- Cocogitto 7 and a `cog.toml` that matches your tags
+- git-cliff 2.14 and tags that match your group tag templates
 - A single-file `hatsu.mjs` bundle that the runner can download
 - The SHA-256 or SHA-512 integrity of that bundle
 
@@ -23,7 +23,7 @@ import { githubActions, nodeLibrary } from "@hatsu-js/presets";
 export default defineConfig(
     {
         repository: { forge: "github", owner: "acme", name: "my-lib" },
-        engine: { adapter: "cocogitto" },
+        engine: { adapter: "git-cliff" },
         ci: {
             adapter: "github-actions",
             node: "26",
@@ -94,7 +94,7 @@ The tag workflow runs when a release PR merges. It waits for the required checks
 
 The publish workflow runs on `workflow_dispatch` at the tag. It validates the ref, checks out the tag, runs `hatsu verify` and `hatsu build`, passes the artifacts to the publish job, and runs `hatsu publish` and `hatsu post-verify`.
 
-The setup action installs Bun, the configured Node version, and a digest-pinned Cocogitto. It installs repository dependencies only when a job passes `install-dependencies: "true"`. The prepare and build jobs install dependencies. The push, open-pr, sync, tag, and publish jobs do not install repository dependencies; the push and open-pr jobs do not use the setup action.
+The setup action installs Bun, the configured Node version, and git-cliff with `cargo-binstall`. It installs repository dependencies only when a job passes `install-dependencies: "true"`. The prepare and build jobs install dependencies. The push, open-pr, sync, tag, and publish jobs do not install repository dependencies; the push and open-pr jobs do not use the setup action.
 
 Every job declares its own permissions. The workflows set top-level `permissions: {}`. Every external action uses a full commit SHA. No `run:` block interpolates a GitHub expression.
 
