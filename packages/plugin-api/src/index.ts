@@ -101,6 +101,9 @@ export interface PullRequest {
     readonly base: string;
     readonly title: string;
     readonly state: "open" | "closed" | "merged";
+    readonly headSha: string;
+    readonly baseSha: string;
+    readonly mergeSha?: string;
 }
 
 export interface OpenPull {
@@ -121,7 +124,9 @@ export interface Forge {
     pushRef(commit: string, ref: string, options?: EffectOptions): Promise<void>;
     deleteRef(ref: string, options?: EffectOptions): Promise<void>;
     createTag(tag: string, commit: string, options?: EffectOptions): Promise<"created" | "reused">;
-    pullRequests(): Promise<PullRequest[]>;
+    pullRequests(query?: {
+        readonly state?: "open" | "closed" | "merged" | "all";
+    }): Promise<PullRequest[]>;
     openPull(input: OpenPull, options?: EffectOptions): Promise<PullRequest>;
     closePull(
         id: string,

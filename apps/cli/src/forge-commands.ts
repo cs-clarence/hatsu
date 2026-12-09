@@ -2,12 +2,13 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { NodeCommandRunner } from "@hatsu-js/command-runner";
+import { Git } from "@hatsu-js/adapters-git";
 import { LOCK_FILE, readLock } from "@hatsu-js/config";
-import { ciVerdict } from "@hatsu-js/core";
+import { ciVerdict, syncPlan, versionOfTag } from "@hatsu-js/core";
 import type { Command } from "@commander-js/extra-typings";
 import { readEnvelope } from "./envelope.ts";
-import { branchName, githubForge, tagName } from "./github.ts";
-import { driverNames } from "./lines.ts";
+import { branchName, githubForge, releaseInfo, tagName } from "./github.ts";
+import { driverNames, lineTags } from "./lines.ts";
 
 export interface PushOptions {
     readonly bundle: string;
@@ -146,6 +147,165 @@ export async function runTagCreateCommand(
             dryRun: program.getOptionValue("dryRun") === true,
         });
         console.log(`${tag}: ${result}`);
+        await dispatchPublish(
+            forge,
+            lock.config,
+            tag,
+            options.version,
+            line,
+            program.getOptionValue("dryRun") === true,
+        );
+    } catch (error) {
+        console.error(error instanceof Error ? error.message : String(error));
+        process.exitCode = 1;
+    }
+}
+
+export async function runPrSyncCommand(program: Command): Promise<void> {
+    try {
+        const lock = await readLock(path.join(process.cwd(), LOCK_FILE));
+        const runner = new NodeCommandRunner();
+        const forge = githubForge(lock.config, runner);
+        const git = new Git(runner);
+        const dryRun = program.getOptionValue("dryRun") === true;
+
+        const pulls = await forge.pullRequests({ state: "open" });
+        const markers = await forge.markers("sync-retry/");
+        const tags = (await git.tags())
+            .map((tag) => versionOfTag(tag))
+            .filter((version): version is string => version !== null);
+        let currentBaseSha: string;
+        try {
+            currentBaseSha = await git.revParse(`origin/${lock.config.repository.baseBranch}`);
+        } catch {
+            currentBaseSha = await git.revParse(lock.config.repository.baseBranch);
+        }
+
+        const pullFacts = pulls.flatMap((pull) => {
+            const info = releaseInfo(lock.config, pull.branch);
+            return info
+                ? [
+                      {
+                          id: pull.id,
+                          branch: pull.branch,
+                          version: info.version,
+                          baseSha: pull.baseSha,
+                      },
+                  ]
+                : [];
+        });
+        const markerFacts = markers.map((marker) => ({
+            name: marker.name,
+            version: marker.name.slice("sync-retry/".length),
+            commit: marker.commit,
+            pullId: marker.pullId,
+        }));
+        const actions = syncPlan({
+            pulls: pullFacts,
+            markers: markerFacts,
+            tags,
+            currentBaseSha,
+        });
+
+        const workflow = lock.config.ci?.workflows?.releasePr;
+        for (const action of actions) {
+            if (action.action === "skip") {
+                console.log(`skip ${action.pullId ?? action.markerName}: ${action.reason}`);
+                continue;
+            }
+            if (action.action === "close") {
+                await forge.closePull(action.pullId!, action.reason, { dryRun });
+                continue;
+            }
+            if (action.action === "delete") {
+                const pull = pulls.find((entry) => entry.id === action.pullId);
+                if (pull) await forge.deleteRef(`refs/heads/${pull.branch}`, { dryRun });
+                continue;
+            }
+            if (action.action === "drop-marker") {
+                const marker = markers.find((entry) => entry.name === action.markerName);
+                if (marker?.pullId) {
+                    await forge.deleteMarker(marker.pullId, marker.name, { dryRun });
+                }
+                continue;
+            }
+            if (action.action === "redispatch") {
+                const pull = pulls.find((entry) => entry.id === action.pullId);
+                const info = pull ? releaseInfo(lock.config, pull.branch) : null;
+                const line = info?.line ?? driverNames(lock.config)[0];
+                const version = info?.version ?? action.markerName?.split("/").at(-1);
+                if (!line || !version) {
+                    console.error(
+                        `cannot resolve line/version for ${action.markerName ?? action.pullId}`,
+                    );
+                    process.exitCode = 1;
+                    continue;
+                }
+                if (pull && action.markerName) {
+                    await forge.writeMarker(pull.id, action.markerName, pull.headSha, { dryRun });
+                }
+                if (!workflow) throw new Error("ci.workflows.releasePr is required for PR sync");
+                await forge.dispatch(
+                    workflow.split("/").at(-1)!,
+                    lock.config.repository.baseBranch,
+                    { line, version, mode: "explicit", base: currentBaseSha },
+                    { dryRun },
+                );
+            }
+        }
+        console.log(JSON.stringify(actions, null, 4));
+    } catch (error) {
+        console.error(error instanceof Error ? error.message : String(error));
+        process.exitCode = 1;
+    }
+}
+
+async function dispatchPublish(
+    forge: ReturnType<typeof githubForge>,
+    config: Parameters<typeof githubForge>[0],
+    tag: string,
+    version: string,
+    line: string,
+    dryRun: boolean,
+): Promise<void> {
+    const workflow = config.ci?.workflows?.publish;
+    if (!workflow) return;
+    await forge.dispatch(workflow.split("/").at(-1)!, tag, { tag, version, line }, { dryRun });
+}
+
+export async function runTagReconcileCommand(program: Command): Promise<void> {
+    try {
+        const lock = await readLock(path.join(process.cwd(), LOCK_FILE));
+        const runner = new NodeCommandRunner();
+        const forge = githubForge(lock.config, runner);
+        const git = new Git(runner);
+        const dryRun = program.getOptionValue("dryRun") === true;
+        const tags = await git.tags();
+        const required = lock.config.tagging?.requiredChecks ?? [];
+        const pulls = await forge.pullRequests({ state: "merged" });
+
+        for (const pull of pulls) {
+            const info = releaseInfo(lock.config, pull.branch);
+            if (!info) continue;
+            const driver = lock.config.versioning.groups[info.line];
+            if (!driver || driver.role !== "driver") continue;
+            if (lineTags(driver, tags).some((entry) => entry.version === info.version)) continue;
+            const sha = pull.mergeSha ?? pull.headSha;
+            if (!sha) {
+                console.error(`${pull.branch}: merged PR has no commit SHA`);
+                process.exitCode = 1;
+                continue;
+            }
+            const verdict = ciVerdict(await forge.checks(sha), required);
+            if (verdict !== "passed") {
+                console.log(`${pull.branch}: checks are ${verdict}`);
+                continue;
+            }
+            const tag = tagName(lock.config, info.line, info.version);
+            const result = await forge.createTag(tag, sha, { dryRun });
+            console.log(`${tag}: ${result}`);
+            await dispatchPublish(forge, lock.config, tag, info.version, info.line, dryRun);
+        }
     } catch (error) {
         console.error(error instanceof Error ? error.message : String(error));
         process.exitCode = 1;

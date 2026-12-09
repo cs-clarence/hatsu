@@ -30,6 +30,8 @@ describe("GitHubForge", () => {
                         baseRefName: "main",
                         title: "chore(release): v1.2.3",
                         state: "OPEN",
+                        headRefOid: "head123",
+                        baseRefOid: "base123",
                     },
                 ]),
             ),
@@ -43,6 +45,9 @@ describe("GitHubForge", () => {
                 base: "main",
                 title: "chore(release): v1.2.3",
                 state: "open",
+                headSha: "head123",
+                baseSha: "base123",
+                mergeSha: undefined,
             },
         ]);
     });

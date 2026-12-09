@@ -42,3 +42,17 @@ export function tagName(config: ReleaseConfig, line: string, version: string): s
         .replaceAll("{{package}}", path.basename(line))
         .replaceAll("{{channel}}", "");
 }
+
+export function releaseInfo(
+    config: ReleaseConfig,
+    branch: string,
+): { line: string; version: string } | null {
+    const match = /^release\/(?:([^/]+)\/)?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/.exec(branch);
+    if (!match) return null;
+    const version = match[2]!;
+    if (match[1]) return { line: match[1], version };
+    const drivers = Object.entries(config.versioning.groups)
+        .filter(([, group]) => group.role === "driver")
+        .map(([name]) => name);
+    return drivers.length === 1 ? { line: drivers[0]!, version } : null;
+}

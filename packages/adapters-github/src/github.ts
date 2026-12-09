@@ -31,6 +31,23 @@ interface GhPull {
     readonly baseRefName: string;
     readonly title: string;
     readonly state: string;
+    readonly headRefOid?: string;
+    readonly baseRefOid?: string;
+    readonly mergeCommit?: { oid?: string } | null;
+}
+
+function toPull(pull: GhPull): PullRequest {
+    return {
+        id: String(pull.number),
+        number: pull.number,
+        branch: pull.headRefName,
+        base: pull.baseRefName,
+        title: pull.title,
+        state: pull.state.toLowerCase() as PullRequest["state"],
+        headSha: pull.headRefOid ?? "",
+        baseSha: pull.baseRefOid ?? "",
+        mergeSha: pull.mergeCommit?.oid,
+    };
 }
 
 const MARKER = /<!--\s*([^:>\s]+):([0-9a-f]{7,40})\s*-->/g;
@@ -67,17 +84,9 @@ export class GitHubForge implements Forge {
             "view",
             String(number),
             "--json",
-            "number,headRefName,baseRefName,title,state",
+            "number,headRefName,baseRefName,title,state,headRefOid,baseRefOid,mergeCommit",
         ])) as string;
-        const pull = JSON.parse(raw) as GhPull;
-        return {
-            id: String(pull.number),
-            number: pull.number,
-            branch: pull.headRefName,
-            base: pull.baseRefName,
-            title: pull.title,
-            state: pull.state.toLowerCase() as PullRequest["state"],
-        };
+        return toPull(JSON.parse(raw) as GhPull);
     }
 
     async pushRef(commit: string, ref: string, options: EffectOptions = {}): Promise<void> {
@@ -138,25 +147,21 @@ export class GitHubForge implements Forge {
         }
     }
 
-    async pullRequests(): Promise<PullRequest[]> {
+    async pullRequests(
+        query: { state?: "open" | "closed" | "merged" | "all" } = {},
+    ): Promise<PullRequest[]> {
+        const state = query.state ?? "open";
         const raw = await this.gh([
             "pr",
             "list",
             "--state",
-            "open",
+            state,
             "--json",
-            "number,headRefName,baseRefName,title,state",
+            "number,headRefName,baseRefName,title,state,headRefOid,baseRefOid,mergeCommit",
             "--limit",
             "100",
         ]);
-        return (JSON.parse(raw) as GhPull[]).map((pull) => ({
-            id: String(pull.number),
-            number: pull.number,
-            branch: pull.headRefName,
-            base: pull.baseRefName,
-            title: pull.title,
-            state: pull.state.toLowerCase() as PullRequest["state"],
-        }));
+        return (JSON.parse(raw) as GhPull[]).map(toPull);
     }
 
     async openPull(input: OpenPull, options: EffectOptions = {}): Promise<PullRequest> {
@@ -168,6 +173,8 @@ export class GitHubForge implements Forge {
                 base: input.base,
                 title: input.title,
                 state: "open",
+                headSha: "",
+                baseSha: input.base,
             };
         }
         await this.gh([
@@ -187,17 +194,9 @@ export class GitHubForge implements Forge {
             "view",
             input.branch,
             "--json",
-            "number,headRefName,baseRefName,title,state",
+            "number,headRefName,baseRefName,title,state,headRefOid,baseRefOid,mergeCommit",
         ])) as string;
-        const pull = JSON.parse(view) as GhPull;
-        return {
-            id: String(pull.number),
-            number: pull.number,
-            branch: pull.headRefName,
-            base: pull.baseRefName,
-            title: pull.title,
-            state: pull.state.toLowerCase() as PullRequest["state"],
-        };
+        return toPull(JSON.parse(view) as GhPull);
     }
 
     async closePull(

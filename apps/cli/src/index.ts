@@ -4,8 +4,10 @@ import { Command } from "@commander-js/extra-typings";
 import { runConfigCommand } from "./config.ts";
 import {
     runPrOpenCommand,
+    runPrSyncCommand,
     runPushCommand,
     runTagCreateCommand,
+    runTagReconcileCommand,
     runTagWaitCommand,
 } from "./forge-commands.ts";
 import { runPlanCommand } from "./plan.ts";
@@ -77,6 +79,11 @@ export function buildProgram(): Command {
         .action(async (options) => {
             await runPrOpenCommand(program, options);
         });
+    pr.command("sync")
+        .description("Reconcile stale release PRs")
+        .action(async () => {
+            await runPrSyncCommand(program);
+        });
 
     const tag = program.command("tag").description("Tagging operations");
     tag.command("wait")
@@ -93,6 +100,11 @@ export function buildProgram(): Command {
         .option("--line <line>", "driver line")
         .action(async (options) => {
             await runTagCreateCommand(program, options);
+        });
+    tag.command("reconcile")
+        .description("Create missing tags for merged release PRs")
+        .action(async () => {
+            await runTagReconcileCommand(program);
         });
 
     program

@@ -111,5 +111,5 @@ which is why M4 tests it before M6 publishes anything.
   policy decisions; M2 config schema, merge, presets, config semantics, JCS lock, resolver, and
   `hatsu config resolve|check|validate`; `manifest-sync`; local CommandRunner, Git, Cocogitto,
   and `hatsu plan`.
-- In progress: M3 GitHub `pr sync`/`tag reconcile` and real-credential integration; local plan/prepare/validate, push, PR open, and tag wait/create are done.
+- In progress: M3 real-credential integration; local plan/prepare/validate, push/PR open/sync, tag wait/create/reconcile, and the GitHub runtime are done. Next is S6 CI generation.
 - Detailed slices and per-item status: [v0-build.md](v0-build.md).
