@@ -501,10 +501,10 @@ heals missed events.
 
 ### `ci.cli`
 
-`ci.cli: { version, integrity }` pins the Hatsu CLI used by generated workflows. The workflow
-downloads that single-file bundle, verifies the SRI, and runs it with Node; it does not install
-the repository or Hatsu through the package manager. `ci check` verifies the pin matches the
-lock.
+`ci.cli: { version, integrity, url? }` pins the Hatsu CLI used by generated workflows. The
+workflow downloads that single-file bundle (defaulting to the GitHub release asset for the
+version), verifies the SRI, and runs it with Node; it does not install the repository or Hatsu
+through the package manager. `ci check` verifies the pin matches the lock.
 
 ### `versioning.groups[]`
 

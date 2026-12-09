@@ -221,6 +221,7 @@ export const ciSchema = z.strictObject({
         .strictObject({
             version: z.string().min(1),
             integrity: z.string().regex(/^sha(256|512)-[A-Za-z0-9+/]+={0,2}$/),
+            url: z.string().url().optional(),
         })
         .optional(),
     schedules: z

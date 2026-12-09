@@ -1,0 +1,7 @@
+export const ACTION_PINS = {
+    checkout: "actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09",
+    setupNode: "actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020",
+    uploadArtifact: "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02",
+    downloadArtifact: "actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093",
+    githubScript: "actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd",
+} as const;

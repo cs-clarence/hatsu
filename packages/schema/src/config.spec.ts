@@ -199,7 +199,11 @@ describe("config schema", () => {
     it("accepts the CLI bootstrap pin and publish hooks", () => {
         const ci = ciSchema.parse({
             adapter: "github-actions",
-            cli: { version: "0.1.0", integrity: "sha512-abc123" },
+            cli: {
+                version: "0.1.0",
+                integrity: "sha512-abc123",
+                url: "https://example.com/hatsu.mjs",
+            },
         });
         const publish = publishSchema.parse({
             checks: {},
