@@ -1,0 +1,150 @@
+# Use GitHub Actions
+
+This guide sets up the generated GitHub Actions workflows for a repository. The workflows split the release into four jobs: prepare the release data, push the branch and open the pull request, tag the merged commit, and publish. Each job gets only the permissions it needs.
+
+## What you need
+
+- A GitHub repository with Actions enabled
+- A `hatsu.config.ts`, `hatsu.config.yaml`, or `hatsu.config.json` at the repository root
+- Cocogitto 7 and a `cog.toml` that matches your tags
+- A single-file `hatsu.mjs` bundle that the runner can download
+- The SHA-256 or SHA-512 integrity of that bundle
+
+The bundle can come from a public GitHub release or any URL the runner can reach without repository secrets. The generated job downloads the bundle and verifies its integrity before it runs.
+
+## Step 1: add the CI block
+
+Add `ci` to the config. The `githubActions` preset sets most of it:
+
+```ts
+import { defineConfig } from "@hatsu-js/config";
+import { githubActions, nodeLibrary } from "@hatsu-js/presets";
+
+export default defineConfig(
+    {
+        repository: { forge: "github", owner: "acme", name: "my-lib" },
+        engine: { adapter: "cocogitto" },
+        ci: {
+            adapter: "github-actions",
+            node: "26",
+            pin: "sha",
+            cli: {
+                version: "0.1.0",
+                integrity: "sha256-...",
+                url: "https://example.com/hatsu.mjs",
+            },
+            schedules: { tagReconcile: "*/15 * * * *" },
+            options: { tagWaitWorkflows: ["CI"] },
+        },
+    },
+    nodeLibrary({ name: "@acme/my-lib", dir: "." }),
+    githubActions({ node: "26" }),
+);
+```
+
+`ci.cli` is required for generation. `version` and `integrity` are required. `url` is optional and defaults to a GitHub release asset for that version.
+
+`ci.pin` must be `sha`. The adapter rejects `tag`.
+
+`ci.options.tagWaitWorkflows` is only needed when `tagging.wait.mode` is `ci-event`. It lists the workflow names whose completion schedules the tag job. Remove it and `ci.schedules.tagReconcile` when you use the default `poll` mode.
+
+The full field list is in the [configuration reference](../config-schema.md#cicli).
+
+## Step 2: resolve the lock
+
+```sh
+hatsu config resolve
+git add hatsu.config.lock.json
+git commit -m "chore: lock Hatsu config"
+```
+
+The generated workflows read the lock. Commit it with the config.
+
+## Step 3: generate the files
+
+```sh
+hatsu ci generate --write
+```
+
+You should see:
+
+```text
+wrote 5 generated files
+```
+
+The command writes four workflows and one composite action:
+
+- `.github/workflows/hatsu-release-pr.yaml`
+- `.github/workflows/hatsu-release-pr-sync.yaml`
+- `.github/workflows/hatsu-release-tag.yaml`
+- `.github/workflows/hatsu-release.yaml`
+- `.github/actions/hatsu-setup/action.yaml`
+
+Commit the files.
+
+## Step 4: review the generated workflows
+
+The release PR workflow runs on `workflow_dispatch` and uses a matrix over the configured driver lines. It checks out the base commit, installs repository dependencies, runs `hatsu plan` or uses the dispatched version, runs `hatsu prepare`, and uploads the bundle, envelope, and PR body.
+
+The push job downloads the data, runs `hatsu validate-bundle`, and pushes the release branch with `contents: write`. The open-pr job downloads the same data, validates it again, and opens the pull request with `pull-requests: write`.
+
+The sync workflow runs on a push to the base branch, on a schedule, and on `workflow_dispatch`. It runs `hatsu pr sync` with `contents: write`, `pull-requests: write`, and `actions: write`. It closes stale release PRs, deletes their branches, and dispatches the release PR workflow from the current base. It does not create the first release PR; dispatch that workflow once to start a release.
+
+The tag workflow runs when a release PR merges. It waits for the required checks on the merge commit, creates the tag create-only, and dispatches the publish workflow at the tag. When `tagging.wait.mode` is `ci-event`, it also runs on `workflow_run` completions from the watched workflows, and `ci.schedules.tagReconcile` adds a scheduled `tag reconcile` job as the backstop. The event job accepts `push` and `merge_group` runs only.
+
+The publish workflow runs on `workflow_dispatch` at the tag. It validates the ref, checks out the tag, runs `hatsu verify` and `hatsu build`, hands the artifacts to the publish job, and runs `hatsu publish` and `hatsu post-verify`.
+
+The setup action installs Bun, the configured Node version, and a digest-pinned Cocogitto. It installs repository dependencies only when a job passes `install-dependencies: "true"`. The prepare and build jobs install dependencies. The push, open-pr, sync, tag, and publish jobs do not install repository dependencies; the push and open-pr jobs do not use the setup action at all.
+
+Every job declares its own permissions. The workflows set top-level `permissions: {}`. Every external action uses a full commit SHA. No `run:` block interpolates a GitHub expression.
+
+## Step 5: create the environments
+
+The generated workflows use three environments:
+
+- `release-pr` for the push and open-pr jobs, and for the sync job
+- `release-tag` for the tag jobs
+- `release` for the publish job
+
+Create these in the repository settings. Add required reviewers to `release-tag` and `release`, so a person approves a tag and a publish. The workflows use `GITHUB_TOKEN`; they do not need repository secrets.
+
+The publish job requests `id-token: write` for npm trusted publishing and `packages: write` for OCI registries. Remove a permission when your publishers do not need it.
+
+## Step 6: name the required checks
+
+The tag job reads `tagging.requiredChecks` and waits for those check names on the merge commit. Use the names that already post on the base branch or merge queue:
+
+```ts
+tagging: {
+    requiredChecks: [{ name: "CI Passed" }],
+    wait: { mode: "poll", timeoutSeconds: 7200, intervalSeconds: 60 },
+},
+```
+
+A check that only runs on `pull_request` cannot satisfy the tag gate. The check must post on the SHA that Hatsu tags.
+
+When a workflow name is watched with `ci-event`, the event only schedules the tag job. `hatsu tag create` or `hatsu tag reconcile` re-reads the checks before it writes anything.
+
+## Step 7: run a release
+
+1. Dispatch the release PR workflow from the Actions tab or with `gh workflow run hatsu-release-pr.yaml --repo <owner>/<repo>`. This starts the first release PR. After that, the sync workflow repairs a stale release PR when the base moves.
+2. The release PR workflow prepares the bump commit, pushes the release branch, and opens the pull request.
+3. Review and merge the pull request.
+4. The tag workflow waits for the required checks on the merge commit, creates the tag, and dispatches the publish workflow.
+5. The publish workflow validates the tag, builds, and publishes.
+
+If the base branch moves while a release PR is open, the sync workflow closes the stale PR, deletes its branch, and dispatches a new release PR from the current base. The one-commit shape and the changelog stay current.
+
+## Step 8: check drift in CI
+
+Run `hatsu ci check` in your own CI with the same pinned Hatsu bundle. The command fails when the committed workflows do not match the lock, when a file is missing, or when a security invariant regresses.
+
+The check compares the setup action and the four workflows with the lock, and it runs the security checks on the workflows. It does not need GitHub credentials.
+
+## Current limits
+
+The publish workflow is generated, but the publish phase is not implemented. The workflow calls `hatsu verify`, `hatsu build`, `hatsu publish`, and `hatsu post-verify`, which are planned for a later slice. A release that reaches the publish workflow fails at the verify step until those commands land.
+
+`ci.cli.url` must be reachable from the runner. The default points at the Hatsu repository; if that asset is private, host the bundle somewhere public or authenticated for the runner.
+
+`ci-event` mode needs `ci.options.tagWaitWorkflows` and `ci.schedules.tagReconcile`. Without them, `hatsu ci generate` fails instead of emitting a trigger that watches nothing or a tag job with no backstop.

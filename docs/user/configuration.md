@@ -1,0 +1,260 @@
+# Configure Hatsu
+
+This guide covers the configuration tasks most repositories need. The full field list, types, defaults, and lock format live in the [configuration reference](../config-schema.md).
+
+## Choose one source
+
+Hatsu discovers exactly one of these files at the repository root:
+
+- `hatsu.config.ts`
+- `hatsu.config.yaml`
+- `hatsu.config.json`
+
+Two files present is an error. The resolver never guesses a precedence.
+
+Use TypeScript when you want presets, loops, and local imports. Use YAML or JSON when you want a data file with no evaluation. This guide uses TypeScript for the composition examples and JSON for the minimal examples.
+
+## Start from presets
+
+```ts
+import { defineConfig } from "@hatsu-js/config";
+import { githubActions, nodeLibrary } from "@hatsu-js/presets";
+
+export default defineConfig(
+    {
+        repository: { forge: "github", owner: "acme", name: "my-lib" },
+        engine: { adapter: "cocogitto" },
+    },
+    nodeLibrary({ name: "@acme/my-lib", dir: "." }),
+    githubActions({ node: "26" }),
+);
+```
+
+`defineConfig` deep-merges each partial from left to right. Objects merge, arrays replace, and `undefined` is skipped. The presets return partials, so the order matters when two presets set the same key.
+
+`nodeLibrary` declares one driver, a `package.json`, a lockfile, a changelog, and an npm publisher. It defaults to Bun; pass `packageManager: "npm"`, `"pnpm"`, or `"yarn"` to match your lockfile. `githubActions` declares the four workflow paths and three environments. Neither preset sets `ci.cli`; add that yourself before you generate workflows.
+
+The `@hatsu-js/config` and `@hatsu-js/presets` packages are not published yet. Until they are, use the JSON form from the [quickstart](quickstart.md) or run the config inside a checkout that links the workspace packages.
+
+## Resolve and commit the lock
+
+Resolve the source to `hatsu.config.lock.json`:
+
+```sh
+hatsu config resolve
+```
+
+Commit the lock with the source file. Every execution phase reads the lock and never evaluates the TypeScript source. The lock records the resolved config, the allowlisted environment values, the source filename, and the config hash.
+
+Check that the lock is current before you merge:
+
+```sh
+hatsu config check
+```
+
+The command fails when the source changed without a new lock, when the lock is invalid, or when `hatsu.config.local.ts` exists. Run it in CI.
+
+Validate the resolved data without reading the source:
+
+```sh
+hatsu config validate
+```
+
+## Use environment values
+
+A config may read environment values with the `RELEASE_CONFIG_` prefix. The resolver records those values in the lock and includes them in the hash. A changed value changes the lock, so the policy stays reviewable.
+
+```ts
+const channel = process.env.RELEASE_CONFIG_CHANNEL ?? "stable";
+```
+
+Do not read other environment variables in the config. The resolver does not record them, and the credentialed phases would not see the same policy.
+
+## Use a local override
+
+Put personal settings in `hatsu.config.local.ts` and keep the file out of git. Resolve a development lock with an explicit output path:
+
+```sh
+hatsu config resolve --local --out hatsu.config.dev.lock.json
+```
+
+`--local` requires `--out`. The command never writes a local override into the committed lock. `hatsu config check` fails when `hatsu.config.local.ts` is present, so CI cannot depend on it.
+
+## Define channels
+
+A channel names a release line and the publisher targets for that line. The `rank` orders channels from early to late. `supports` lists the release kinds the channel accepts. `targets` is keyed by publisher id.
+
+```ts
+channels: [
+    {
+        name: "rc",
+        rank: 3,
+        preRelease: "-rc.N",
+        supports: ["major", "minor", "patch"],
+        targets: { npm: { tag: "next" } },
+    },
+    {
+        name: "stable",
+        rank: 4,
+        preRelease: null,
+        supports: ["major", "minor", "patch"],
+        targets: { npm: { tag: "latest" } },
+    },
+],
+```
+
+A stable channel has `preRelease: null`. A channel that accepts pre-releases sets a pre-release template, such as `-rc.N`. The counter and the version shape come from the core policy, not from the adapter.
+
+## Define version groups
+
+A driver group owns a version. A follower group copies the driver's version. This release keeps followers flat: a follower names one driver in `follows`.
+
+```ts
+versioning: {
+    groups: {
+        core: {
+            role: "driver",
+            versionSource: "package.json",
+            trigger: { from: "paths", include: ["packages/core/**", "apps/**"] },
+            tag: "v{{version}}",
+            files: [
+                { path: "package.json", kind: "manifest" },
+                {
+                    path: "bun.lock",
+                    kind: "lockfile",
+                    refresh: ["bun", "install", "--lockfile-only"],
+                },
+            ],
+            changelog: { path: "CHANGELOG.md" },
+        },
+        "@acme/tooling": {
+            role: "follower",
+            follows: "core",
+            files: [{ path: "packages/tooling/package.json", kind: "manifest" }],
+        },
+    },
+},
+```
+
+Each group lists the files that carry its version. A file has one of three kinds:
+
+| Kind       | Meaning                                                                   |
+| ---------- | ------------------------------------------------------------------------- |
+| `manifest` | A JSON, JSONC, YAML, or TOML file with a version field.                   |
+| `lockfile` | A generated lockfile. `refresh` is the argv command that regenerates it.  |
+| `pattern`  | A regular expression and replacement for a version line in any text file. |
+
+`trigger.from` selects what makes a release. `paths` releases when a changed path matches `include` and not `exclude`. `manual` only releases when an explicit version is dispatched. The schema also accepts `deps` and `changesets`, but v0 does not implement their trigger logic; use `paths` or `manual`.
+
+`tag` is the tag template. The placeholders are `{{version}}`, `{{X.Y}}`, `{{X}}`, `{{package}}`, and `{{channel}}`. A follower may omit the tag or set it to `null`.
+
+The full versioning model is in [design/versioning.md](../design/versioning.md).
+
+## Write a changelog
+
+Set `changelog.path` to the file Hatsu writes. `also` lists extra paths that receive the same content. `scope` limits the changelog to paths.
+
+```ts
+changelog: { path: "CHANGELOG.md", also: ["docs/CHANGELOG.md"], scope: ["packages/**"] },
+```
+
+Cocogitto does not implement per-group `scope` yet. `prepare` stops with a clear error when a group sets a non-empty scope. Omit `scope` for a single changelog.
+
+The changelog range starts at the last matching tag and ends at `HEAD`. The pending release has no tag yet, so Cocogitto labels the section `Unreleased`. The tag workflow creates the tag after the release PR merges.
+
+## Configure the release PR
+
+```ts
+releasePr: {
+    enabled: true,
+    commitMessage: "chore(version): v{{version}}",
+    prTitle: "chore(release): v{{version}}",
+    sync: { enabled: true, maxAttempts: 5 },
+},
+```
+
+`commitMessage` and `prTitle` accept `{{version}}`. `sync.enabled` controls the scheduled repair of stale release PRs. `sync.maxAttempts` is reserved and not enforced yet. A stale PR is closed, its branch is deleted, and a new release PR is dispatched from the current base.
+
+## Gate the tag on checks
+
+The tag job waits for checks that already exist on the merge commit. List exact check names:
+
+```ts
+tagging: {
+    requiredChecks: [{ name: "CI Passed" }, { name: "lint", allowSkipped: true }],
+    wait: { mode: "poll", timeoutSeconds: 7200, intervalSeconds: 60 },
+},
+```
+
+A check is a fact from the forge, matched by name. Only a `success` conclusion passes. `skipped` and `neutral` fail unless the requirement sets `allowSkipped: true`. An absent check stays pending until the timeout, then fails.
+
+`wait.mode` is `poll` or `ci-event`. `poll` holds the runner and reads the checks on an interval. `ci-event` adds a `workflow_run` trigger to the generated tag workflow. The adapter option `ci.options.tagWaitWorkflows` lists the workflow names to watch, and `ci.schedules.tagReconcile` sets the scheduled backstop. Without either, `ci generate` fails for `ci-event`.
+
+The check must post on the SHA that Hatsu tags. A check that only runs on `pull_request` cannot satisfy the tag gate.
+
+## Configure CI generation
+
+```ts
+ci: {
+    adapter: "github-actions",
+    node: "26",
+    pin: "sha",
+    cli: {
+        version: "0.1.0",
+        integrity: "sha256-...",
+        url: "https://example.com/hatsu.mjs",
+    },
+    schedules: { releasePrSync: "*/5 * * * *", tagReconcile: "*/15 * * * *" },
+    environments: { releasePr: "release-pr", tag: "release-tag", publish: "release" },
+    options: { tagWaitWorkflows: ["CI"] },
+},
+```
+
+`ci.cli` pins the single-file Hatsu bundle. `version` and `integrity` are required. `url` defaults to a GitHub release asset for that version. The URL must be reachable from the runner without repository secrets.
+
+`ci.pin` must be `sha`. The GitHub Actions adapter rejects `tag` because every action must use a full commit SHA.
+
+`ci.workflows` overrides the four generated paths. `ci.environments` names the GitHub environments that gate the credentialed jobs. `ci.schedules` sets the sync and reconcile cron entries.
+
+The generated files are covered in [Use GitHub Actions](github-actions.md).
+
+## Configure publishing
+
+```ts
+publish: {
+    enabled: true,
+    artifacts: { store: "ci" },
+    checks: {
+        previousRelease: true,
+        abandonmentFile: "tooling/abandoned-releases.json",
+        retryWindowHours: 48,
+    },
+    verify: [["bun", "run", "check", "test", "build"]],
+    after: [["gh", "workflow", "run", "release-assets.yaml"]],
+    publishers: [
+        {
+            id: "npm",
+            adapter: "npm",
+            order: 1,
+            provenance: true,
+            packages: [{ name: "@acme/my-lib", dir: "." }],
+        },
+    ],
+},
+```
+
+`publish.verify` is a list of argv commands that re-check the tag commit. `publish.after` is a list of argv commands that run after `post-verify` in the publish job. The generated workflow runs them with `GH_TOKEN`.
+
+Publishing commands and publisher adapters are not implemented in v0. The config shape and the generated publish workflow exist, but `hatsu verify`, `hatsu build`, `hatsu publish`, and `hatsu post-verify` are not available yet.
+
+## Validate the result
+
+Run the three config commands before you commit:
+
+```sh
+hatsu config resolve
+hatsu config validate
+hatsu config check
+```
+
+`resolve` writes the lock, `validate` checks the resolved data, and `check` proves the lock matches the source and that no local override is present.

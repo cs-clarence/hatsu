@@ -4,6 +4,7 @@ Follow the guidelines in [`docs/guidelines/`](docs/guidelines/README.md).
 
 ## Repository docs
 
+- User docs: [`docs/user/`](docs/user/README.md) (tutorial, guides, reference, explanation)
 - Contributor guide, checks, and git workflow: [`CONTRIBUTING.md`](CONTRIBUTING.md)
 - Tooling and local CLIs: [`docs/tooling.md`](docs/tooling.md)
 - Codebase patterns: [`docs/patterns/README.md`](docs/patterns/README.md)
@@ -15,7 +16,7 @@ Follow the guidelines in [`docs/guidelines/`](docs/guidelines/README.md).
 - Design docs: `docs/design/<short-slug>.md` (create folder when first written)
 - Decision records: `docs/decisions/<short-slug>.md` (create folder when first written; supersede with a new record rather than editing)
 - Assessments: placed at the top of the plan, or in the change description for small work (no separate file)
-- User docs: `docs/` (kept apart from `docs/guidelines/`)
+- User docs: `docs/user/` (kept apart from `docs/guidelines/` and design docs)
 
 ## Agent-only rules
 

@@ -29,10 +29,11 @@ docs/guidelines/
 /.agents/skills/swe-release
 /.agents/skills/swe-review
 /.agents/skills/swe-self-review
+/.agents/skills/unslop
 /docs/guidelines/CHANGELOG.md
 /docs/guidelines/README.md
 /docs/guidelines/authoring
 /docs/guidelines/core
 /docs/guidelines/planning
 /docs/guidelines/reviewing
-# @@omni-managed:end 303029a7
+# @@omni-managed:end 3cafbcb9

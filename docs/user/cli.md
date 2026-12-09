@@ -1,0 +1,274 @@
+# CLI reference
+
+This page describes the commands and options in the current CLI. It is hand-written from the CLI help and command behavior; check `hatsu --help` when the two disagree. For a task-oriented guide, see [Configure Hatsu](configuration.md) and [Use GitHub Actions](github-actions.md).
+
+## Global options
+
+```text
+hatsu [--dry-run] <command>
+```
+
+| Option              | Meaning                                                                                                         |
+| ------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `--dry-run`         | Run the same reads and decisions, print the planned effects, and do not write, push, tag, dispatch, or publish. |
+| `-V, --app-version` | Print the CLI version.                                                                                          |
+| `-h, --help`        | Print help for the command.                                                                                     |
+
+`--dry-run` is global. Place it before the command.
+
+Exit code `0` means success. Exit code `1` means the command reported a problem or an error. Commands print problems to stderr.
+
+## `hatsu config`
+
+```text
+hatsu config <resolve|check|validate> [options]
+```
+
+| Action     | Reads                          | Purpose                                                                  |
+| ---------- | ------------------------------ | ------------------------------------------------------------------------ |
+| `resolve`  | The config source              | Evaluate the source, canonicalize the result, and write the lock.        |
+| `check`    | The config source and the lock | Fail when the lock is stale or invalid, or when a local override exists. |
+| `validate` | The lock                       | Run semantic checks on the resolved data.                                |
+
+### `hatsu config resolve`
+
+| Option         | Required | Meaning                                                 |
+| -------------- | -------- | ------------------------------------------------------- |
+| `--out <path>` | No       | Lock output path. Defaults to `hatsu.config.lock.json`. |
+| `--local`      | No       | Merge `hatsu.config.local.ts`. Requires `--out`.        |
+
+Effects: writes the lock file. With `--dry-run`, prints the lock JSON and writes nothing.
+
+The command reads exactly one source file: `hatsu.config.ts`, `hatsu.config.yaml`, or `hatsu.config.json`. Two present is an error.
+
+### `hatsu config check`
+
+Effects: none. Prints `lock is up to date` when the lock matches the source and no local override exists. Prints each problem and exits `1` otherwise.
+
+### `hatsu config validate`
+
+Effects: none. Prints `lock is valid: <path>` when the lock passes the semantic checks. Prints each problem and exits `1` otherwise.
+
+## `hatsu ci`
+
+```text
+hatsu ci <generate|check>
+```
+
+### `hatsu ci generate`
+
+| Option    | Required | Meaning                            |
+| --------- | -------- | ---------------------------------- |
+| `--write` | No       | Write the generated files to disk. |
+
+Reads the lock and the `ci` block. Without `--write`, prints a JSON object with `dryRun` and `files`. With `--write`, writes four workflows and one composite action:
+
+- `.github/workflows/hatsu-release-pr.yaml`
+- `.github/workflows/hatsu-release-pr-sync.yaml`
+- `.github/workflows/hatsu-release-tag.yaml`
+- `.github/workflows/hatsu-release.yaml`
+- `.github/actions/hatsu-setup/action.yaml`
+
+`ci.workflows` can change the four workflow paths. The composite action path is fixed.
+
+With `--dry-run`, prints the files and writes nothing.
+
+### `hatsu ci check`
+
+Reads the lock, regenerates the files in memory, and compares them with the committed files. It also checks the security invariants:
+
+- top-level `permissions: {}` and an explicit permission set on every job
+- approval environments on credentialed jobs
+- full commit SHAs on every external action
+- no GitHub expressions in `run:` blocks
+- no `pull_request_target`
+- no repository dependency install or package script in a credentialed job
+- no persisted checkout credentials in a credentialed job
+- a `workflow_run` trigger that rejects runs other than `push` or `merge_group`
+
+Prints each problem and exits `1` when a file is missing, stale, or unsafe. Prints `generated workflows are current` when all checks pass.
+
+## `hatsu plan`
+
+```text
+hatsu plan --channel <name> [--mode auto|explicit] [--base <version>]
+```
+
+| Option             | Required        | Meaning                                                                           |
+| ------------------ | --------------- | --------------------------------------------------------------------------------- |
+| `--channel <name>` | Yes             | Channel to plan.                                                                  |
+| `--mode <mode>`    | No              | `auto` reads the conventional commits. `explicit` uses `--base`. Default: `auto`. |
+| `--base <version>` | With `explicit` | Explicit base version.                                                            |
+
+Reads the lock, git tags, the configured manifests, and the engine. Runs `cog bump --dry-run --auto` in `auto` mode. Does not write.
+
+Prints a JSON object:
+
+```json
+{
+    "plans": [
+        {
+            "line": "default",
+            "version": "0.2.0",
+            "base": "0.2.0",
+            "kind": "minor",
+            "channel": "stable",
+            "counter": null
+        }
+    ],
+    "problems": []
+}
+```
+
+`plans` may be empty when no driver triggers, when the channel does not apply, or when a `manual` trigger skips. A non-empty `problems` array exits `1`.
+
+## `hatsu prepare`
+
+```text
+hatsu prepare --version <version> [--line <line>] [--channel <name>] [--out-dir <dir>]
+```
+
+| Option                | Required | Meaning                                                                         |
+| --------------------- | -------- | ------------------------------------------------------------------------------- |
+| `--version <version>` | Yes      | Version to prepare.                                                             |
+| `--line <line>`       | No       | Driver line. Required when the config has more than one driver with no default. |
+| `--channel <name>`    | No       | Channel. Derived from the version by default.                                   |
+| `--out-dir <dir>`     | No       | Artifact directory. Default: `.hatsu`.                                          |
+
+Reads the lock, git tags, the configured manifests, and the engine. Writes the new versions and changelog, creates one commit, and writes:
+
+- `<out-dir>/release.bundle`
+- `<out-dir>/hatsu.bundle.json`
+- `<out-dir>/pr-body.md`
+
+The commit message defaults to `chore(version): v{{version}}` and comes from `releasePr.commitMessage`.
+
+With `--dry-run`, prints the line, version, channel, changed files, and problems. It does not write, commit, or bundle.
+
+The command fails when it produces no changed files, when a channel does not accept the version, or when the engine cannot render the changelog.
+
+## `hatsu validate-bundle`
+
+```text
+hatsu validate-bundle --bundle <file> --envelope <file> [--body <file>]
+```
+
+| Option              | Required | Meaning                |
+| ------------------- | -------- | ---------------------- |
+| `--bundle <file>`   | Yes      | Git bundle.            |
+| `--envelope <file>` | Yes      | `hatsu.bundle.json`.   |
+| `--body <file>`     | No       | PR body to hash-check. |
+
+Reads the lock and inspects the bundle without checking it out. Checks the envelope config hash, channel, bundle hash, body hash, head commit, file list, parent commit, message pattern, allowed paths, and version-only diffs.
+
+Prints `bundle is valid` or each problem, then exits `1` on a problem.
+
+## `hatsu push`
+
+```text
+hatsu push --bundle <file> --envelope <file>
+```
+
+| Option              | Required | Meaning              |
+| ------------------- | -------- | -------------------- |
+| `--bundle <file>`   | Yes      | Git bundle.          |
+| `--envelope <file>` | Yes      | `hatsu.bundle.json`. |
+
+Reads the lock and the envelope. Unbundles into a temporary repository and pushes the release commit to `refs/heads/release/<version>` or `refs/heads/release/<line>/<version>`.
+
+Uses `GITHUB_TOKEN` or `GH_TOKEN`. With `--dry-run`, prints `{ branch, head, dryRun: true }` and does not push.
+
+## `hatsu pr`
+
+```text
+hatsu pr <open|sync>
+```
+
+### `hatsu pr open`
+
+| Option              | Required | Meaning              |
+| ------------------- | -------- | -------------------- |
+| `--envelope <file>` | Yes      | `hatsu.bundle.json`. |
+| `--body <file>`     | Yes      | PR body.             |
+
+Reads the lock and the envelope. Opens a pull request from the release branch into the configured base branch. The title comes from `releasePr.prTitle`.
+
+Uses `GITHUB_TOKEN` or `GH_TOKEN`. With `--dry-run`, the forge returns a synthetic pull request and makes no API call.
+
+### `hatsu pr sync`
+
+Reads the lock, open pull requests, comment markers, tags, and the current base commit. Computes a sync plan and applies it:
+
+- `close` and `delete` a stale release PR and its branch
+- `redispatch` the release PR workflow with the line, version, mode, and base
+- `skip` a current PR
+- `drop-marker` a retry marker for a tagged version
+
+Prints the actions as JSON. With `--dry-run`, prints the plan and makes no changes.
+
+## `hatsu tag`
+
+```text
+hatsu tag <wait|create|reconcile>
+```
+
+### `hatsu tag wait`
+
+| Option                | Required | Meaning                                                      |
+| --------------------- | -------- | ------------------------------------------------------------ |
+| `--sha <sha>`         | Yes      | Commit to wait on.                                           |
+| `--timeout <seconds>` | No       | Timeout override. Defaults to `tagging.wait.timeoutSeconds`. |
+
+Reads the lock and the forge checks. Polls until the required checks pass, fail, or time out. Prints `checks passed on <sha>` on success.
+
+With `--dry-run`, checks once and exits `1` when the checks have not passed.
+
+### `hatsu tag create`
+
+| Option                | Required | Meaning                                                         |
+| --------------------- | -------- | --------------------------------------------------------------- |
+| `--version <version>` | Yes      | Version to tag.                                                 |
+| `--sha <sha>`         | Yes      | Tag target.                                                     |
+| `--line <line>`       | No       | Driver line. Required when the config has more than one driver. |
+
+Reads the lock, the required checks, and the tag template. Re-checks the required checks, creates the tag create-only, and dispatches the publish workflow when `ci.workflows.publish` is set. An existing tag at the same commit is reported as reused; an existing tag at another commit fails.
+
+Prints `<tag>: created` or `<tag>: reused`. With `--dry-run`, creates no tag and dispatches nothing.
+
+### `hatsu tag reconcile`
+
+Reads the lock, merged pull requests, tags, and checks. Creates missing tags for merged release PRs whose checks pass, then dispatches the publish workflow. Prints one line per tag.
+
+With `--dry-run`, creates no tag and dispatches nothing.
+
+## Planned commands
+
+The following commands appear in the design and in the generated publish workflow. They are not implemented in v0:
+
+- `hatsu guard <tag>`
+- `hatsu verify --tag <tag>`
+- `hatsu build --version <version> --out <dir>`
+- `hatsu stage --version <version> --artifacts <dir>`
+- `hatsu smoke --version <version> --artifacts <dir>`
+- `hatsu publish --version <version> --artifacts <dir>`
+- `hatsu post-verify --version <version>`
+- `hatsu publisher test --publisher <id>`
+
+The generated publish workflow calls `verify`, `build`, `publish`, and `post-verify`. It will fail at the `verify` step until those commands and the publisher adapters land.
+
+## Environment variables
+
+| Variable           | Used by             | Meaning                                  |
+| ------------------ | ------------------- | ---------------------------------------- |
+| `GITHUB_TOKEN`     | `push`, `pr`, `tag` | GitHub token for git push and `gh`.      |
+| `GH_TOKEN`         | `push`, `pr`, `tag` | Fallback GitHub token.                   |
+| `RELEASE_CONFIG_*` | `config resolve`    | Allowlisted values recorded in the lock. |
+
+## Files
+
+| Path                                | Role                                                          |
+| ----------------------------------- | ------------------------------------------------------------- |
+| `hatsu.config.ts`, `.yaml`, `.json` | One config source.                                            |
+| `hatsu.config.lock.json`            | Committed lock read by every command except `config resolve`. |
+| `hatsu.config.local.ts`             | Optional development override, never committed.               |
+| `.hatsu/`                           | Default `prepare` output directory.                           |

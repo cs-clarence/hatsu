@@ -8,7 +8,7 @@
 - **Bun (1.4.4)** — package manager and workspace runner (`bun --version`; confirmed `1.4.4`), with a `catalog` in the root `package.json` and `workspace:^` for internal packages (`bun.lock`).
 - **Omni (`omni`)** — workspace task runner and projection manager (`omni --version`; confirmed `0.21.0`).
     - `omni remote-sources install` — materialize pinned remote projections from `workspace.omni.yaml` into `.omni/sources/`.
-    - `omni projection sync` — symlink `swe-docs` (`docs/guidelines/`) and `swe-skills` (`.agents/skills/`).
+    - `omni projection sync` — link the `swe-docs`, `swe-skills`, and local skills projections into the workspace.
     - `omni ignore sync` — synchronize Omni-managed entries in `.gitignore`.
 
 ## CLIs confirmed on this machine
@@ -70,6 +70,7 @@ provenance and the Hatsu adaptations.
 ## Omni workspace
 
 - `workspace.omni.yaml` — projects, local generator discovery, and projections.
+- `omni/projections/skills` — a local projection that installs the `unslop` skill from `cursor/plugins` into `.agents/skills`.
 - `omni/generators/ts-package` — the TypeScript package generator.
 - `omni/presets` — shared project presets (`ts`, `ts-vite-lib`, `ts-vite-app`, `ts-vite-script`, `ts-vite-test`).
 
