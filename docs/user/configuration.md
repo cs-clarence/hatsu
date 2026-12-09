@@ -1,6 +1,6 @@
 # Configure Hatsu
 
-This guide covers the configuration tasks most repositories need. The full field list, types, defaults, and lock format live in the [configuration reference](../config-schema.md).
+This guide covers the configuration tasks most repositories need. The full field list, types, defaults, and lock format are in the [configuration reference](../config-schema.md).
 
 ## Choose one source
 
@@ -10,7 +10,7 @@ Hatsu discovers exactly one of these files at the repository root:
 - `hatsu.config.yaml`
 - `hatsu.config.json`
 
-Two files present is an error. The resolver never guesses a precedence.
+Having two files is an error. The resolver does not apply a precedence order.
 
 Use TypeScript when you want presets, loops, and local imports. Use YAML or JSON when you want a data file with no evaluation. This guide uses TypeScript for the composition examples and JSON for the minimal examples.
 
@@ -30,7 +30,7 @@ export default defineConfig(
 );
 ```
 
-`defineConfig` deep-merges each partial from left to right. Objects merge, arrays replace, and `undefined` is skipped. The presets return partials, so the order matters when two presets set the same key.
+`defineConfig` deep-merges each partial from left to right. Objects merge, arrays replace, and `defineConfig` skips `undefined`. The presets return partials, so the order matters when two presets set the same key.
 
 `nodeLibrary` declares one driver, a `package.json`, a lockfile, a changelog, and an npm publisher. It defaults to Bun; pass `packageManager: "npm"`, `"pnpm"`, or `"yarn"` to match your lockfile. `githubActions` declares the four workflow paths and three environments. Neither preset sets `ci.cli`; add that yourself before you generate workflows.
 
@@ -68,7 +68,7 @@ A config may read environment values with the `RELEASE_CONFIG_` prefix. The reso
 const channel = process.env.RELEASE_CONFIG_CHANNEL ?? "stable";
 ```
 
-Do not read other environment variables in the config. The resolver does not record them, and the credentialed phases would not see the same policy.
+Do not read other environment variables in the config. The resolver does not record them, and the credentialed phases do not see the same policy.
 
 ## Use a local override
 
@@ -107,7 +107,7 @@ A stable channel has `preRelease: null`. A channel that accepts pre-releases set
 
 ## Define version groups
 
-A driver group owns a version. A follower group copies the driver's version. This release keeps followers flat: a follower names one driver in `follows`.
+A driver group owns a version. A follower group copies the driver's version. This release keeps followers flat. A follower names one driver in `follows`.
 
 ```ts
 versioning: {
@@ -144,7 +144,7 @@ Each group lists the files that carry its version. A file has one of three kinds
 | `lockfile` | A generated lockfile. `refresh` is the argv command that regenerates it.  |
 | `pattern`  | A regular expression and replacement for a version line in any text file. |
 
-`trigger.from` selects what makes a release. `paths` releases when a changed path matches `include` and not `exclude`. `manual` only releases when an explicit version is dispatched. The schema also accepts `deps` and `changesets`, but v0 does not implement their trigger logic; use `paths` or `manual`.
+`trigger.from` selects what triggers a release. `paths` releases when a changed path matches `include` and not `exclude`. `manual` releases only when you dispatch an explicit version. The schema also accepts `deps` and `changesets`, but v0 does not implement their trigger logic; use `paths` or `manual`.
 
 `tag` is the tag template. The placeholders are `{{version}}`, `{{X.Y}}`, `{{X}}`, `{{package}}`, and `{{channel}}`. A follower may omit the tag or set it to `null`.
 
@@ -158,7 +158,7 @@ Set `changelog.path` to the file Hatsu writes. `also` lists extra paths that rec
 changelog: { path: "CHANGELOG.md", also: ["docs/CHANGELOG.md"], scope: ["packages/**"] },
 ```
 
-Cocogitto does not implement per-group `scope` yet. `prepare` stops with a clear error when a group sets a non-empty scope. Omit `scope` for a single changelog.
+Cocogitto does not implement per-group `scope` yet. `prepare` stops with an error when a group sets a non-empty scope. Omit `scope` for a single changelog.
 
 The changelog range starts at the last matching tag and ends at `HEAD`. The pending release has no tag yet, so Cocogitto labels the section `Unreleased`. The tag workflow creates the tag after the release PR merges.
 
@@ -173,7 +173,7 @@ releasePr: {
 },
 ```
 
-`commitMessage` and `prTitle` accept `{{version}}`. `sync.enabled` controls the scheduled repair of stale release PRs. `sync.maxAttempts` is reserved and not enforced yet. A stale PR is closed, its branch is deleted, and a new release PR is dispatched from the current base.
+`commitMessage` and `prTitle` accept `{{version}}`. `sync.enabled` controls the scheduled repair of stale release PRs. `sync.maxAttempts` is reserved and not enforced yet. When a release PR is stale, `hatsu pr sync` closes it, deletes its branch, and dispatches a new release PR from the current base.
 
 ## Gate the tag on checks
 
@@ -216,7 +216,7 @@ ci: {
 
 `ci.workflows` overrides the four generated paths. `ci.environments` names the GitHub environments that gate the credentialed jobs. `ci.schedules` sets the sync and reconcile cron entries.
 
-The generated files are covered in [Use GitHub Actions](github-actions.md).
+[Use GitHub Actions](github-actions.md) describes the generated files.
 
 ## Configure publishing
 
@@ -257,4 +257,4 @@ hatsu config validate
 hatsu config check
 ```
 
-`resolve` writes the lock, `validate` checks the resolved data, and `check` proves the lock matches the source and that no local override is present.
+`resolve` writes the lock, `validate` checks the resolved data, and `check` verifies that the lock matches the source and that no local override exists.

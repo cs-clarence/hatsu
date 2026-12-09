@@ -4,9 +4,9 @@ Hatsu runs a release from one repository config. It computes the next version, p
 
 These docs are for maintainers of a GitHub repository that uses Cocogitto and Node or Bun. You need write access to the repository and permission to create environments and tags.
 
-Status: v0 is pre-release. The local plan, prepare, release PR, and tag path is implemented. Publishing commands and other forges are not. See [status and limits](concepts.md#status-and-limits) before you depend on it.
+v0 is pre-release. v0 implements local planning, preparation, release PRs, and tags. It does not implement publishing or other forges. See [status and limits](concepts.md#status-and-limits) before you depend on it.
 
-Examples use `hatsu`. Until the package is published, run the bundle with `node /path/to/hatsu.mjs`; the [quickstart](quickstart.md) shows how.
+Examples use `hatsu`. Until the package is published, run the bundle with `node /path/to/hatsu.mjs`. The [quickstart](quickstart.md) shows how.
 
 ## Start here
 
@@ -19,7 +19,7 @@ Examples use `hatsu`. Until the package is published, run the bundle with `node 
 | Understand the lifecycle or the lock | [Concepts](concepts.md)                 |
 | Fix a failure                        | [Troubleshooting](troubleshooting.md)   |
 
-## Where the facts live
+## Reference and design docs
 
 - Full config field list, defaults, and lock format: [configuration reference](../config-schema.md)
 - Architecture and phase boundaries: [architecture](../architecture.md)

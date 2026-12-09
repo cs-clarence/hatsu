@@ -37,17 +37,17 @@ hatsu config <resolve|check|validate> [options]
 | `--out <path>` | No       | Lock output path. Defaults to `hatsu.config.lock.json`. |
 | `--local`      | No       | Merge `hatsu.config.local.ts`. Requires `--out`.        |
 
-Effects: writes the lock file. With `--dry-run`, prints the lock JSON and writes nothing.
+This command writes the lock file. With `--dry-run`, it prints the lock JSON and writes nothing.
 
-The command reads exactly one source file: `hatsu.config.ts`, `hatsu.config.yaml`, or `hatsu.config.json`. Two present is an error.
+The command reads one source file: `hatsu.config.ts`, `hatsu.config.yaml`, or `hatsu.config.json`. Having two present is an error.
 
 ### `hatsu config check`
 
-Effects: none. Prints `lock is up to date` when the lock matches the source and no local override exists. Prints each problem and exits `1` otherwise.
+This command makes no writes. It prints `lock is up to date` when the lock matches the source and no local override exists. Otherwise it prints each problem and exits `1`.
 
 ### `hatsu config validate`
 
-Effects: none. Prints `lock is valid: <path>` when the lock passes the semantic checks. Prints each problem and exits `1` otherwise.
+This command makes no writes. It prints `lock is valid: <path>` when the lock passes the semantic checks. Otherwise it prints each problem and exits `1`.
 
 ## `hatsu ci`
 
@@ -61,7 +61,7 @@ hatsu ci <generate|check>
 | --------- | -------- | ---------------------------------- |
 | `--write` | No       | Write the generated files to disk. |
 
-Reads the lock and the `ci` block. Without `--write`, prints a JSON object with `dryRun` and `files`. With `--write`, writes four workflows and one composite action:
+This command reads the lock and the `ci` block. Without `--write`, it prints a JSON object with `dryRun` and `files`. With `--write`, it writes four workflows and one composite action:
 
 - `.github/workflows/hatsu-release-pr.yaml`
 - `.github/workflows/hatsu-release-pr-sync.yaml`
@@ -71,11 +71,11 @@ Reads the lock and the `ci` block. Without `--write`, prints a JSON object with 
 
 `ci.workflows` can change the four workflow paths. The composite action path is fixed.
 
-With `--dry-run`, prints the files and writes nothing.
+With `--dry-run`, it prints the files and writes nothing.
 
 ### `hatsu ci check`
 
-Reads the lock, regenerates the files in memory, and compares them with the committed files. It also checks the security invariants:
+This command reads the lock, regenerates the files in memory, and compares them with the committed files. It also checks the security invariants:
 
 - top-level `permissions: {}` and an explicit permission set on every job
 - approval environments on credentialed jobs
@@ -86,7 +86,7 @@ Reads the lock, regenerates the files in memory, and compares them with the comm
 - no persisted checkout credentials in a credentialed job
 - a `workflow_run` trigger that rejects runs other than `push` or `merge_group`
 
-Prints each problem and exits `1` when a file is missing, stale, or unsafe. Prints `generated workflows are current` when all checks pass.
+It prints each problem and exits `1` when a file is missing, stale, or unsafe. It prints `generated workflows are current` when all checks pass.
 
 ## `hatsu plan`
 
@@ -100,9 +100,9 @@ hatsu plan --channel <name> [--mode auto|explicit] [--base <version>]
 | `--mode <mode>`    | No              | `auto` reads the conventional commits. `explicit` uses `--base`. Default: `auto`. |
 | `--base <version>` | With `explicit` | Explicit base version.                                                            |
 
-Reads the lock, git tags, the configured manifests, and the engine. Runs `cog bump --dry-run --auto` in `auto` mode. Does not write.
+This command reads the lock, git tags, the configured manifests, and the engine. It runs `cog bump --dry-run --auto` in `auto` mode and writes nothing.
 
-Prints a JSON object:
+It prints a JSON object:
 
 ```json
 {
@@ -120,7 +120,7 @@ Prints a JSON object:
 }
 ```
 
-`plans` may be empty when no driver triggers, when the channel does not apply, or when a `manual` trigger skips. A non-empty `problems` array exits `1`.
+`plans` may be empty when no driver triggers, when the channel does not apply, or when a `manual` trigger skips. The command exits `1` when `problems` is non-empty.
 
 ## `hatsu prepare`
 
@@ -135,7 +135,7 @@ hatsu prepare --version <version> [--line <line>] [--channel <name>] [--out-dir 
 | `--channel <name>`    | No       | Channel. Derived from the version by default.                                   |
 | `--out-dir <dir>`     | No       | Artifact directory. Default: `.hatsu`.                                          |
 
-Reads the lock, git tags, the configured manifests, and the engine. Writes the new versions and changelog, creates one commit, and writes:
+This command reads the lock, git tags, the configured manifests, and the engine. It writes the new versions and changelog, creates one commit, and writes:
 
 - `<out-dir>/release.bundle`
 - `<out-dir>/hatsu.bundle.json`
@@ -143,7 +143,7 @@ Reads the lock, git tags, the configured manifests, and the engine. Writes the n
 
 The commit message defaults to `chore(version): v{{version}}` and comes from `releasePr.commitMessage`.
 
-With `--dry-run`, prints the line, version, channel, changed files, and problems. It does not write, commit, or bundle.
+With `--dry-run`, it prints the line, version, channel, changed files, and problems. It does not write, commit, or bundle.
 
 The command fails when it produces no changed files, when a channel does not accept the version, or when the engine cannot render the changelog.
 
@@ -159,9 +159,9 @@ hatsu validate-bundle --bundle <file> --envelope <file> [--body <file>]
 | `--envelope <file>` | Yes      | `hatsu.bundle.json`.   |
 | `--body <file>`     | No       | PR body to hash-check. |
 
-Reads the lock and inspects the bundle without checking it out. Checks the envelope config hash, channel, bundle hash, body hash, head commit, file list, parent commit, message pattern, allowed paths, and version-only diffs.
+This command reads the lock and inspects the bundle without checking it out. It checks the envelope config hash, channel, bundle hash, body hash, head commit, file list, parent commit, message pattern, allowed paths, and version-only diffs.
 
-Prints `bundle is valid` or each problem, then exits `1` on a problem.
+It prints `bundle is valid` on success. On a problem, it prints each problem and exits `1`.
 
 ## `hatsu push`
 
@@ -174,9 +174,9 @@ hatsu push --bundle <file> --envelope <file>
 | `--bundle <file>`   | Yes      | Git bundle.          |
 | `--envelope <file>` | Yes      | `hatsu.bundle.json`. |
 
-Reads the lock and the envelope. Unbundles into a temporary repository and pushes the release commit to `refs/heads/release/<version>` or `refs/heads/release/<line>/<version>`.
+This command reads the lock and the envelope. It unbundles into a temporary repository and pushes the release commit to `refs/heads/release/<version>` or `refs/heads/release/<line>/<version>`.
 
-Uses `GITHUB_TOKEN` or `GH_TOKEN`. With `--dry-run`, prints `{ branch, head, dryRun: true }` and does not push.
+It uses `GITHUB_TOKEN` or `GH_TOKEN`. With `--dry-run`, it prints `{ branch, head, dryRun: true }` and does not push.
 
 ## `hatsu pr`
 
@@ -191,20 +191,20 @@ hatsu pr <open|sync>
 | `--envelope <file>` | Yes      | `hatsu.bundle.json`. |
 | `--body <file>`     | Yes      | PR body.             |
 
-Reads the lock and the envelope. Opens a pull request from the release branch into the configured base branch. The title comes from `releasePr.prTitle`.
+This command reads the lock and the envelope. It opens a pull request from the release branch into the configured base branch. The title comes from `releasePr.prTitle`.
 
-Uses `GITHUB_TOKEN` or `GH_TOKEN`. With `--dry-run`, the forge returns a synthetic pull request and makes no API call.
+It uses `GITHUB_TOKEN` or `GH_TOKEN`. With `--dry-run`, the forge returns a synthetic pull request and makes no API call.
 
 ### `hatsu pr sync`
 
-Reads the lock, open pull requests, comment markers, tags, and the current base commit. Computes a sync plan and applies it:
+This command reads the lock, open pull requests, comment markers, tags, and the current base commit. It computes a sync plan and applies it:
 
 - `close` and `delete` a stale release PR and its branch
 - `redispatch` the release PR workflow with the line, version, mode, and base
 - `skip` a current PR
 - `drop-marker` a retry marker for a tagged version
 
-Prints the actions as JSON. With `--dry-run`, prints the plan and makes no changes.
+It prints the actions as JSON. With `--dry-run`, it prints the plan and makes no changes.
 
 ## `hatsu tag`
 
@@ -219,9 +219,9 @@ hatsu tag <wait|create|reconcile>
 | `--sha <sha>`         | Yes      | Commit to wait on.                                           |
 | `--timeout <seconds>` | No       | Timeout override. Defaults to `tagging.wait.timeoutSeconds`. |
 
-Reads the lock and the forge checks. Polls until the required checks pass, fail, or time out. Prints `checks passed on <sha>` on success.
+This command reads the lock and the forge checks. It polls until the required checks pass, fail, or time out. On success, it prints `checks passed on <sha>`.
 
-With `--dry-run`, checks once and exits `1` when the checks have not passed.
+With `--dry-run`, it checks once and exits `1` when the checks have not passed.
 
 ### `hatsu tag create`
 
@@ -231,15 +231,15 @@ With `--dry-run`, checks once and exits `1` when the checks have not passed.
 | `--sha <sha>`         | Yes      | Tag target.                                                     |
 | `--line <line>`       | No       | Driver line. Required when the config has more than one driver. |
 
-Reads the lock, the required checks, and the tag template. Re-checks the required checks, creates the tag create-only, and dispatches the publish workflow when `ci.workflows.publish` is set. An existing tag at the same commit is reported as reused; an existing tag at another commit fails.
+This command reads the lock, the required checks, and the tag template. It re-checks the required checks, creates the tag create-only, and dispatches the publish workflow when `ci.workflows.publish` is set. It reports an existing tag at the same commit as reused and fails when an existing tag points at another commit.
 
-Prints `<tag>: created` or `<tag>: reused`. With `--dry-run`, creates no tag and dispatches nothing.
+It prints `<tag>: created` or `<tag>: reused`. With `--dry-run`, it creates no tag and dispatches nothing.
 
 ### `hatsu tag reconcile`
 
-Reads the lock, merged pull requests, tags, and checks. Creates missing tags for merged release PRs whose checks pass, then dispatches the publish workflow. Prints one line per tag.
+This command reads the lock, merged pull requests, tags, and checks. It creates missing tags for merged release PRs whose checks pass, then dispatches the publish workflow. It prints one line per tag.
 
-With `--dry-run`, creates no tag and dispatches nothing.
+With `--dry-run`, it creates no tag and dispatches nothing.
 
 ## Planned commands
 
@@ -254,7 +254,7 @@ The following commands appear in the design and in the generated publish workflo
 - `hatsu post-verify --version <version>`
 - `hatsu publisher test --publisher <id>`
 
-The generated publish workflow calls `verify`, `build`, `publish`, and `post-verify`. It will fail at the `verify` step until those commands and the publisher adapters land.
+The generated publish workflow calls `verify`, `build`, `publish`, and `post-verify`. It fails at the `verify` step until those commands and the publisher adapters land.
 
 ## Environment variables
 

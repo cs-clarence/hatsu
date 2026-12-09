@@ -10,7 +10,7 @@ This guide sets up the generated GitHub Actions workflows for a repository. The 
 - A single-file `hatsu.mjs` bundle that the runner can download
 - The SHA-256 or SHA-512 integrity of that bundle
 
-The bundle can come from a public GitHub release or any URL the runner can reach without repository secrets. The generated job downloads the bundle and verifies its integrity before it runs.
+The bundle comes from a public GitHub release or any URL the runner can reach without repository secrets. The generated job downloads the bundle and verifies its integrity before it runs.
 
 ## Step 1: add the CI block
 
@@ -66,7 +66,7 @@ The generated workflows read the lock. Commit it with the config.
 hatsu ci generate --write
 ```
 
-You should see:
+Expected output:
 
 ```text
 wrote 5 generated files
@@ -92,9 +92,9 @@ The sync workflow runs on a push to the base branch, on a schedule, and on `work
 
 The tag workflow runs when a release PR merges. It waits for the required checks on the merge commit, creates the tag create-only, and dispatches the publish workflow at the tag. When `tagging.wait.mode` is `ci-event`, it also runs on `workflow_run` completions from the watched workflows, and `ci.schedules.tagReconcile` adds a scheduled `tag reconcile` job as the backstop. The event job accepts `push` and `merge_group` runs only.
 
-The publish workflow runs on `workflow_dispatch` at the tag. It validates the ref, checks out the tag, runs `hatsu verify` and `hatsu build`, hands the artifacts to the publish job, and runs `hatsu publish` and `hatsu post-verify`.
+The publish workflow runs on `workflow_dispatch` at the tag. It validates the ref, checks out the tag, runs `hatsu verify` and `hatsu build`, passes the artifacts to the publish job, and runs `hatsu publish` and `hatsu post-verify`.
 
-The setup action installs Bun, the configured Node version, and a digest-pinned Cocogitto. It installs repository dependencies only when a job passes `install-dependencies: "true"`. The prepare and build jobs install dependencies. The push, open-pr, sync, tag, and publish jobs do not install repository dependencies; the push and open-pr jobs do not use the setup action at all.
+The setup action installs Bun, the configured Node version, and a digest-pinned Cocogitto. It installs repository dependencies only when a job passes `install-dependencies: "true"`. The prepare and build jobs install dependencies. The push, open-pr, sync, tag, and publish jobs do not install repository dependencies; the push and open-pr jobs do not use the setup action.
 
 Every job declares its own permissions. The workflows set top-level `permissions: {}`. Every external action uses a full commit SHA. No `run:` block interpolates a GitHub expression.
 
@@ -123,7 +123,7 @@ tagging: {
 
 A check that only runs on `pull_request` cannot satisfy the tag gate. The check must post on the SHA that Hatsu tags.
 
-When a workflow name is watched with `ci-event`, the event only schedules the tag job. `hatsu tag create` or `hatsu tag reconcile` re-reads the checks before it writes anything.
+When you watch a workflow name with `ci-event`, the event only schedules the tag job. `hatsu tag create` or `hatsu tag reconcile` re-reads the checks before it writes anything.
 
 ## Step 7: run a release
 

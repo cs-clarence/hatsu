@@ -24,7 +24,7 @@ export HATSU="$PWD/apps/cli/dist/hatsu.mjs"
 node "$HATSU" --help
 ```
 
-You should see the command list, including `config`, `ci`, `plan`, and `prepare`.
+The output lists the commands, including `config`, `ci`, `plan`, and `prepare`.
 
 The rest of the tutorial uses `$HATSU` for that path. If you use another shell, set the variable in the way that shell requires.
 
@@ -109,7 +109,7 @@ Resolve the config to the lock:
 node "$HATSU" config resolve
 ```
 
-You should see:
+Expected output:
 
 ```text
 wrote hatsu.config.lock.json
@@ -138,9 +138,9 @@ The `feat` commit tells Cocogitto that the next release is a minor bump.
 node "$HATSU" plan --channel stable
 ```
 
-The output is JSON. The `plans` array has one entry with `"version": "0.2.0"` and `"kind": "minor"`. The command only reads; it writes nothing.
+The output is JSON. The `plans` array has one entry with `"version": "0.2.0"` and `"kind": "minor"`. The command reads git state and writes nothing.
 
-If `plans` is empty, read the `problems` array. A common cause is a worktree that is not clean, or a commit that does not trigger a release.
+If `plans` is empty, read the `problems` array. A common cause is a dirty worktree or a commit that does not trigger a release.
 
 ## Step 6: prepare the release
 
@@ -160,9 +160,9 @@ The JSON output lists the commit, the changed files, and the artifact paths. Che
 git log -1 --oneline
 ```
 
-You should see a commit with the message `chore(version): v0.2.0`.
+The commit message is `chore(version): v0.2.0`.
 
-Do not commit `.hatsu/`. It holds generated release data. Add it to `.gitignore` if your repository does not already ignore generated output.
+Do not commit `.hatsu/`. It holds generated release data. Add it to `.gitignore` if your repository does not ignore generated output.
 
 ## Step 7: validate the bundle
 
@@ -173,7 +173,7 @@ node "$HATSU" validate-bundle \
   --body .hatsu/pr-body.md
 ```
 
-You should see:
+Expected output:
 
 ```text
 bundle is valid

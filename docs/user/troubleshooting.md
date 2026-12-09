@@ -16,7 +16,7 @@ If the source changed only because of an environment value, check the `env` map 
 
 ## `hatsu.config.local.ts is present; CI must not depend on a local override`
 
-A development override exists in the checkout. Remove it or move it outside the repository. `hatsu config check` refuses to pass while the file exists, because a local override must never reach CI.
+A development override exists in the checkout. Remove it or move it outside the repository. `hatsu config check` fails while the file exists, because a local override must never reach CI.
 
 To use an override locally, resolve a separate development lock:
 
@@ -84,7 +84,7 @@ No commit after the last tag triggers a release. Add a `feat`, `fix`, or other r
 hatsu plan --channel stable --mode explicit --base 0.2.0
 ```
 
-Check that the tag template and `cog.toml`'s `tag_prefix` agree. A `v{{version}}` template needs `tag_prefix = "v"` so Cocogitto reads the same tags.
+Check that the tag template and `tag_prefix` in `cog.toml` match. A `v{{version}}` template needs `tag_prefix = "v"` so Cocogitto reads the same tags.
 
 ## `prepare produced no changed files`
 
@@ -92,7 +92,7 @@ The requested version already matches every configured file, or the file list po
 
 ## `Cocogitto per-group changelog scope is not implemented yet`
 
-The group sets `changelog.scope`, and the Cocogitto adapter does not implement scoped changelogs. Remove `scope` or use one changelog for the group. The command fails closed instead of writing an unscoped file silently.
+The group sets `changelog.scope`, and the Cocogitto adapter does not implement scoped changelogs. Remove `scope` or use one changelog for the group. The command fails instead of writing an unscoped file.
 
 ## `unknown or unregistered channel for <version>`
 
@@ -104,7 +104,7 @@ The check names in `tagging.requiredChecks` do not match the checks on the commi
 
 - Confirm the exact names on the merge commit, not on the pull request head.
 - Confirm the checks post on the base branch or merge queue. A check that only runs on `pull_request` cannot satisfy the gate.
-- Set `allowSkipped: true` only for a check that may legitimately skip.
+- Set `allowSkipped: true` only for a check that may skip.
 - Increase `tagging.wait.timeoutSeconds` when the check takes longer than the default hour.
 
 ## A tag already exists at another commit
