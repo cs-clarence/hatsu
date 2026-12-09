@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { pathToFileURL } from "node:url";
 import { Command } from "@commander-js/extra-typings";
+import { runCiCommand } from "./ci.ts";
 import { runConfigCommand } from "./config.ts";
 import {
     runPrOpenCommand,
@@ -32,6 +33,19 @@ export function buildProgram(): Command {
                 program.error(`unknown config action: ${action}`);
             }
             await runConfigCommand(program, action, options);
+        });
+
+    const ci = program.command("ci").description("CI workflow generation");
+    ci.command("generate")
+        .description("Print or write the generated privilege-split workflows")
+        .option("--write", "write the generated files")
+        .action(async (options) => {
+            await runCiCommand(program, "generate", options);
+        });
+    ci.command("check")
+        .description("Check committed workflows for drift and security regressions")
+        .action(async () => {
+            await runCiCommand(program, "check", {});
         });
 
     program

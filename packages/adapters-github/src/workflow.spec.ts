@@ -1,0 +1,350 @@
+import type { WorkflowFileSystem } from "@hatsu-js/plugin-api";
+import { configSchema, type ReleaseConfig } from "@hatsu-js/schema";
+import { parse as parseYaml } from "yaml";
+import { describe, expect, it } from "vitest";
+import { GitHubActionsWorkflow, setupActionPath, workflowProblems } from "./workflow.ts";
+
+const INTEGRITY = "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+
+function makeConfig(
+    options: {
+        readonly ciEvent?: boolean;
+        readonly after?: string[][];
+        readonly workflows?: Partial<Record<"releasePr" | "sync" | "tag" | "publish", string>>;
+    } = {},
+): ReleaseConfig {
+    return configSchema.parse({
+        repository: { forge: "github", owner: "acme", name: "widget" },
+        engine: { adapter: "cocogitto" },
+        channels: [
+            {
+                name: "stable",
+                rank: 1,
+                preRelease: null,
+                supports: ["major", "minor", "patch"],
+                targets: { npm: { tag: "latest" } },
+            },
+            {
+                name: "rc",
+                rank: 2,
+                preRelease: "rc",
+                supports: ["major", "minor", "patch"],
+                targets: { npm: { tag: "next" } },
+            },
+        ],
+        versioning: {
+            groups: {
+                core: {
+                    role: "driver",
+                    versionSource: "package.json",
+                    files: [{ path: "package.json", kind: "manifest" }],
+                },
+                "@acme/tooling": {
+                    role: "driver",
+                    versionSource: "packages/tooling/package.json",
+                    files: [{ path: "packages/tooling/package.json", kind: "manifest" }],
+                },
+            },
+        },
+        ci: {
+            adapter: "github-actions",
+            node: "26",
+            cli: { version: "0.1.0", integrity: INTEGRITY },
+            options: options.ciEvent ? { tagWaitWorkflows: ["CI"] } : undefined,
+            workflows: options.workflows,
+        },
+        tagging: options.ciEvent ? { wait: { mode: "ci-event" } } : undefined,
+        publish: options.after ? { after: options.after } : undefined,
+    });
+}
+
+async function generate(config = makeConfig()) {
+    const workflow = new GitHubActionsWorkflow();
+    const files = await workflow.generate(config);
+    const byPath = Object.fromEntries(files.map((file) => [file.path, file.content]));
+    return { workflow, files, byPath };
+}
+
+class FakeFs implements WorkflowFileSystem {
+    readonly files = new Map<string, string>();
+
+    async pathExists(path: string): Promise<boolean> {
+        return this.files.has(path);
+    }
+
+    async readFileAsString(path: string): Promise<string> {
+        const content = this.files.get(path);
+        if (content === undefined) throw new Error(`missing ${path}`);
+        return content;
+    }
+}
+
+describe("GitHubActionsWorkflow", () => {
+    it("generates the setup action and the four workflows", async () => {
+        const { files, byPath } = await generate();
+
+        expect(files.map((file) => file.path)).toEqual([
+            setupActionPath(),
+            ".github/workflows/hatsu-release-pr.yaml",
+            ".github/workflows/hatsu-release-pr-sync.yaml",
+            ".github/workflows/hatsu-release-tag.yaml",
+            ".github/workflows/hatsu-release.yaml",
+        ]);
+        for (const [path, content] of Object.entries(byPath)) {
+            expect(() => parseYaml(content), path).not.toThrow();
+        }
+    });
+
+    it("satisfies every security invariant it checks", async () => {
+        const { byPath } = await generate();
+
+        for (const [path, content] of Object.entries(byPath)) {
+            if (!path.includes("/workflows/")) continue;
+            expect(workflowProblems(path, content), path).toEqual([]);
+        }
+    });
+
+    it("pins every external action to a full SHA", async () => {
+        const { byPath } = await generate();
+
+        for (const content of Object.values(byPath)) {
+            for (const match of content.matchAll(/^\s*(?:-\s*)?uses:\s*(\S+)/gm)) {
+                const value = match[1]!;
+                if (value.startsWith("./")) continue;
+                expect(value, value).toMatch(/@[0-9a-f]{40}$/);
+            }
+        }
+    });
+
+    it("gives every job an explicit permission set", async () => {
+        const { byPath } = await generate();
+        const releasePr = byPath[".github/workflows/hatsu-release-pr.yaml"]!;
+
+        expect(releasePr).toMatch(/^permissions:\s*\{\}$/m);
+        expect(releasePr).toMatch(/^ {4}permissions:\n {6}contents: read$/m);
+        expect(releasePr).toMatch(/^ {4}permissions:\n {6}contents: write$/m);
+        expect(releasePr).toMatch(
+            /^ {4}permissions:\n {6}contents: read\n {6}pull-requests: write$/m,
+        );
+    });
+
+    it("never installs dependencies in a credentialed job", async () => {
+        const { byPath } = await generate();
+        const sync = byPath[".github/workflows/hatsu-release-pr-sync.yaml"]!;
+        const tag = byPath[".github/workflows/hatsu-release-tag.yaml"]!;
+        const publish = byPath[".github/workflows/hatsu-release.yaml"]!;
+
+        expect(sync).toContain('install-dependencies: "false"');
+        expect(tag).toContain('install-dependencies: "false"');
+        expect(publish).toContain('install-dependencies: "false"');
+        expect(publish).not.toMatch(/name: Publish[\s\S]*install-dependencies: "true"/);
+    });
+
+    it("emits a workflow_run trigger only for ci-event and rejects pull_request runs", async () => {
+        const poll = await generate(makeConfig());
+        expect(poll.byPath[".github/workflows/hatsu-release-tag.yaml"]).not.toMatch(
+            /^ {2}workflow_run:/m,
+        );
+
+        const event = await generate(makeConfig({ ciEvent: true }));
+        const tag = event.byPath[".github/workflows/hatsu-release-tag.yaml"]!;
+        expect(tag).toContain("workflow_run:");
+        expect(tag).toContain('workflows: ["CI"]');
+        expect(tag).toContain("github.event.workflow_run.event == 'push'");
+        expect(tag).toContain("github.event.workflow_run.event == 'merge_group'");
+        expect(tag).toContain('github.event.workflow_run.head_branch == "main"');
+    });
+
+    it("fails closed when ci-event has no watched workflows", async () => {
+        const config = makeConfig({ ciEvent: true });
+        config.ci!.options = {};
+
+        await expect(new GitHubActionsWorkflow().generate(config)).rejects.toThrow(
+            /tagWaitWorkflows/,
+        );
+    });
+
+    it("rejects tag-based action pins", async () => {
+        const config = makeConfig();
+        config.ci!.pin = "tag";
+
+        await expect(new GitHubActionsWorkflow().generate(config)).rejects.toThrow(/full SHA/);
+    });
+
+    it("keeps the publish workflow the only one with an OIDC token", async () => {
+        const { byPath } = await generate();
+
+        expect(byPath[".github/workflows/hatsu-release.yaml"]).toContain("id-token: write");
+        for (const path of [
+            ".github/workflows/hatsu-release-pr.yaml",
+            ".github/workflows/hatsu-release-pr-sync.yaml",
+            ".github/workflows/hatsu-release-tag.yaml",
+        ]) {
+            expect(byPath[path]).not.toContain("id-token: write");
+        }
+    });
+
+    it("uses configured workflow paths and environments", async () => {
+        const config = makeConfig({
+            workflows: {
+                releasePr: ".github/workflows/custom-pr.yaml",
+                sync: ".github/workflows/custom-sync.yaml",
+                tag: ".github/workflows/custom-tag.yaml",
+                publish: ".github/workflows/custom-publish.yaml",
+            },
+        });
+        config.ci!.environments = {
+            releasePr: "custom-pr",
+            tag: "custom-tag",
+            publish: "custom-publish",
+        };
+
+        const { files, byPath } = await generate(config);
+
+        expect(files.map((file) => file.path)).toContain(".github/workflows/custom-pr.yaml");
+        expect(byPath[".github/workflows/custom-pr.yaml"]).toContain('environment: "custom-pr"');
+        expect(byPath[".github/workflows/custom-tag.yaml"]).toContain('environment: "custom-tag"');
+        expect(byPath[".github/workflows/custom-publish.yaml"]).toContain(
+            'environment: "custom-publish"',
+        );
+    });
+
+    it("shell-quotes post-publish hooks and rejects expressions", async () => {
+        const { byPath } = await generate(
+            makeConfig({ after: [["gh", "workflow", "run", "x y"]] }),
+        );
+        expect(byPath[".github/workflows/hatsu-release.yaml"]).toContain(
+            "'gh' 'workflow' 'run' 'x y'",
+        );
+
+        await expect(
+            new GitHubActionsWorkflow().generate(makeConfig({ after: [["echo", "${{ x }}"]] })),
+        ).rejects.toThrow(/GitHub expressions/);
+    });
+
+    it("checks drift, missing files, and security regressions", async () => {
+        const config = makeConfig();
+        const { workflow, files } = await generate(config);
+        const fs = new FakeFs();
+        for (const file of files) fs.files.set(file.path, file.content);
+
+        expect(await workflow.check(config, fs)).toEqual([]);
+
+        fs.files.delete(files[0]!.path);
+        expect(await workflow.check(config, fs)).toEqual([
+            { path: files[0]!.path, message: "generated file is missing" },
+        ]);
+
+        fs.files.set(files[1]!.path, `${files[1]!.content}\n# drift`);
+        const problems = await workflow.check(config, fs);
+        expect(problems).toContainEqual({
+            path: files[1]!.path,
+            message: "generated file is stale; run hatsu ci generate --write",
+        });
+
+        fs.files.set(files[1]!.path, files[1]!.content.replace(/^permissions: \{\}\n/m, ""));
+        expect(await workflow.check(config, fs)).toContainEqual({
+            path: files[1]!.path,
+            message: "missing top-level permissions: {}",
+        });
+    });
+});
+
+describe("workflowProblems", () => {
+    const path = ".github/workflows/test.yaml";
+
+    async function releasePr(): Promise<string> {
+        const { byPath } = await generate();
+        return byPath[".github/workflows/hatsu-release-pr.yaml"]!;
+    }
+
+    it("requires default-deny permissions", async () => {
+        const content = (await releasePr()).replace(/^permissions:\s*\{\}\n/m, "");
+        expect(workflowProblems(path, content).map((problem) => problem.message)).toContain(
+            "missing top-level permissions: {}",
+        );
+    });
+
+    it("forbids pull_request_target", async () => {
+        const content = (await releasePr()).replace("  push:", "  pull_request_target:");
+        expect(workflowProblems(path, content).map((problem) => problem.message)).toContain(
+            "pull_request_target is forbidden",
+        );
+    });
+
+    it("requires full-SHA action pins", async () => {
+        const content = (await releasePr()).replace(
+            /actions\/checkout@[0-9a-f]{40}/,
+            "actions/checkout@v5",
+        );
+        expect(workflowProblems(path, content).map((problem) => problem.message)).toContain(
+            "action is not pinned to a full SHA: actions/checkout@v5",
+        );
+    });
+
+    it("forbids expressions inside run blocks", async () => {
+        const content = (await releasePr()).replace(
+            "git config user.name",
+            'echo "${{ github.sha }}"\n          git config user.name',
+        );
+        expect(workflowProblems(path, content).map((problem) => problem.message)).toContain(
+            "expression inside run is forbidden",
+        );
+    });
+
+    it("requires every job to declare permissions", async () => {
+        const content = (await releasePr()).replace(/^ {4}permissions:\n {6}contents: write$/m, "");
+        expect(workflowProblems(path, content).map((problem) => problem.message)).toContain(
+            "job push does not declare permissions",
+        );
+    });
+
+    it("requires an approval environment on credentialed jobs", async () => {
+        const content = (await releasePr()).replace(/^ {4}environment: "release-pr"$/m, "");
+        expect(workflowProblems(path, content).map((problem) => problem.message)).toContain(
+            "credentialed job push has no approval environment",
+        );
+    });
+
+    it("requires a workflow_run guard against non-push runs", async () => {
+        const { byPath } = await generate(makeConfig({ ciEvent: true }));
+        const content = byPath[".github/workflows/hatsu-release-tag.yaml"]!.replace(
+            "github.event.workflow_run.event == 'push'",
+            "true",
+        );
+        expect(workflowProblems(path, content).map((problem) => problem.message)).toContain(
+            "workflow_run must reject runs that are not push or merge_group",
+        );
+    });
+
+    it("requires credentialed jobs to skip dependency installation", async () => {
+        const { byPath } = await generate();
+        const content = byPath[".github/workflows/hatsu-release-pr-sync.yaml"]!.replace(
+            /install-dependencies: "false"/,
+            'install-dependencies: "true"',
+        );
+        expect(workflowProblems(path, content).map((problem) => problem.message)).toContain(
+            "credentialed job sync installs repository dependencies",
+        );
+    });
+
+    it("forbids repository package scripts in credentialed jobs", async () => {
+        const content = (await releasePr()).replace(
+            'run: node "$RUNNER_TEMP/hatsu.mjs" push',
+            'run: bun run build && node "$RUNNER_TEMP/hatsu.mjs" push',
+        );
+        expect(workflowProblems(path, content).map((problem) => problem.message)).toContain(
+            "credentialed job push runs repository package scripts",
+        );
+    });
+
+    it("requires credentialed checkouts to drop persisted credentials", async () => {
+        const content = (await releasePr()).replace(
+            /persist-credentials: false/g,
+            "persist-credentials: true",
+        );
+        expect(workflowProblems(path, content).map((problem) => problem.message)).toContain(
+            "credentialed job push persists checkout credentials",
+        );
+    });
+});

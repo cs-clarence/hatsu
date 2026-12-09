@@ -284,7 +284,7 @@ export default defineConfig({
         adapter: "github-actions",
         node: "26",
         pin: "sha",
-        hatsu: { version: "0.1.0", integrity: "sha512-…" },
+        cli: { version: "0.1.0", integrity: "sha512-…" },
         schedules: { releasePrSync: "*/5 * * * *", tagReconcile: "*/15 * * * *" },
         workflows: {
             releasePr: ".github/workflows/hatsu-release-pr.yaml",
@@ -504,7 +504,26 @@ heals missed events.
 `ci.cli: { version, integrity, url? }` pins the Hatsu CLI used by generated workflows. The
 workflow downloads that single-file bundle (defaulting to the GitHub release asset for the
 version), verifies the SRI, and runs it with Node; it does not install the repository or Hatsu
-through the package manager. `ci check` verifies the pin matches the lock.
+through the package manager. `ci check` verifies the pin matches the lock. The URL must be
+reachable from the workflow without repository secrets: publish the bundle to a public release,
+or set `ci.cli.url` to a location the runner can fetch.
+
+`ci generate` writes the four workflows and one composite action,
+`.github/actions/hatsu-setup/action.yaml`. The action is adapted from Launchpad's
+`setup-workspace`: it installs Bun, the configured Node version, and a digest-pinned Cocogitto,
+and it installs repository dependencies only when a job passes `install-dependencies: "true"`.
+Credentialed jobs pass `"false"` and run only the pinned Hatsu bundle; the untrusted prepare and
+build jobs may install dependencies.
+
+`ci.options.tagWaitWorkflows` is the GitHub Actions adapter option used when
+`tagging.wait.mode` is `ci-event`: an array of workflow names whose completion schedules the tag
+job. The generated `workflow_run` trigger is filtered to the base branch and the tag job accepts
+only `push` or `merge_group` runs, never `pull_request` runs. Without it, `ci generate` fails
+closed for `ci-event`.
+
+The GitHub Actions adapter requires `ci.pin: "sha"`; every `uses:` is a full commit SHA from the
+shipped pin table. `ci generate` fails closed on `ci.pin: "tag"` rather than emitting workflows
+that `ci check` would reject.
 
 ### `versioning.groups[]`
 

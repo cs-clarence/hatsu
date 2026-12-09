@@ -90,6 +90,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@hatsu-js/plugin-api": "workspace:^",
+        "@hatsu-js/schema": "workspace:^",
       },
       "devDependencies": {
         "@hatsu-js/tsconfig": "workspace:^",
@@ -99,6 +100,7 @@
         "typescript": "catalog:",
         "vite": "catalog:",
         "vitest": "catalog:",
+        "yaml": "catalog:",
       },
     },
     "packages/command-runner": {

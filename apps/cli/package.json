@@ -3,7 +3,7 @@
     "version": "0.0.0",
     "private": true,
     "bin": {
-        "hatsu": "./dist/cli.mjs"
+        "hatsu": "./dist/hatsu.mjs"
     },
     "type": "module",
     "scripts": {

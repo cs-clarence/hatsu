@@ -83,6 +83,8 @@ export class GitHubForge implements Forge {
             "pr",
             "view",
             String(number),
+            "--repo",
+            `${this.options.owner}/${this.options.repo}`,
             "--json",
             "number,headRefName,baseRefName,title,state,headRefOid,baseRefOid,mergeCommit",
         ])) as string;
@@ -154,6 +156,8 @@ export class GitHubForge implements Forge {
         const raw = await this.gh([
             "pr",
             "list",
+            "--repo",
+            `${this.options.owner}/${this.options.repo}`,
             "--state",
             state,
             "--json",
@@ -180,6 +184,8 @@ export class GitHubForge implements Forge {
         await this.gh([
             "pr",
             "create",
+            "--repo",
+            `${this.options.owner}/${this.options.repo}`,
             "--head",
             input.branch,
             "--base",
@@ -193,6 +199,8 @@ export class GitHubForge implements Forge {
             "pr",
             "view",
             input.branch,
+            "--repo",
+            `${this.options.owner}/${this.options.repo}`,
             "--json",
             "number,headRefName,baseRefName,title,state,headRefOid,baseRefOid,mergeCommit",
         ])) as string;
@@ -207,13 +215,21 @@ export class GitHubForge implements Forge {
         if (options.dryRun) return "closed";
         const current = await this.pull(id);
         if (current.state === "closed") return "already-closed";
-        await this.gh(["pr", "close", id, "--comment", note]);
+        await this.gh([
+            "pr",
+            "close",
+            id,
+            "--repo",
+            `${this.options.owner}/${this.options.repo}`,
+            "--comment",
+            note,
+        ]);
         return "closed";
     }
 
     async reopenPull(id: string, options: EffectOptions = {}): Promise<void> {
         if (options.dryRun) return;
-        await this.gh(["pr", "reopen", id]);
+        await this.gh(["pr", "reopen", id, "--repo", `${this.options.owner}/${this.options.repo}`]);
     }
 
     async checks(commit: string): Promise<CheckRun[]> {
@@ -262,7 +278,15 @@ export class GitHubForge implements Forge {
         options: EffectOptions = {},
     ): Promise<void> {
         if (options.dryRun) return;
-        const args = ["workflow", "run", workflow, "--ref", ref];
+        const args = [
+            "workflow",
+            "run",
+            workflow,
+            "--repo",
+            `${this.options.owner}/${this.options.repo}`,
+            "--ref",
+            ref,
+        ];
         for (const [key, value] of Object.entries(inputs ?? {})) args.push("-f", `${key}=${value}`);
         await this.gh(args);
     }
@@ -294,7 +318,15 @@ export class GitHubForge implements Forge {
         options: EffectOptions = {},
     ): Promise<void> {
         if (options.dryRun) return;
-        await this.gh(["pr", "comment", pullId, "--body", `<!-- ${name}:${commit} -->`]);
+        await this.gh([
+            "pr",
+            "comment",
+            pullId,
+            "--repo",
+            `${this.options.owner}/${this.options.repo}`,
+            "--body",
+            `<!-- ${name}:${commit} -->`,
+        ]);
     }
 
     async deleteMarker(pullId: string, name: string, options: EffectOptions = {}): Promise<void> {

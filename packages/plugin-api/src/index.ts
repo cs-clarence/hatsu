@@ -226,10 +226,16 @@ export interface WorkflowProblem {
     readonly message: string;
 }
 
+/** The file operations `CiWorkflow.check` needs; satisfied by the CLI's system interface. */
+export interface WorkflowFileSystem {
+    pathExists(path: string): Promise<boolean>;
+    readFileAsString(path: string): Promise<string>;
+}
+
 export interface CiWorkflow {
     readonly id: string;
     generate(config: ReleaseConfig): Promise<GeneratedFile[]>;
-    check(config: ReleaseConfig): Promise<WorkflowProblem[]>;
+    check(config: ReleaseConfig, fs: WorkflowFileSystem): Promise<WorkflowProblem[]>;
 }
 
 export interface Ci {

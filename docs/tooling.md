@@ -88,4 +88,4 @@ provenance and the Hatsu adaptations.
 - `packages/adapters-cocogitto` — Cocogitto `VersionEngine` for detection, changelog, and message verification.
 - `packages/adapters-github` — GitHub `Forge`: refs, tags, PRs, checks, dispatch, comments/markers.
 - `packages/core` — pure release policy; no I/O; may use trusted, pinned libraries.
-- `apps/cli` — the `hatsu` command; runs from source with `node apps/cli/src/index.ts` (Node 26 strips types).
+- `apps/cli` — the `hatsu` command; runs from source with `node apps/cli/src/index.ts` (Node 26 strips types). Its build is a single self-contained `dist/hatsu.mjs` (all dependencies and platform chunks inlined) so generated workflows can download one asset and verify its SRI.

@@ -204,19 +204,22 @@ workflows.
 
 **Work:**
 
-- `[ ]` `CiWorkflow` implementation for GitHub Actions: release PR, sync, tag, publish.
+- `[done]` `CiWorkflow` implementation for GitHub Actions: release PR, sync, tag, publish,
+  plus a generated `hatsu-setup` composite action adapted from Launchpad's `setup-workspace`.
   (`CiWorkflow` interface is `[done]`.)
-- `[ ]` Default-deny permissions, pinned action SHAs from a shipped table, approval
+- `[done]` Default-deny permissions, pinned action SHAs from a shipped table, approval
   environments, no `${{ }}` in `run:`, no `pull_request_target`, concurrency per line.
-- `[ ]` Credentialed jobs install only Hatsu’s pinned runtime/adapters; no repository install.
-- `[ ]` `ci check`: drift plus each security invariant with a mutation that fails.
-- `[ ]` Tests: generated snapshots; mutation cases; dry-run flags.
+- `[done]` Credentialed jobs install only Hatsu’s pinned runtime/adapters; no repository install.
+  The setup action installs Bun, Node, and a digest-pinned Cocogitto; only the untrusted
+  prepare/build jobs install repository dependencies. The push and open-pr jobs re-run
+  `validate-bundle` on the handed-over data before touching the forge.
+- `[done]` `ci check`: drift plus each security invariant with a mutation that fails.
+- `[done]` Tests: generated snapshots; mutation cases; dry-run flags.
 
 **Already done:** the `CiWorkflow`/`CiRuntime`/workflow types and the accepted security
 invariants; the four workflow paths already exist in `githubActions()`.
 
-**Decision:** `ci.cli` + `publish.after` ([ci-bootstrap](../decisions/ci-bootstrap.md)). **Status:** after S2/S5; can run in parallel
-with S5 once S2 is done.
+**Decision:** `ci.cli` + `publish.after` ([ci-bootstrap](../decisions/ci-bootstrap.md)). **Status:** done. **Verification:** 175 tests / 30 files; `ci generate --write` and `ci check` exercised against a scratch lock, including a failing permissions mutation.
 
 ### S7 — Publish
 
@@ -317,11 +320,13 @@ invariants; it does not need a live forge.
   agreement, publish order, sync plan; S2 — JCS, lock schema, resolver, lock read/write/check,
   real `hatsu config resolve|check|validate`; S3 — Node CommandRunner, local Git, Cocogitto
   engine, `hatsu plan` (single-line); S4 — bundle envelope, `prepare`, `validate-bundle`;
-  S5 partial — GitHub forge, push, PR open, tag wait/create. **Verification:** 152 tests / 29 files; build green.
+  S5 code — GitHub forge, push, PR open/sync, tag wait/create/reconcile; S6 — CI workflow
+  generation, drift checks, and the single-file CLI bundle. **Verification:** 175 tests / 30
+  files; build green.
 - **Partial:**
     - S3: multi-line Cocogitto path scoping.
     - S4: scoped Cocogitto changelogs (fails closed for now).
     - S5: real-credential integration.
     - S7 prerequisites: `PublishPlan`, completeness, abandonment.
-- **Not started:** S6 CI workflows, S7 publishers/commands, S8 acceptance.
-- **Next:** S6 CI workflow generation.
+- **Not started:** S7 publishers/commands, S8 acceptance.
+- **Next:** S7 publishers and the publish/build/verify CLI commands.

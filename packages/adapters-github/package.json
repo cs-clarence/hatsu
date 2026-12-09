@@ -24,7 +24,8 @@
         "test:unit": "vitest run --config vitest.config.unit.ts"
     },
     "dependencies": {
-        "@hatsu-js/plugin-api": "workspace:^"
+        "@hatsu-js/plugin-api": "workspace:^",
+        "@hatsu-js/schema": "workspace:^"
     },
     "devDependencies": {
         "@hatsu-js/tsconfig": "workspace:^",
@@ -33,6 +34,7 @@
         "@types/node": "catalog:",
         "typescript": "catalog:",
         "vite": "catalog:",
-        "vitest": "catalog:"
+        "vitest": "catalog:",
+        "yaml": "catalog:"
     }
 }
