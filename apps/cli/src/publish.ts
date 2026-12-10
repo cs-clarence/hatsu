@@ -1,13 +1,24 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { Git } from "@hatsu-js/adapters-git";
 import { NodeCommandRunner } from "@hatsu-js/command-runner";
 import { LOCK_FILE, readLock } from "@hatsu-js/config";
-import { channelOf, planPublish, publishTargets, type Problems } from "@hatsu-js/core";
+import {
+    channelOf,
+    compareSemver,
+    completeness,
+    isStable,
+    ledgerProblems,
+    planPublish,
+    publishTargets,
+    type AbandonedRelease,
+    type Problems,
+} from "@hatsu-js/core";
 import type { PublishContext } from "@hatsu-js/plugin-api";
-import type { ReleaseConfig } from "@hatsu-js/schema";
+import type { Channel, ReleaseConfig } from "@hatsu-js/schema";
 import type { Command } from "@commander-js/extra-typings";
 import { tagName } from "./github.ts";
-import { driverNames } from "./lines.ts";
+import { driverNames, lineTags } from "./lines.ts";
 import { publishersFor } from "./publishers.ts";
 
 export interface PublishCommandOptions {
@@ -49,12 +60,86 @@ async function manifestProblems(
     }
 }
 
+async function previousReleaseProblems(
+    config: ReleaseConfig,
+    line: string,
+    version: string,
+    channel: Channel,
+    runner: NodeCommandRunner,
+): Promise<Problems> {
+    if (!config.publish?.enabled) return [];
+    if (!(config.publish.checks?.previousRelease ?? true)) return [];
+    const problems: Problems = [];
+    const ledgerFile = config.publish.checks?.abandonmentFile;
+    let ledger: AbandonedRelease[] = [];
+    if (ledgerFile) {
+        try {
+            const raw = JSON.parse(
+                await readFile(path.join(process.cwd(), ledgerFile), "utf8"),
+            ) as unknown;
+            if (!Array.isArray(raw)) problems.push(`${ledgerFile} must contain an array`);
+            else ledger = raw as AbandonedRelease[];
+        } catch (error) {
+            problems.push(
+                `${ledgerFile}: ${error instanceof Error ? error.message : String(error)}`,
+            );
+        }
+    }
+    problems.push(...ledgerProblems(ledger));
+    const abandoned = new Set(ledger.map((entry) => entry.version));
+    const driver = config.versioning.groups[line];
+    if (!driver) return problems;
+    const previous = lineTags(driver, await new Git(runner).tags())
+        .map((entry) => entry.version)
+        .filter(isStable)
+        .filter((candidate) => compareSemver(candidate, version) < 0)
+        .filter((candidate) => !abandoned.has(candidate))
+        .sort((left, right) => compareSemver(right, left))[0];
+    if (!previous) return problems;
+
+    const publishers = publishersFor(config, runner);
+    if (publishers.length === 0) return problems;
+    const releaseProblems: string[] = [];
+    for (const publisher of publishers) {
+        if (!publisher.capabilities.inspect || !publisher.inspect) {
+            releaseProblems.push(`${publisher.id} cannot inspect published releases`);
+            continue;
+        }
+        const previousChannel = channelOf(previous, config.channels) ?? channel;
+        const result = await publisher.inspect(
+            {
+                config,
+                line,
+                tag: tagName(config, line, previous),
+                version: previous,
+                channel: previousChannel,
+                dryRun: true,
+            },
+            previous,
+        );
+        releaseProblems.push(...result.problems.map((problem) => `${publisher.id}: ${problem}`));
+    }
+    problems.push(
+        ...completeness(
+            [
+                {
+                    version: previous,
+                    complete: releaseProblems.length === 0,
+                    problems: releaseProblems,
+                },
+            ],
+            ledger,
+        ),
+    );
+    return problems;
+}
+
 function resolveLine(
     config: ReleaseConfig,
     options: PublishCommandOptions,
 ): {
     line: string;
-    channel: NonNullable<ReturnType<typeof channelOf>>;
+    channel: Channel;
     tag: string;
 } {
     const drivers = driverNames(config);
@@ -82,9 +167,30 @@ export async function runPublishCommand(
         const config = lock.config;
         const { line, channel, tag } = resolveLine(config, options);
         const artifacts = path.resolve(root, options.artifacts);
-        problems.push(...(await manifestProblems(artifacts, options.version, line)));
-
         const runner = new NodeCommandRunner();
+        problems.push(...(await manifestProblems(artifacts, options.version, line)));
+        problems.push(
+            ...(await previousReleaseProblems(config, line, options.version, channel, runner)),
+        );
+        if (problems.length > 0) {
+            console.log(
+                JSON.stringify(
+                    {
+                        version: options.version,
+                        line,
+                        tag,
+                        channel: channel.name,
+                        publishers: [],
+                        problems,
+                    },
+                    null,
+                    4,
+                ),
+            );
+            process.exitCode = 1;
+            return;
+        }
+
         const all = publishersFor(config, runner);
         const selected = options.publisher
             ? all.filter((publisher) => publisher.id === options.publisher)

@@ -239,8 +239,8 @@ safety.
 - `[ ]` `hatsu stage` and `smoke`.
 - `[done]` `PublishPlan` wiring for npm; exact immutable, floating forward-only, skip only on
   verified version.
-- `[ ]` Partial-release completeness and abandonment ledger; previous-release completeness and
-  npm registry-read credentials need a design decision.
+- `[partial]` Partial-release completeness and abandonment ledger; previous-release completeness
+  and the npm `NODE_AUTH_TOKEN` path are implemented.
 - `[partial]` Tests: artifact-store, npm publisher, and verify/build coverage; registry fixtures,
   idempotent re-run, and OCI failure cases remain.
 
@@ -343,6 +343,6 @@ invariants; it does not need a live forge.
 - **Partial:**
     - S5: real-credential integration.
     - S7.3: OCI publisher, `stage`, `smoke`, and partial-release checks.
-    - S7.2: previous-release completeness and npm registry-read credentials need a design decision.
+    - S7.2: the remaining partial-release ledger behavior.
 - **Not started:** S8 acceptance.
-- **Next:** resolve the previous-release and npm registry-read credential placement, then S7.3 OCI.
+- **Next:** S7.3 OCI publishing and staging.

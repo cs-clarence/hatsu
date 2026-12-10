@@ -250,7 +250,7 @@ publish: {
 
 `publish.verify` is a list of argv commands that re-check the tag commit. `publish.after` is a list of argv commands that run after `post-verify` in the publish job. The generated workflow runs them with `GH_TOKEN`.
 
-`hatsu verify`, `hatsu build`, `hatsu publish`, and `hatsu post-verify` are available. The npm publisher is implemented. The OCI publisher, staging, and the partial-release ledger remain.
+`hatsu verify`, `hatsu build`, `hatsu publish`, and `hatsu post-verify` are available. The npm publisher is implemented and reads `NODE_AUTH_TOKEN` for registry writes and private reads. The OCI publisher, staging, and the partial-release ledger remain.
 
 ## Validate the result
 

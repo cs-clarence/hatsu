@@ -106,9 +106,9 @@ The generated workflows use three environments:
 - `release-tag` for the tag jobs
 - `release` for the publish job
 
-Create these in the repository settings. Add required reviewers to `release-tag` and `release`, so a person approves a tag and a publish. The workflows use `GITHUB_TOKEN`; they do not need repository secrets.
+Create these in the repository settings. Add required reviewers to `release-tag` and `release`, so a person approves a tag and a publish. The workflows use `GITHUB_TOKEN`. The npm publisher also reads `NODE_AUTH_TOKEN`, so add an `NPM_TOKEN` secret to the `release` environment for npm writes and private reads.
 
-The publish job requests `id-token: write` for npm trusted publishing and `packages: write` for OCI registries. Remove a permission when your publishers do not need it.
+The publish job requests `id-token: write` for npm trusted publishing and `packages: write` for OCI registries. It maps `NODE_AUTH_TOKEN` from `secrets.NPM_TOKEN`. Remove a permission when your publishers do not need it.
 
 ## Step 6: name the required checks
 
@@ -143,7 +143,7 @@ The check compares the setup action and the four workflows with the lock, and it
 
 ## Current limits
 
-The publish phase supports npm. `hatsu verify`, `hatsu build`, `hatsu publish`, and `hatsu post-verify` work with the npm publisher. OCI, staging, and previous-release completeness remain.
+The publish phase supports npm. `hatsu verify`, `hatsu build`, `hatsu publish`, and `hatsu post-verify` work with the npm publisher, including the previous-release check. OCI and staging remain.
 
 `ci.cli.url` must be reachable from the runner. The default points at the Hatsu repository; if that asset is private, host the bundle somewhere public or authenticated for the runner.
 

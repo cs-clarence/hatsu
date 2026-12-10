@@ -670,6 +670,7 @@ ${hatsuStep(config)}      - name: Verify the tag
     env:
       VERSION: ${gh("needs.guard.outputs.version")}
       LINE: ${gh("inputs.line")}
+      NODE_AUTH_TOKEN: ${gh("secrets.NPM_TOKEN")}
     steps:
       - name: Check out the tag
         uses: ${ACTION_PINS.checkout}
