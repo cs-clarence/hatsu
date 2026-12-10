@@ -16,7 +16,7 @@ import type { BundleEnvelope } from "@hatsu-js/plugin-api";
 import { OptimizedSystem } from "@omni-oss/system-interface";
 import type { Command } from "@commander-js/extra-typings";
 import { engineFor } from "./engine.ts";
-import { tagName } from "./github.ts";
+import { branchName, tagName } from "./github.ts";
 import { driverNames, groupsForLine, lineTags } from "./lines.ts";
 import { renderReleasePrBody } from "./pr-body.ts";
 
@@ -146,6 +146,7 @@ export async function runPrepareCommand(
             version: options.version,
             previousVersion,
             tag: tagName(lock.config, line, options.version),
+            branch: branchName(lock.config, line, options.version),
             channel,
             baseSha,
             changedFiles: changed,

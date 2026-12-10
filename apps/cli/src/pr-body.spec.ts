@@ -35,6 +35,7 @@ describe("renderReleasePrBody", () => {
             version: "0.2.0-rc.1",
             previousVersion: "0.1.0",
             tag: "v0.2.0-rc.1",
+            branch: "release/0.2.0-rc.1",
             channel: config.channels[0]!,
             baseSha: "1f3611b1112dc47f6c5b5753cd37dcfb6e695190",
             changedFiles: ["package.json", "CHANGELOG.md"],
@@ -49,9 +50,7 @@ describe("renderReleasePrBody", () => {
         expect(body).toContain(
             "Release **v0.2.0-rc.1** (rc channel), opened by the release PR workflow.",
         );
-        expect(body).toContain(
-            "https://github.com/acme/widget/compare/v0.1.0..1f3611b1112dc47f6c5b5753cd37dcfb6e695190",
-        );
+        expect(body).toContain("https://github.com/acme/widget/compare/v0.1.0..release/0.2.0-rc.1");
         expect(body).toContain("| Version | `0.1.0` → `0.2.0-rc.1` |");
         expect(body).toContain("| Targets | `npm`: `0.2.0-rc.1`, `next` |");
         expect(body).toContain("| Base | `1f3611b` |");

@@ -8,6 +8,7 @@ export interface ReleasePrBodyInput {
     readonly version: string;
     readonly previousVersion?: string;
     readonly tag: string;
+    readonly branch: string;
     readonly channel: Channel;
     readonly baseSha: string;
     readonly changedFiles: readonly string[];
@@ -22,17 +23,18 @@ function formatTargets(version: string, channel: Channel): string {
     return entries.join(" · ");
 }
 
-function resolvePrCompareLinks(content: string, tag: string, baseSha: string): string {
+function resolvePrCompareLinks(content: string, tag: string, branch: string): string {
     const escapedTag = tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     return content.replace(
         new RegExp(`(/compare/[^\\s)]+\\.\\.)${escapedTag}(?=[\\s)])`, "g"),
-        `$1${baseSha}`,
+        `$1${branch}`,
     );
 }
 
 /** Render a Launchpad-style release PR description with summary table, changelog, and files. */
 export function renderReleasePrBody(input: ReleasePrBodyInput): string {
-    const { config, line, version, previousVersion, tag, channel, baseSha, changedFiles } = input;
+    const { config, line, version, previousVersion, tag, branch, channel, baseSha, changedFiles } =
+        input;
     const tagWorkflow = path.basename(
         config.ci?.workflows?.tag ?? ".github/workflows/release-tag.yaml",
     );
@@ -69,7 +71,7 @@ export function renderReleasePrBody(input: ReleasePrBodyInput): string {
     const nonEmptyNotes = (input.notes ?? [])
         .map((note) => ({
             label: note.label,
-            content: resolvePrCompareLinks(note.content.trim(), tag, baseSha),
+            content: resolvePrCompareLinks(note.content.trim(), tag, branch),
         }))
         .filter((note) => note.content.length > 0);
 
