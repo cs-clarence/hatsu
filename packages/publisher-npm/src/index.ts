@@ -144,11 +144,20 @@ export class NpmPublisher implements Publisher {
 
     private readonly options: NpmPublisherOptions;
     private readonly runner: CommandRunner;
+    private readonly verifyTimeoutMs: number;
+    private readonly verifyIntervalMs: number;
 
-    constructor(id: string, options: NpmPublisherOptions, runner: CommandRunner) {
+    constructor(
+        id: string,
+        options: NpmPublisherOptions,
+        runner: CommandRunner,
+        timing: { readonly verifyTimeoutMs?: number; readonly verifyIntervalMs?: number } = {},
+    ) {
         this.id = id;
         this.options = options;
         this.runner = runner;
+        this.verifyTimeoutMs = timing.verifyTimeoutMs ?? 120_000;
+        this.verifyIntervalMs = timing.verifyIntervalMs ?? 5_000;
     }
 
     private args(args: string[]): string[] {
@@ -380,9 +389,15 @@ export class NpmPublisher implements Publisher {
     }
 
     async postVerify(ctx: PublishContext, results: readonly PublishResult[]): Promise<void> {
+        const deadline = Date.now() + this.verifyTimeoutMs;
         for (const result of results) {
             for (const pkg of this.options.packages) {
-                if ((await this.view(pkg.name, result.target)) !== ctx.version) {
+                let seen = await this.view(pkg.name, result.target);
+                while (seen !== ctx.version && Date.now() < deadline) {
+                    await new Promise((resolve) => setTimeout(resolve, this.verifyIntervalMs));
+                    seen = await this.view(pkg.name, result.target);
+                }
+                if (seen !== ctx.version) {
                     throw new Error(
                         `${pkg.name}@${result.target} does not point at ${ctx.version}`,
                     );

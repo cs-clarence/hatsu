@@ -191,4 +191,21 @@ describe("NpmPublisher", () => {
             problems: ["@acme/b is missing 1.2.3"],
         });
     });
+
+    it("retries postVerify while npm CDN propagation catches up", async () => {
+        let attempts = 0;
+        const runner = new FakeRunner(() => {
+            attempts += 1;
+            return attempts < 3 ? missing : ok('"1.2.3"');
+        });
+        const publisher = new NpmPublisher("npm", { packages: [{ name: "@acme/a" }] }, runner, {
+            verifyTimeoutMs: 500,
+            verifyIntervalMs: 5,
+        });
+
+        await expect(
+            publisher.postVerify(context(), [{ target: "1.2.3", action: "create" }]),
+        ).resolves.toBeUndefined();
+        expect(attempts).toBe(3);
+    });
 });

@@ -114,7 +114,7 @@ export default defineConfig(githubActions(), {
         node: "26",
         cli: {
             version: "0.1.0",
-            integrity: "sha256-GHTGEgpl4yLJI3sxK5ojJe15TjLspp5zX23mB62MzyU=",
+            integrity: "sha256-Oq7HnLc+fuMWwrNe/t/jXq74TLcH9Fdgyw99+NhysBY=",
         },
     },
     publish: {
