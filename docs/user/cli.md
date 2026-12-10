@@ -85,11 +85,11 @@ hatsu ci <generate|check|setup|update-pins>
 
 This command reads the lock and the `ci` block. Without `--write`, it prints a JSON object with `dryRun` and `files`. With `--write`, it writes five workflows and two composite actions (four workflows when `commits.ci.enabled` is `false`):
 
-- `.github/workflows/hatsu-release-pr.yaml`
-- `.github/workflows/hatsu-release-pr-sync.yaml`
-- `.github/workflows/hatsu-release-tag.yaml`
-- `.github/workflows/hatsu-release.yaml`
-- `.github/workflows/hatsu-commits.yaml`
+- `.github/workflows/release-pr.yaml`
+- `.github/workflows/release-pr-sync.yaml`
+- `.github/workflows/release-tag.yaml`
+- `.github/workflows/release.yaml`
+- `.github/workflows/commits.yaml`
 - `.github/actions/hatsu-setup/action.yaml`
 - `.github/actions/hatsu-fetch/action.yaml`
 

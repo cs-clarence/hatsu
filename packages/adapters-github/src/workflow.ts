@@ -21,11 +21,11 @@ interface WorkflowPaths {
 }
 
 const DEFAULT_WORKFLOWS: WorkflowPaths = {
-    releasePr: ".github/workflows/hatsu-release-pr.yaml",
-    sync: ".github/workflows/hatsu-release-pr-sync.yaml",
-    tag: ".github/workflows/hatsu-release-tag.yaml",
-    publish: ".github/workflows/hatsu-release.yaml",
-    commits: ".github/workflows/hatsu-commits.yaml",
+    releasePr: ".github/workflows/release-pr.yaml",
+    sync: ".github/workflows/release-pr-sync.yaml",
+    tag: ".github/workflows/release-tag.yaml",
+    publish: ".github/workflows/release.yaml",
+    commits: ".github/workflows/commits.yaml",
 };
 
 const SETUP_ACTION = ".github/actions/hatsu-setup/action.yaml";
@@ -196,7 +196,7 @@ function releasePrWorkflow(config: ReleaseConfig, pins: ActionPins): string {
 # The release PR workflow is the untrusted half of the privilege split: it runs the repository's
 # engine hooks with read-only permissions and hands over data only. The push job holds
 # contents: write; the open-pr job holds pull-requests: write. Neither installs the repository.
-name: Hatsu Release PR
+name: Release PR
 on:
   workflow_dispatch:
     inputs:
@@ -376,7 +376,7 @@ function syncWorkflow(config: ReleaseConfig, pins: ActionPins): string {
 #
 # A stale release PR is closed, its branch deleted, and the release PR workflow dispatched from
 # the new base tip. This job runs no repository code and never installs dependencies.
-name: Hatsu Release PR Sync
+name: Release PR Sync
 on:
   push:
     branches: [${yaml(base)}]
@@ -504,7 +504,7 @@ ${hatsuStep()}      - name: Reconcile missing tags
 # A merged release PR is tagged only after the required checks pass. The tag is create-only, and
 # the publish workflow is dispatched at the tag. A tag created with the workflow token starts no
 # run, so the dispatch is explicit.
-name: Hatsu Release Tag
+name: Release Tag
 on:
   pull_request:
     types: [closed]
@@ -630,7 +630,7 @@ ${registries
 # The only workflow that may publish. It is dispatched at the release tag by \`tag create\` (or by
 # an operator), verifies the tag again, builds once, and publishes from those artifacts. The
 # publish job is the only one with an OIDC token and an approval environment.
-name: Hatsu Publish
+name: Release
 on:
   workflow_dispatch:
     inputs:
@@ -932,7 +932,7 @@ function commitsWorkflow(config: ReleaseConfig, pins: ActionPins): string | null
 #
 # Verifies pull request titles and commit messages against the \`commits\` rules in
 # \`hatsu.config.lock.json\`. Runs with read-only permissions and installs no repository code.
-name: Hatsu Commits
+name: Commits
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]

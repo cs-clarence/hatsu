@@ -96,17 +96,17 @@ describe("GitHubActionsWorkflow", () => {
         expect(files.map((file) => file.path)).toEqual([
             setupActionPath(),
             fetchActionPath(),
-            ".github/workflows/hatsu-release-pr.yaml",
-            ".github/workflows/hatsu-release-pr-sync.yaml",
-            ".github/workflows/hatsu-release-tag.yaml",
-            ".github/workflows/hatsu-release.yaml",
-            ".github/workflows/hatsu-commits.yaml",
+            ".github/workflows/release-pr.yaml",
+            ".github/workflows/release-pr-sync.yaml",
+            ".github/workflows/release-tag.yaml",
+            ".github/workflows/release.yaml",
+            ".github/workflows/commits.yaml",
         ]);
         for (const [path, content] of Object.entries(byPath)) {
             expect(() => parseYaml(content), path).not.toThrow();
         }
         expect(byPath[fetchActionPath()]).toContain("HATSU_INTEGRITY:");
-        expect(byPath[".github/workflows/hatsu-release-pr.yaml"]).toContain(
+        expect(byPath[".github/workflows/release-pr.yaml"]).toContain(
             "uses: ./.github/actions/hatsu-fetch",
         );
     });
@@ -118,16 +118,14 @@ describe("GitHubActionsWorkflow", () => {
         config.ci!.tools = { gitCliff: "2.15.0", cargoBinstall: "1.30.0" };
 
         const { byPath } = await generate(config);
-        expect(byPath[".github/workflows/hatsu-release-pr.yaml"]).toContain(
-            `uses: ${customCheckout}`,
-        );
+        expect(byPath[".github/workflows/release-pr.yaml"]).toContain(`uses: ${customCheckout}`);
         expect(byPath[setupActionPath()]).toContain('GIT_CLIFF_VERSION: "2.15.0"');
         expect(byPath[setupActionPath()]).toContain('BINSTALL_VERSION: "1.30.0"');
     });
 
     it("verifies PR titles and commits by default and respects commits.ci toggles", async () => {
         const defaults = await generate();
-        const commits = defaults.byPath[".github/workflows/hatsu-commits.yaml"]!;
+        const commits = defaults.byPath[".github/workflows/commits.yaml"]!;
         expect(commits).toContain('commit verify --message "$PR_TITLE"');
         expect(commits).toContain('commit verify --range "$BASE_SHA..$HEAD_SHA"');
 
@@ -138,7 +136,7 @@ describe("GitHubActionsWorkflow", () => {
             ci: { enabled: true, checkPrTitle: true, checkCommits: false },
         };
         const titleOnly = await generate(titleOnlyConfig);
-        const titleOnlyWf = titleOnly.byPath[".github/workflows/hatsu-commits.yaml"]!;
+        const titleOnlyWf = titleOnly.byPath[".github/workflows/commits.yaml"]!;
         expect(titleOnlyWf).toContain('commit verify --message "$PR_TITLE"');
         expect(titleOnlyWf).not.toContain("--range");
         expect(titleOnlyWf).toContain("fetch-depth: 1");
@@ -150,7 +148,7 @@ describe("GitHubActionsWorkflow", () => {
             ci: { enabled: false, checkPrTitle: true, checkCommits: true },
         };
         const disabled = await generate(disabledConfig);
-        expect(disabled.byPath[".github/workflows/hatsu-commits.yaml"]).toBeUndefined();
+        expect(disabled.byPath[".github/workflows/commits.yaml"]).toBeUndefined();
     });
 
     it("installs git-cliff with cargo binstall in the setup action", async () => {
@@ -184,7 +182,7 @@ describe("GitHubActionsWorkflow", () => {
 
     it("gives every job an explicit permission set", async () => {
         const { byPath } = await generate();
-        const releasePr = byPath[".github/workflows/hatsu-release-pr.yaml"]!;
+        const releasePr = byPath[".github/workflows/release-pr.yaml"]!;
 
         expect(releasePr).toMatch(/^permissions:\s*\{\}$/m);
         expect(releasePr).toMatch(/^ {4}permissions:\n {6}contents: read$/m);
@@ -196,9 +194,9 @@ describe("GitHubActionsWorkflow", () => {
 
     it("never installs dependencies in a credentialed job", async () => {
         const { byPath } = await generate();
-        const sync = byPath[".github/workflows/hatsu-release-pr-sync.yaml"]!;
-        const tag = byPath[".github/workflows/hatsu-release-tag.yaml"]!;
-        const publish = byPath[".github/workflows/hatsu-release.yaml"]!;
+        const sync = byPath[".github/workflows/release-pr-sync.yaml"]!;
+        const tag = byPath[".github/workflows/release-tag.yaml"]!;
+        const publish = byPath[".github/workflows/release.yaml"]!;
 
         expect(sync).toContain('install-dependencies: "false"');
         expect(tag).toContain('install-dependencies: "false"');
@@ -208,12 +206,12 @@ describe("GitHubActionsWorkflow", () => {
 
     it("emits a workflow_run trigger only for ci-event and rejects pull_request runs", async () => {
         const poll = await generate(makeConfig());
-        expect(poll.byPath[".github/workflows/hatsu-release-tag.yaml"]).not.toMatch(
+        expect(poll.byPath[".github/workflows/release-tag.yaml"]).not.toMatch(
             /^ {2}workflow_run:/m,
         );
 
         const event = await generate(makeConfig({ ciEvent: true }));
-        const tag = event.byPath[".github/workflows/hatsu-release-tag.yaml"]!;
+        const tag = event.byPath[".github/workflows/release-tag.yaml"]!;
         expect(() => parseYaml(tag)).not.toThrow();
         expect(tag).toContain("workflow_run:");
         expect(tag).toContain('workflows: ["CI"]');
@@ -251,11 +249,11 @@ describe("GitHubActionsWorkflow", () => {
     it("keeps the publish workflow the only one with an OIDC token", async () => {
         const { byPath } = await generate();
 
-        expect(byPath[".github/workflows/hatsu-release.yaml"]).toContain("id-token: write");
+        expect(byPath[".github/workflows/release.yaml"]).toContain("id-token: write");
         for (const path of [
-            ".github/workflows/hatsu-release-pr.yaml",
-            ".github/workflows/hatsu-release-pr-sync.yaml",
-            ".github/workflows/hatsu-release-tag.yaml",
+            ".github/workflows/release-pr.yaml",
+            ".github/workflows/release-pr-sync.yaml",
+            ".github/workflows/release-tag.yaml",
         ]) {
             expect(byPath[path]).not.toContain("id-token: write");
         }
@@ -299,7 +297,7 @@ describe("GitHubActionsWorkflow", () => {
                 ],
             }),
         );
-        const publish = byPath[".github/workflows/hatsu-release.yaml"]!;
+        const publish = byPath[".github/workflows/release.yaml"]!;
         const build = publish.slice(0, publish.indexOf("  publish:"));
         expect(build).toContain("docker/setup-buildx-action@");
         expect(build).not.toContain("docker/login-action@");
@@ -317,7 +315,7 @@ describe("GitHubActionsWorkflow", () => {
 
     it("skips container steps when no publisher uses OCI", async () => {
         const { byPath } = await generate();
-        const publish = byPath[".github/workflows/hatsu-release.yaml"]!;
+        const publish = byPath[".github/workflows/release.yaml"]!;
         expect(publish).not.toContain("docker/login-action@");
         expect(publish).not.toContain("stage --version");
     });
@@ -326,9 +324,7 @@ describe("GitHubActionsWorkflow", () => {
         const { byPath } = await generate(
             makeConfig({ after: [["gh", "workflow", "run", "x y"]] }),
         );
-        expect(byPath[".github/workflows/hatsu-release.yaml"]).toContain(
-            "'gh' 'workflow' 'run' 'x y'",
-        );
+        expect(byPath[".github/workflows/release.yaml"]).toContain("'gh' 'workflow' 'run' 'x y'");
 
         await expect(
             new GitHubActionsWorkflow().generate(makeConfig({ after: [["echo", "${{ x }}"]] })),
@@ -369,7 +365,7 @@ describe("workflowProblems", () => {
 
     async function releasePr(): Promise<string> {
         const { byPath } = await generate();
-        return byPath[".github/workflows/hatsu-release-pr.yaml"]!;
+        return byPath[".github/workflows/release-pr.yaml"]!;
     }
 
     it("requires default-deny permissions", async () => {
@@ -422,7 +418,7 @@ describe("workflowProblems", () => {
 
     it("requires a workflow_run guard against non-push runs", async () => {
         const { byPath } = await generate(makeConfig({ ciEvent: true }));
-        const content = byPath[".github/workflows/hatsu-release-tag.yaml"]!.replace(
+        const content = byPath[".github/workflows/release-tag.yaml"]!.replace(
             "github.event.workflow_run.event == 'push'",
             "true",
         );
@@ -433,7 +429,7 @@ describe("workflowProblems", () => {
 
     it("requires credentialed jobs to skip dependency installation", async () => {
         const { byPath } = await generate();
-        const content = byPath[".github/workflows/hatsu-release-pr-sync.yaml"]!.replace(
+        const content = byPath[".github/workflows/release-pr-sync.yaml"]!.replace(
             /install-dependencies: "false"/,
             'install-dependencies: "true"',
         );

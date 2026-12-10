@@ -2,7 +2,7 @@
 #
 # Verifies pull request titles and commit messages against the `commits` rules in
 # `hatsu.config.lock.json`. Runs with read-only permissions and installs no repository code.
-name: Hatsu Commits
+name: Commits
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]

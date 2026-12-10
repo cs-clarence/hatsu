@@ -33,10 +33,10 @@ describe("nodeMonorepo", () => {
 });
 
 describe("githubActions", () => {
-    it("sets the four workflow paths and environments", () => {
+    it("sets the five workflow paths and environments", () => {
         const config = githubActions({ node: "24" });
         expect(config.ci?.adapter).toBe("github-actions");
-        expect(Object.keys(config.ci?.workflows ?? {})).toHaveLength(4);
+        expect(Object.keys(config.ci?.workflows ?? {})).toHaveLength(5);
         expect(config.ci?.environments?.publish).toBe("release");
     });
 });

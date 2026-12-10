@@ -3,7 +3,7 @@
 # The only workflow that may publish. It is dispatched at the release tag by `tag create` (or by
 # an operator), verifies the tag again, builds once, and publishes from those artifacts. The
 # publish job is the only one with an OIDC token and an approval environment.
-name: Hatsu Publish
+name: Release
 on:
   workflow_dispatch:
     inputs:

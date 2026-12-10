@@ -162,10 +162,11 @@ export function githubActions(options: GithubActionsOptions = {}): ConfigPartial
             node: options.node ?? "26",
             pin: options.pin ?? "sha",
             workflows: {
-                releasePr: ".github/workflows/hatsu-release-pr.yaml",
-                sync: ".github/workflows/hatsu-release-pr-sync.yaml",
-                tag: ".github/workflows/hatsu-release-tag.yaml",
-                publish: ".github/workflows/hatsu-release.yaml",
+                releasePr: ".github/workflows/release-pr.yaml",
+                sync: ".github/workflows/release-pr-sync.yaml",
+                tag: ".github/workflows/release-tag.yaml",
+                publish: ".github/workflows/release.yaml",
+                commits: ".github/workflows/commits.yaml",
             },
             environments: {
                 releasePr: "release-pr",

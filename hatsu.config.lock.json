@@ -2,7 +2,7 @@
     "schemaVersion": 1,
     "source": "hatsu.config.ts",
     "env": {},
-    "configHash": "sha256-9b7854e4992ac80f20afa3ef4e0f8e22ad54f74cba86fc1530290c6e13506fdd",
+    "configHash": "sha256-d2b63ee7f50c4a1250da35eefcf8cabf8ddf923c2e23ed9b93117a731b555061",
     "config": {
         "schemaVersion": 1,
         "repository": {
@@ -123,10 +123,11 @@
                 "integrity": "sha256-c4qZsLYUIyiHo1bxs6G9+rHXUNlYgdEXgAZ1JLGF7p4="
             },
             "workflows": {
-                "releasePr": ".github/workflows/hatsu-release-pr.yaml",
-                "sync": ".github/workflows/hatsu-release-pr-sync.yaml",
-                "tag": ".github/workflows/hatsu-release-tag.yaml",
-                "publish": ".github/workflows/hatsu-release.yaml"
+                "releasePr": ".github/workflows/release-pr.yaml",
+                "sync": ".github/workflows/release-pr-sync.yaml",
+                "tag": ".github/workflows/release-tag.yaml",
+                "publish": ".github/workflows/release.yaml",
+                "commits": ".github/workflows/commits.yaml"
             },
             "environments": {
                 "releasePr": "release-pr",

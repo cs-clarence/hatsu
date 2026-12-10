@@ -3,7 +3,7 @@
 # A merged release PR is tagged only after the required checks pass. The tag is create-only, and
 # the publish workflow is dispatched at the tag. A tag created with the workflow token starts no
 # run, so the dispatch is explicit.
-name: Hatsu Release Tag
+name: Release Tag
 on:
   pull_request:
     types: [closed]

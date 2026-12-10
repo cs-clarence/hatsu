@@ -99,7 +99,7 @@ v0 is pre-release. v0 supports:
 - Node and Bun repositories
 - the local plan, prepare, validate, guard, verify, build, stage, smoke, publish, post-verify, push, PR, tag, commit verify, and hooks commands
 - the npm and OCI publishers
-- generated GitHub Actions workflows
+- generated GitHub Actions workflows (including `commits.yaml`), composite actions, environment setup (`ci setup`), and action SHA pin resolution (`ci update-pins`)
 - the config lock, `cliff.toml` managed-block sync, and drift checks
 
 Not implemented yet:

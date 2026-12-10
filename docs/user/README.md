@@ -4,7 +4,7 @@ Hatsu runs a release from one repository config. It computes the next version, p
 
 These docs are for maintainers of a GitHub repository that uses git-cliff and Node or Bun. You need write access to the repository and permission to create environments and tags.
 
-v0 is pre-release. v0 implements local planning, preparation, release PRs, and tags. It does not implement publishing or other forges. See [status and limits](concepts.md#status-and-limits) before you depend on it.
+v0 is pre-release. v0 implements local planning, preparation, release PRs, tags, npm and OCI publishing, commit verification, git hook management, `cliff.toml` sync, and GitHub Actions workflow/environment setup. Other forges and engines are not implemented yet. See [status and limits](concepts.md#status-and-limits) before you depend on it.
 
 Examples use `hatsu`. Until the package is published, run the bundle with `node /path/to/hatsu.mjs`. The [quickstart](quickstart.md) shows how.
 

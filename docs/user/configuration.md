@@ -32,7 +32,7 @@ export default defineConfig(
 
 `defineConfig` deep-merges each partial from left to right. Objects merge, arrays replace, and `defineConfig` skips `undefined`. The presets return partials, so the order matters when two presets set the same key.
 
-`nodeLibrary` declares one driver, a `package.json`, a lockfile, a changelog, and an npm publisher. It defaults to Bun; pass `packageManager: "npm"`, `"pnpm"`, or `"yarn"` to match your lockfile. `githubActions` declares the four workflow paths and three environments. Neither preset sets `ci.cli`; add that yourself before you generate workflows.
+`nodeLibrary` declares one driver, a `package.json`, a lockfile, a changelog, and an npm publisher. It defaults to Bun; pass `packageManager: "npm"`, `"pnpm"`, or `"yarn"` to match your lockfile. `githubActions` declares the five workflow paths and three environments. Neither preset sets `ci.cli`; add that yourself before you generate workflows.
 
 The git-cliff adapter accepts `engine.options.config` with a `cliff.toml` path. Without it, git-cliff uses its built-in template. Hatsu derives the tag pattern from the group tag template and passes the line's path scope, so no separate tag prefix setting is needed.
 
@@ -208,6 +208,10 @@ ci: {
     },
     schedules: { releasePrSync: "*/5 * * * *", tagReconcile: "*/15 * * * *" },
     environments: { releasePr: "release-pr", tag: "release-tag", publish: "release" },
+    tools: { gitCliff: "2.14.2", cargoBinstall: "1.29.0" },
+    actions: {
+        checkout: "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+    },
     options: { tagWaitWorkflows: ["CI"] },
 },
 ```
@@ -216,7 +220,9 @@ ci: {
 
 `ci.pin` must be `sha`. The GitHub Actions adapter rejects `tag` because every action must use a full commit SHA.
 
-`ci.workflows` overrides the four generated paths. `ci.environments` names the GitHub environments that gate the credentialed jobs. `ci.schedules` sets the sync and reconcile cron entries.
+`ci.workflows` overrides the generated workflow paths (`releasePr`, `sync`, `tag`, `publish`, `commits`). `ci.environments` names the GitHub environments that gate the credentialed jobs (created automatically by `hatsu ci setup`). `ci.schedules` sets the sync and reconcile cron entries.
+
+`ci.tools` overrides the `git-cliff` and `cargo-binstall` versions installed by `.github/actions/hatsu-setup/action.yaml`. `ci.actions` overrides any built-in GitHub Action SHA pin without editing generated files; run `hatsu ci update-pins` to resolve the latest SHAs from GitHub.
 
 [Use GitHub Actions](github-actions.md) describes the generated files.
 
@@ -279,7 +285,7 @@ commits: {
         { type: "chore", group: "Miscellaneous Tasks", skip: true },
     ],
     ci: {
-        enabled: true,       // emit .github/workflows/hatsu-commits.yaml (default: true)
+        enabled: true,       // emit .github/workflows/commits.yaml (default: true)
         checkPrTitle: true,  // verify pull request titles (default: true)
         checkCommits: true,  // verify commits in the PR range (default: true)
     },

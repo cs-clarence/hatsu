@@ -3,7 +3,7 @@
 # The release PR workflow is the untrusted half of the privilege split: it runs the repository's
 # engine hooks with read-only permissions and hands over data only. The push job holds
 # contents: write; the open-pr job holds pull-requests: write. Neither installs the repository.
-name: Hatsu Release PR
+name: Release PR
 on:
   workflow_dispatch:
     inputs:
