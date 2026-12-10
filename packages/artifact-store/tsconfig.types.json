@@ -1,0 +1,4 @@
+{
+    "extends": ["@hatsu-js/tsconfig/types.json", "./tsconfig.project.json"],
+    "compilerOptions": {}
+}

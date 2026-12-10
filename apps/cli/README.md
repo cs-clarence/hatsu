@@ -15,8 +15,8 @@ At the package's root:
 In `src/`:
 
 - `cli/index.ts`: the command line entry and the `bin`.
-- `ci.ts`, `config.ts`, `forge-commands.ts`, `plan.ts`, `prepare.ts`, `validate-bundle.ts`: the
-  command modules.
+- `ci.ts`, `config.ts`, `forge-commands.ts`, `plan.ts`, `prepare.ts`, `verify.ts`, `build.ts`,
+  `validate-bundle.ts`: the command modules.
 - `engine.ts`, `github.ts`, `envelope.ts`, `lines.ts`: the adapter wiring and helpers.
 - `cli/index.spec.ts`: the CLI unit tests. Unit tests sit next to the code they test.
 

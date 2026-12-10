@@ -15,6 +15,12 @@ describe("cli", () => {
         expect(ci?.commands.map((command) => command.name())).toEqual(["generate", "check"]);
     });
 
+    it("declares verify and build", () => {
+        const names = buildProgram().commands.map((command) => command.name());
+        expect(names).toContain("verify");
+        expect(names).toContain("build");
+    });
+
     it("accepts a global dry-run flag", () => {
         const program = buildProgram();
         expect(program.options.map((option) => option.long)).toContain("--dry-run");

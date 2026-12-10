@@ -636,6 +636,7 @@ jobs:
     env:
       TAG: ${gh("needs.guard.outputs.tag")}
       VERSION: ${gh("needs.guard.outputs.version")}
+      LINE: ${gh("inputs.line")}
     steps:
       - name: Check out the tag
         uses: ${ACTION_PINS.checkout}
@@ -650,7 +651,7 @@ ${hatsuStep(config)}      - name: Verify the tag
           GH_TOKEN: ${gh("github.token")}
         run: node "$RUNNER_TEMP/hatsu.mjs" verify --tag "$TAG"
       - name: Build the release artifacts
-        run: node "$RUNNER_TEMP/hatsu.mjs" build --version "$VERSION" --out "$RUNNER_TEMP/artifacts"
+        run: node "$RUNNER_TEMP/hatsu.mjs" build --version "$VERSION" --line "$LINE" --out "$RUNNER_TEMP/artifacts"
       - name: Hand over the artifacts
         uses: ${ACTION_PINS.uploadArtifact}
         with:

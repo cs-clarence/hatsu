@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { pathToFileURL } from "node:url";
 import { Command } from "@commander-js/extra-typings";
+import { runBuildCommand } from "../build.ts";
 import { runCiCommand } from "../ci.ts";
 import { runConfigCommand } from "../config.ts";
 import {
@@ -14,6 +15,7 @@ import {
 import { runPlanCommand } from "../plan.ts";
 import { runPrepareCommand } from "../prepare.ts";
 import { runValidateBundleCommand } from "../validate-bundle.ts";
+import { runVerifyCommand } from "../verify.ts";
 
 export function buildProgram(): Command {
     const program = new Command()
@@ -119,6 +121,26 @@ export function buildProgram(): Command {
         .description("Create missing tags for merged release PRs")
         .action(async () => {
             await runTagReconcileCommand(program);
+        });
+
+    program
+        .command("verify")
+        .description("Verify a release tag, its ancestry, versions, checks, and regressions")
+        .requiredOption("--tag <tag>", "release tag")
+        .option("--sha <sha>", "commit to verify (defaults to HEAD)")
+        .action(async (options) => {
+            await runVerifyCommand(program, options);
+        });
+
+    program
+        .command("build")
+        .description("Build and checksum the release artifacts")
+        .requiredOption("--version <version>", "version to build")
+        .option("--line <line>", "driver line")
+        .option("--tag <tag>", "release tag")
+        .requiredOption("--out <dir>", "artifact output directory")
+        .action(async (options) => {
+            await runBuildCommand(program, options);
         });
 
     program

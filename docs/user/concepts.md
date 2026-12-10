@@ -95,13 +95,13 @@ v0 is pre-release. v0 supports:
 - GitHub as the forge
 - git-cliff as the version and changelog engine
 - Node and Bun repositories
-- the local plan, prepare, validate, push, PR, and tag commands
+- the local plan, prepare, validate, verify, build, push, PR, and tag commands
 - generated GitHub Actions workflows
 - the config lock and drift checks
 
 Not implemented yet:
 
-- `hatsu verify`, `build`, `stage`, `smoke`, `publish`, `post-verify`, and `guard`
+- `hatsu stage`, `smoke`, `publish`, `post-verify`, and `guard`
 - npm and OCI publisher adapters
 - plugin loading at runtime
 - other forges and engines

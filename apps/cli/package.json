@@ -18,6 +18,7 @@
         "@hatsu-js/adapters-git": "workspace:^",
         "@hatsu-js/adapters-git-cliff": "workspace:^",
         "@hatsu-js/adapters-github": "workspace:^",
+        "@hatsu-js/artifact-store": "workspace:^",
         "@hatsu-js/command-runner": "workspace:^",
         "@hatsu-js/config": "workspace:^",
         "@hatsu-js/core": "workspace:^",

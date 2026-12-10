@@ -239,11 +239,14 @@ publish: {
             adapter: "npm",
             order: 1,
             provenance: true,
+            build: ["bun", "run", "pack", "--out", "{{outDir}}"],
             packages: [{ name: "@acme/my-lib", dir: "." }],
         },
     ],
 },
 ```
+
+`hatsu build` runs each publisher's `build` argv with `{{outDir}}` rendered and `RELEASE_ARTIFACTS_DIR` set, then writes `SHA256SUMS` and `hatsu.artifacts.json`.
 
 `publish.verify` is a list of argv commands that re-check the tag commit. `publish.after` is a list of argv commands that run after `post-verify` in the publish job. The generated workflow runs them with `GH_TOKEN`.
 

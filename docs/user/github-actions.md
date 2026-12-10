@@ -143,7 +143,7 @@ The check compares the setup action and the four workflows with the lock, and it
 
 ## Current limits
 
-The publish workflow is generated, but the publish phase is not implemented. The workflow calls `hatsu verify`, `hatsu build`, `hatsu publish`, and `hatsu post-verify`, which are planned for a later slice. A release that reaches the publish workflow fails at the verify step until those commands land.
+The publish phase is partially implemented. `hatsu verify` and `hatsu build` work; `hatsu publish` and `hatsu post-verify` do not. A release that reaches the publish step fails until the publisher adapters land.
 
 `ci.cli.url` must be reachable from the runner. The default points at the Hatsu repository; if that asset is private, host the bundle somewhere public or authenticated for the runner.
 

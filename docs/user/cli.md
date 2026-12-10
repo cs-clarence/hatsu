@@ -163,6 +163,46 @@ This command reads the lock and inspects the bundle without checking it out. It 
 
 It prints `bundle is valid` on success. On a problem, it prints each problem and exits `1`.
 
+## `hatsu verify`
+
+```text
+hatsu verify --tag <tag> [--sha <sha>]
+```
+
+| Option        | Required | Meaning                             |
+| ------------- | -------- | ----------------------------------- |
+| `--tag <tag>` | Yes      | Release tag to verify.              |
+| `--sha <sha>` | No       | Commit to verify. Defaults to HEAD. |
+
+This command reads the lock and finds the driver line and version from the tag. It checks:
+
+- the tag equals the driver tag template;
+- the tag points at the checked-out commit;
+- the commit is on the base branch;
+- every manifest in the line carries the tag version;
+- the required checks pass;
+- no higher-ranked channel already has the same X.Y.Z;
+- every `publish.verify` command succeeds.
+
+With `--dry-run`, it still reads and checks, and prints the `publish.verify` commands instead of running them.
+
+## `hatsu build`
+
+```text
+hatsu build --version <version> [--line <line>] [--tag <tag>] --out <dir>
+```
+
+| Option                | Required | Meaning                                          |
+| --------------------- | -------- | ------------------------------------------------ |
+| `--version <version>` | Yes      | Version to build.                                |
+| `--line <line>`       | No       | Driver line. Required with more than one driver. |
+| `--tag <tag>`         | No       | Release tag. Derived from the line by default.   |
+| `--out <dir>`         | Yes      | Artifact output directory.                       |
+
+This command reads the lock and runs each publisher's `build` argv with `{{outDir}}` rendered and `RELEASE_ARTIFACTS_DIR` set. It then writes `SHA256SUMS` and `hatsu.artifacts.json` into the output directory.
+
+With `--dry-run`, it prints the commands and writes nothing. It fails when no build command produces a file.
+
 ## `hatsu push`
 
 ```text
@@ -246,15 +286,13 @@ With `--dry-run`, it creates no tag and dispatches nothing.
 The following commands appear in the design and in the generated publish workflow. They are not implemented in v0:
 
 - `hatsu guard <tag>`
-- `hatsu verify --tag <tag>`
-- `hatsu build --version <version> --out <dir>`
 - `hatsu stage --version <version> --artifacts <dir>`
 - `hatsu smoke --version <version> --artifacts <dir>`
 - `hatsu publish --version <version> --artifacts <dir>`
 - `hatsu post-verify --version <version>`
 - `hatsu publisher test --publisher <id>`
 
-The generated publish workflow calls `verify`, `build`, `publish`, and `post-verify`. It fails at the `verify` step until those commands and the publisher adapters land.
+The generated publish workflow calls `verify`, `build`, `publish`, and `post-verify`. `verify` and `build` are available; the publish and post-verify steps fail until the publisher adapters land.
 
 ## Environment variables
 

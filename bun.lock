@@ -30,6 +30,7 @@
         "@hatsu-js/adapters-git": "workspace:^",
         "@hatsu-js/adapters-git-cliff": "workspace:^",
         "@hatsu-js/adapters-github": "workspace:^",
+        "@hatsu-js/artifact-store": "workspace:^",
         "@hatsu-js/command-runner": "workspace:^",
         "@hatsu-js/config": "workspace:^",
         "@hatsu-js/core": "workspace:^",
@@ -101,6 +102,22 @@
         "vite": "catalog:",
         "vitest": "catalog:",
         "yaml": "catalog:",
+      },
+    },
+    "packages/artifact-store": {
+      "name": "@hatsu-js/artifact-store",
+      "version": "0.0.0",
+      "dependencies": {
+        "@hatsu-js/plugin-api": "workspace:^",
+      },
+      "devDependencies": {
+        "@hatsu-js/tsconfig": "workspace:^",
+        "@hatsu-js/vite-config": "workspace:^",
+        "@hatsu-js/vitest-config": "workspace:^",
+        "@types/node": "catalog:",
+        "typescript": "catalog:",
+        "vite": "catalog:",
+        "vitest": "catalog:",
       },
     },
     "packages/command-runner": {
@@ -284,6 +301,8 @@
     "@hatsu-js/adapters-git-cliff": ["@hatsu-js/adapters-git-cliff@workspace:packages/adapters-git-cliff"],
 
     "@hatsu-js/adapters-github": ["@hatsu-js/adapters-github@workspace:packages/adapters-github"],
+
+    "@hatsu-js/artifact-store": ["@hatsu-js/artifact-store@workspace:packages/artifact-store"],
 
     "@hatsu-js/cli": ["@hatsu-js/cli@workspace:apps/cli"],
 
