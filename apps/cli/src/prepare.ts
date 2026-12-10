@@ -147,6 +147,8 @@ export async function runPrepareCommand(
             previousVersion,
             tag: tagName(lock.config, line, options.version),
             channel,
+            baseSha,
+            changedFiles: changed,
             notes,
         });
         await system.fs.writeStringToFile(bodyPath, body);

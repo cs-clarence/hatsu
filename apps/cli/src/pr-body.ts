@@ -1,4 +1,5 @@
 import path from "node:path";
+import { publishTargets } from "@hatsu-js/core";
 import type { Channel, ReleaseConfig } from "@hatsu-js/schema";
 
 export interface ReleasePrBodyInput {
@@ -8,12 +9,22 @@ export interface ReleasePrBodyInput {
     readonly previousVersion?: string;
     readonly tag: string;
     readonly channel: Channel;
+    readonly baseSha: string;
+    readonly changedFiles: readonly string[];
     readonly notes?: readonly { readonly label?: string; readonly content: string }[];
 }
 
-/** Render a Launchpad-style release PR description with changelog notes. */
+function formatTargets(version: string, channel: Channel): string {
+    const entries = Object.keys(channel.targets).map((publisherId) => {
+        const targets = publishTargets(version, channel, publisherId);
+        return `\`${publisherId}\`: ${targets.map((t) => `\`${t}\``).join(", ")}`;
+    });
+    return entries.join(" · ");
+}
+
+/** Render a Launchpad-style release PR description with summary table, changelog, and files. */
 export function renderReleasePrBody(input: ReleasePrBodyInput): string {
-    const { config, previousVersion, tag, channel } = input;
+    const { config, line, version, previousVersion, tag, channel, baseSha, changedFiles } = input;
     const tagWorkflow = path.basename(
         config.ci?.workflows?.tag ?? ".github/workflows/release-tag.yaml",
     );
@@ -23,6 +34,10 @@ export function renderReleasePrBody(input: ReleasePrBodyInput): string {
         checks.length > 0 ? ` and ${checks.join(", ")} is green on the merge commit` : "";
 
     const baseNote = previousVersion ? ` (base \`${previousVersion}\`)` : "";
+    const versionDisplay = previousVersion
+        ? `\`${previousVersion}\` → \`${version}\``
+        : `\`${version}\``;
+    const targets = formatTargets(version, channel);
 
     const lines: string[] = [
         `Release **${tag}** (${channel.name} channel), opened by the release PR workflow.`,
@@ -30,7 +45,18 @@ export function renderReleasePrBody(input: ReleasePrBodyInput): string {
         `Version source: chosen from conventional commits${baseNote}.`,
         "",
         `Merging this pull request does **not** publish anything. After it is merged${checkClause}, \`${tagWorkflow}\` creates the single tag \`${tag}\` on that commit after the \`${tagEnv}\` approval, and starts the release workflow at it; creating the tag by hand is the fallback.`,
+        "",
+        "| Field | Value |",
+        "| --- | --- |",
+        `| Line | \`${line}\` |`,
+        `| Channel | \`${channel.name}\` |`,
+        `| Version | ${versionDisplay} |`,
+        `| Tag | \`${tag}\` |`,
+        `| Base | \`${baseSha.slice(0, 7)}\` |`,
     ];
+    if (targets.length > 0) {
+        lines.push(`| Targets | ${targets} |`);
+    }
 
     const nonEmptyNotes = (input.notes ?? [])
         .map((note) => ({ label: note.label, content: note.content.trim() }))
@@ -44,6 +70,18 @@ export function renderReleasePrBody(input: ReleasePrBodyInput): string {
             }
             lines.push(note.content);
         }
+    }
+
+    if (changedFiles.length > 0) {
+        lines.push(
+            "",
+            "<details>",
+            `<summary>Changed files (${changedFiles.length})</summary>`,
+            "",
+            ...changedFiles.map((file) => `- \`${file}\``),
+            "",
+            "</details>",
+        );
     }
 
     lines.push("");
