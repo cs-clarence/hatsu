@@ -299,6 +299,7 @@ ${hatsuStep()}      - name: Configure git identity
         if: steps.plan.outputs.version != ''
         env:
           VERSION: ${gh("steps.plan.outputs.version")}
+          GITHUB_TOKEN: ${gh("github.token")}
         run: |
           args=(--version "$VERSION" --line "$LINE" --out-dir "$RUNNER_TEMP/hatsu")
           if [ -n "\${INPUT_CHANNEL:-}" ]; then args+=(--channel "$INPUT_CHANNEL"); fi
