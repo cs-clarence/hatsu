@@ -7,6 +7,7 @@ import type { Commits } from "@hatsu-js/schema";
 
 export interface CommitVerifyOptions {
     readonly range?: string;
+    readonly message?: string;
 }
 
 async function loadCommitsConfig(root: string): Promise<Commits | undefined> {
@@ -16,6 +17,10 @@ async function loadCommitsConfig(root: string): Promise<Commits | undefined> {
     } catch {
         return undefined;
     }
+}
+
+export function verifyCommitMessage(message: string, commits?: Commits): Problems {
+    return commitProblems(message, commits);
 }
 
 export async function verifyCommitFile(file: string, commits?: Commits): Promise<Problems> {
@@ -48,15 +53,20 @@ export async function runCommitVerifyCommand(
 ): Promise<void> {
     const root = process.cwd();
     try {
-        if (!file && !options.range) {
-            console.error("usage: hatsu commit verify <message-file> | --range <rev>");
+        if (!file && !options.range && options.message === undefined) {
+            console.error(
+                "usage: hatsu commit verify <message-file> | --message <text> | --range <rev>",
+            );
             process.exitCode = 2;
             return;
         }
         const commits = await loadCommitsConfig(root);
-        const problems = options.range
-            ? await verifyCommitRange(options.range, root, commits)
-            : await verifyCommitFile(path.resolve(root, file!), commits);
+        const problems =
+            options.message !== undefined
+                ? verifyCommitMessage(options.message, commits)
+                : options.range
+                  ? await verifyCommitRange(options.range, root, commits)
+                  : await verifyCommitFile(path.resolve(root, file!), commits);
 
         for (const problem of problems) console.error(problem);
         if (problems.length > 0) process.exitCode = 1;

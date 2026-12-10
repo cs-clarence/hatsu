@@ -57,10 +57,10 @@ This command makes no writes. It prints `lock is valid: <path>` when the lock pa
 ## `hatsu commit`
 
 ```text
-hatsu commit verify [file] [--range <rev>]
+hatsu commit verify [file] [--message <text>] [--range <rev>]
 ```
 
-Verifies commit messages against the `commits` rules in `hatsu.config.lock.json` (or default Conventional Commits if no lock is present). Pass a commit message file path (for a `commit-msg` git hook) or `--range <rev>` (for example `origin/main..HEAD` in CI).
+Verifies commit messages or pull request titles against the `commits` rules in `hatsu.config.lock.json` (or default Conventional Commits if no lock is present). Pass a commit message file path (for a `commit-msg` git hook), `--message <text>` (for an inline message or PR title), or `--range <rev>` (for example `origin/main..HEAD` in CI).
 
 ## `hatsu hooks`
 
@@ -83,15 +83,16 @@ hatsu ci <generate|check|setup>
 | --------- | -------- | ---------------------------------- |
 | `--write` | No       | Write the generated files to disk. |
 
-This command reads the lock and the `ci` block. Without `--write`, it prints a JSON object with `dryRun` and `files`. With `--write`, it writes four workflows and one composite action:
+This command reads the lock and the `ci` block. Without `--write`, it prints a JSON object with `dryRun` and `files`. With `--write`, it writes five workflows and one composite action (four workflows when `commits.ci.enabled` is `false`):
 
 - `.github/workflows/hatsu-release-pr.yaml`
 - `.github/workflows/hatsu-release-pr-sync.yaml`
 - `.github/workflows/hatsu-release-tag.yaml`
 - `.github/workflows/hatsu-release.yaml`
+- `.github/workflows/hatsu-commits.yaml`
 - `.github/actions/hatsu-setup/action.yaml`
 
-`ci.workflows` can change the four workflow paths. The composite action path is fixed.
+`ci.workflows` can change the workflow paths. The composite action path is fixed.
 
 With `--dry-run`, it prints the files and writes nothing.
 

@@ -72,12 +72,13 @@ Expected output:
 wrote 5 generated files
 ```
 
-The command writes four workflows and one composite action:
+The command writes five workflows and one composite action (four workflows if `commits.ci.enabled` is `false`):
 
 - `.github/workflows/hatsu-release-pr.yaml`
 - `.github/workflows/hatsu-release-pr-sync.yaml`
 - `.github/workflows/hatsu-release-tag.yaml`
 - `.github/workflows/hatsu-release.yaml`
+- `.github/workflows/hatsu-commits.yaml`
 - `.github/actions/hatsu-setup/action.yaml`
 
 Commit the files.
@@ -93,6 +94,8 @@ The sync workflow runs on a push to the base branch, on a schedule, and on `work
 The tag workflow runs when a release PR merges. It waits for the required checks on the merge commit, creates the tag create-only, and dispatches the publish workflow at the tag. When `tagging.wait.mode` is `ci-event`, it also runs on `workflow_run` completions from the watched workflows, and `ci.schedules.tagReconcile` adds a scheduled `tag reconcile` job as the backstop. The event job accepts `push` and `merge_group` runs only.
 
 The publish workflow runs on `workflow_dispatch` at the tag. It validates the ref, checks out the tag, runs `hatsu verify` and `hatsu build`, passes the artifacts to the publish job, and runs `hatsu publish` and `hatsu post-verify`.
+
+The commits workflow (`hatsu-commits.yaml`) runs on `pull_request` (`opened`, `edited`, `synchronize`, `reopened`) with `contents: read` only and no repository dependency install. It fetches the pinned `hatsu.mjs` bundle and verifies the pull request title (`--message`) and/or commit range (`--range`) against `commits` in `hatsu.config.lock.json`. You can require this check in branch rulesets instead of installing a third-party commit-linting bot.
 
 The setup action installs Bun, the configured Node version, and git-cliff with `cargo-binstall`. It installs repository dependencies only when a job passes `install-dependencies: "true"`. The prepare and build jobs install dependencies. The push, open-pr, sync, tag, and publish jobs do not install repository dependencies; the push and open-pr jobs do not use the setup action.
 
@@ -150,7 +153,7 @@ If the base branch moves while a release PR is open, the sync workflow closes th
 
 Run `hatsu ci check` in your own CI with the same pinned Hatsu bundle. The command fails when the committed workflows do not match the lock, when a file is missing, or when a security invariant regresses.
 
-The check compares the setup action and the four workflows with the lock, and it runs the security checks on the workflows. It does not need GitHub credentials.
+The check compares the setup action and the generated workflows with the lock, and it runs the security checks on the workflows. It does not need GitHub credentials.
 
 ## Current limits
 

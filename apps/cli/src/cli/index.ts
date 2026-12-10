@@ -52,8 +52,9 @@ export function buildProgram(): Command {
     const commit = program.command("commit").description("Commit message verification");
     commit
         .command("verify")
-        .description("Verify a commit message file or git revision range")
+        .description("Verify a commit message file, inline message/PR title, or git revision range")
         .argument("[file]", "path to a commit message file")
+        .option("--message <text>", "inline commit message or pull request title to verify")
         .option("--range <rev>", "git revision range to verify")
         .action(async (file, options) => {
             await runCommitVerifyCommand(file, options);

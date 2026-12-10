@@ -238,6 +238,7 @@ export const ciSchema = z.strictObject({
             sync: z.string().min(1),
             tag: z.string().min(1),
             publish: z.string().min(1),
+            commits: z.string().min(1).optional(),
         })
         .optional(),
     environments: z
@@ -262,6 +263,13 @@ export const commitsSchema = z.strictObject({
     scopes: z.array(z.string().min(1)).optional(),
     ignore: z.array(z.string().min(1)).default(["^(Merge |fixup! |squash! |amend! )"]),
     types: z.array(commitTypeSchema).min(1).optional(),
+    ci: z
+        .strictObject({
+            enabled: z.boolean().default(true),
+            checkPrTitle: z.boolean().default(true),
+            checkCommits: z.boolean().default(true),
+        })
+        .optional(),
 });
 
 export const configSchema = z.strictObject({

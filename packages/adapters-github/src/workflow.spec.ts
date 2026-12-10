@@ -85,7 +85,7 @@ class FakeFs implements WorkflowFileSystem {
 }
 
 describe("GitHubActionsWorkflow", () => {
-    it("generates the setup action and the four workflows", async () => {
+    it("generates the setup action and the five workflows", async () => {
         const { files, byPath } = await generate();
 
         expect(files.map((file) => file.path)).toEqual([
@@ -94,10 +94,39 @@ describe("GitHubActionsWorkflow", () => {
             ".github/workflows/hatsu-release-pr-sync.yaml",
             ".github/workflows/hatsu-release-tag.yaml",
             ".github/workflows/hatsu-release.yaml",
+            ".github/workflows/hatsu-commits.yaml",
         ]);
         for (const [path, content] of Object.entries(byPath)) {
             expect(() => parseYaml(content), path).not.toThrow();
         }
+    });
+
+    it("verifies PR titles and commits by default and respects commits.ci toggles", async () => {
+        const defaults = await generate();
+        const commits = defaults.byPath[".github/workflows/hatsu-commits.yaml"]!;
+        expect(commits).toContain('commit verify --message "$PR_TITLE"');
+        expect(commits).toContain('commit verify --range "$BASE_SHA..$HEAD_SHA"');
+
+        const titleOnlyConfig = makeConfig();
+        titleOnlyConfig.commits = {
+            maxHeaderLength: 100,
+            ignore: ["^Merge "],
+            ci: { enabled: true, checkPrTitle: true, checkCommits: false },
+        };
+        const titleOnly = await generate(titleOnlyConfig);
+        const titleOnlyWf = titleOnly.byPath[".github/workflows/hatsu-commits.yaml"]!;
+        expect(titleOnlyWf).toContain('commit verify --message "$PR_TITLE"');
+        expect(titleOnlyWf).not.toContain("--range");
+        expect(titleOnlyWf).toContain("fetch-depth: 1");
+
+        const disabledConfig = makeConfig();
+        disabledConfig.commits = {
+            maxHeaderLength: 100,
+            ignore: ["^Merge "],
+            ci: { enabled: false, checkPrTitle: true, checkCommits: true },
+        };
+        const disabled = await generate(disabledConfig);
+        expect(disabled.byPath[".github/workflows/hatsu-commits.yaml"]).toBeUndefined();
     });
 
     it("installs git-cliff with cargo binstall in the setup action", async () => {

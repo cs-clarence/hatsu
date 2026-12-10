@@ -278,6 +278,11 @@ commits: {
         { type: "docs", group: "Documentation", skip: true },
         { type: "chore", group: "Miscellaneous Tasks", skip: true },
     ],
+    ci: {
+        enabled: true,       // emit .github/workflows/hatsu-commits.yaml (default: true)
+        checkPrTitle: true,  // verify pull request titles (default: true)
+        checkCommits: true,  // verify commits in the PR range (default: true)
+    },
 },
 ```
 

@@ -112,6 +112,24 @@
                         "required": ["type"],
                         "additionalProperties": false
                     }
+                },
+                "ci": {
+                    "type": "object",
+                    "properties": {
+                        "enabled": {
+                            "default": true,
+                            "type": "boolean"
+                        },
+                        "checkPrTitle": {
+                            "default": true,
+                            "type": "boolean"
+                        },
+                        "checkCommits": {
+                            "default": true,
+                            "type": "boolean"
+                        }
+                    },
+                    "additionalProperties": false
                 }
             },
             "additionalProperties": false
@@ -859,6 +877,10 @@
                             "minLength": 1
                         },
                         "publish": {
+                            "type": "string",
+                            "minLength": 1
+                        },
+                        "commits": {
                             "type": "string",
                             "minLength": 1
                         }
