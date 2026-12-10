@@ -210,7 +210,12 @@ export async function runPrSyncCommand(program: Command): Promise<void> {
         const maxAttempts = lock.config.releasePr?.sync?.maxAttempts ?? 5;
         const allPulls = await forge.pullRequests({ state: "all" });
         const attempts = (branch: string) =>
-            allPulls.filter((pull) => pull.branch === branch && pull.state === "closed").length;
+            allPulls.filter(
+                (pull) =>
+                    pull.branch === branch &&
+                    pull.state === "closed" &&
+                    pull.baseSha === currentBaseSha,
+            ).length;
         const blocked = new Map(
             pulls
                 .filter(
