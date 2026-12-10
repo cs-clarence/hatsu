@@ -239,7 +239,7 @@ export class NpmPublisher implements Publisher {
     }
 
     async snapshot(
-        _ctx: PublishContext,
+        ctx: PublishContext,
         targets: readonly string[],
     ): Promise<Record<string, TargetState>> {
         const states: Record<string, TargetState> = {};
@@ -253,17 +253,56 @@ export class NpmPublisher implements Publisher {
                 states[target] = { exists: false };
                 continue;
             }
+            const resources = Object.fromEntries(
+                [...versions.entries()].map(([name, version]) => [name, { version }]),
+            );
+            const nonCurrent = [
+                ...new Set([...versions.values()].filter((v) => v !== ctx.version)),
+            ];
+
+            if (target === ctx.version) {
+                if (versions.size === this.options.packages.length && nonCurrent.length === 0) {
+                    states[target] = { exists: true, version: ctx.version };
+                } else if (nonCurrent.length === 0) {
+                    // Partial publish of ctx.version: let planPublish emit create so publish()
+                    // skips already-published packages and finishes the remaining ones.
+                    states[target] = { exists: false, resources };
+                } else {
+                    throw new Error(
+                        `target ${target} points at unexpected versions: ${nonCurrent.join(", ")}`,
+                    );
+                }
+                continue;
+            }
+
             if (versions.size !== this.options.packages.length) {
+                if (nonCurrent.length === 0) {
+                    // Partial create of floating dist-tag: existing packages already point at
+                    // ctx.version and the remaining packages do not have the tag yet.
+                    states[target] = { exists: false, resources };
+                    continue;
+                }
                 const missing = this.options.packages
                     .map((pkg) => pkg.name)
                     .filter((name) => !versions.has(name));
                 throw new Error(`target ${target} is missing for ${missing.join(", ")}`);
             }
-            const unique = new Set(versions.values());
-            if (unique.size !== 1) {
+
+            if (nonCurrent.length === 0) {
+                states[target] = { exists: true, version: ctx.version };
+            } else if (nonCurrent.length === 1) {
+                // Either every package shares nonCurrent[0], or a previous attempt already moved
+                // a subset to ctx.version. Reporting nonCurrent[0] lets core enforce forward-only.
+                states[target] = {
+                    exists: true,
+                    version: nonCurrent[0],
+                    ...(versions.size > 1 && versions.size !== nonCurrent.length
+                        ? { resources }
+                        : {}),
+                };
+            } else {
                 throw new Error(`target ${target} points at different versions across packages`);
             }
-            states[target] = { exists: true, version: [...unique][0] };
         }
         return states;
     }
@@ -277,20 +316,29 @@ export class NpmPublisher implements Publisher {
         }
         const tarballs = await this.tarballs(ctx);
         const fallbackTag = this.options.fallbackTag ?? "retry";
+        const primaryTag = plan.find(
+            (entry) =>
+                entry.target !== ctx.version &&
+                (entry.action === "create" || entry.action === "move"),
+        )?.target;
+        const publishTag = primaryTag ?? fallbackTag;
 
         for (const pkg of this.options.packages) {
             const tarball = tarballs.get(pkg.name);
             if (!tarball) throw new Error(`no tarball found for ${pkg.name}`);
+            let publishedNow = false;
             if ((await this.view(pkg.name, ctx.version)) === null) {
-                const args = ["npm", "publish", tarball.path, "--tag", fallbackTag];
+                const args = ["npm", "publish", tarball.path, "--tag", publishTag];
                 if (this.options.provenance) args.push("--provenance");
                 const result = await this.runner.run(this.args(args), { cwd: process.cwd() });
                 if (result.code !== 0) {
                     throw new Error(`npm publish for ${pkg.name} failed: ${result.stderr.trim()}`);
                 }
+                publishedNow = true;
             }
             for (const entry of plan) {
                 if (entry.target === ctx.version) continue;
+                if (publishedNow && entry.target === primaryTag) continue;
                 if (entry.action === "skip") {
                     if ((await this.view(pkg.name, entry.target)) !== ctx.version) {
                         throw new Error(
@@ -299,6 +347,7 @@ export class NpmPublisher implements Publisher {
                     }
                     continue;
                 }
+                if ((await this.view(pkg.name, entry.target)) === ctx.version) continue;
                 const result = await this.runner.run(
                     this.args([
                         "npm",

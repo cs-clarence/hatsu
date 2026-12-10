@@ -78,9 +78,9 @@ describe("NpmPublisher", () => {
         });
     });
 
-    it("fails when packages disagree on a target", async () => {
+    it("fails when packages disagree on non-current versions for a target", async () => {
         const runner = new FakeRunner((command) =>
-            command[2]?.includes("@acme/a") ? ok('"1.2.3"') : ok('"1.2.2"'),
+            command[2]?.includes("@acme/a") ? ok('"1.2.1"') : ok('"1.2.2"'),
         );
         const publisher = new NpmPublisher(
             "npm",
@@ -91,7 +91,27 @@ describe("NpmPublisher", () => {
         await expect(publisher.snapshot(context(), ["latest"])).rejects.toThrow(/different/);
     });
 
-    it("publishes missing tarballs and adds dist-tags", async () => {
+    it("allows resuming a partial multi-package publish", async () => {
+        const runner = new FakeRunner((command) => {
+            if (command[2] === "@acme/a@1.2.3") return ok('"1.2.3"');
+            if (command[2] === "@acme/b@1.2.3") return missing;
+            if (command[2] === "@acme/a@latest") return ok('"1.2.3"');
+            if (command[2] === "@acme/b@latest") return ok('"1.2.2"');
+            return missing;
+        });
+        const publisher = new NpmPublisher(
+            "npm",
+            { packages: [{ name: "@acme/a" }, { name: "@acme/b" }] },
+            runner,
+        );
+
+        const states = await publisher.snapshot(context(), ["1.2.3", "latest"]);
+        expect(states["1.2.3"]?.exists).toBe(false);
+        expect(states["latest"]?.exists).toBe(true);
+        expect(states["latest"]?.version).toBe("1.2.2");
+    });
+
+    it("publishes missing tarballs directly with the primary dist-tag", async () => {
         const root = await mkdtemp(path.join(os.tmpdir(), "hatsu-npm-"));
         try {
             await writeFile(path.join(root, "a.tgz"), "a");
@@ -119,10 +139,38 @@ describe("NpmPublisher", () => {
                 { target: "1.2.3", action: "create" },
                 { target: "latest", action: "create" },
             ]);
-            expect(runner.calls.filter((call) => call[1] === "publish")).toHaveLength(2);
+            const publishes = runner.calls.filter((call) => call[1] === "publish");
+            expect(publishes).toHaveLength(2);
+            expect(publishes[0]).toContain("--tag");
+            expect(publishes[0]).toContain("latest");
+            expect(runner.calls.filter((call) => call[1] === "dist-tag")).toHaveLength(0);
+        } finally {
+            await rm(root, { recursive: true, force: true });
+        }
+    });
+
+    it("adds secondary dist-tags when a channel moves more than one floating tag", async () => {
+        const root = await mkdtemp(path.join(os.tmpdir(), "hatsu-npm-"));
+        try {
+            await writeFile(path.join(root, "a.tgz"), "a");
+            const runner = new FakeRunner((command) => {
+                if (command[0] === "tar") {
+                    return ok(JSON.stringify({ name: "@acme/a", version: "1.2.3" }));
+                }
+                if (command[1] === "view") return missing;
+                return ok();
+            });
+            const publisher = new NpmPublisher("npm", { packages: [{ name: "@acme/a" }] }, runner);
+
+            await publisher.publish(context(root), [
+                { target: "1.2.3", action: "create" },
+                { target: "latest", action: "move" },
+                { target: "v1", action: "move" },
+            ]);
+            expect(runner.calls.filter((call) => call[1] === "publish")[0]).toContain("latest");
             expect(
-                runner.calls.filter((call) => call[1] === "dist-tag" && call[4] === "latest"),
-            ).toHaveLength(2);
+                runner.calls.filter((call) => call[1] === "dist-tag" && call[4] === "v1"),
+            ).toHaveLength(1);
         } finally {
             await rm(root, { recursive: true, force: true });
         }
