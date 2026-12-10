@@ -6,6 +6,7 @@
 - (**prepare**) pass formatted tag to git-cliff and link PR compare to base SHA - (0364858) - Clarence Manuel
 - (**prepare**) link PR compare URL to the release branch - (6e61ed0) - Clarence Manuel
 - (**pr-sync**) scope maxAttempts to retries for the same base commit - (0e2a958) - Clarence Manuel
+- (**ci**) run release-tag on base branch push and add tag reconcile --wait - (8ae1905) - Clarence Manuel
 
 #### Features
 - (**cli**) add commit verification, config sync, and hook install - (e061d1d) - Clarence Manuel
