@@ -1,9 +1,6 @@
-## [v0.2.0-rc.2] - 2026-12-10
+## [v0.2.0-rc.3] - 2026-12-10
 
 #### Bug Fixes
-- (**publish**) skip previous-stable check for pre-releases and abandon bootstrap 0.1.0 - (22a7231) - Clarence Manuel
-- (**ci**) gate release-tag approval behind read-only detect job - (f380fc9) - Clarence Manuel
-- (**git-cliff**) allow initial_tag v-prefix when retrying untagged prefixed groups - (9dda769) - Clarence Manuel
-
-#### Features
-- (**publish**) add publish.checks.since baseline floor for existing repos - (3b7ac5e) - Clarence Manuel
+- (**publisher-npm**) apply primary dist-tag atomically and resume partial multi-package publishes - (43cc89d) - Clarence Manuel
+- (**git-cliff**) run detect and neutral changelog offline to avoid GitHub API rate limits - (2dc1418) - Clarence Manuel
+- (**git-cliff**) return base X.Y.Z from detect when bumping from a pre-release tag - (9a2d084) - Clarence Manuel

@@ -1,6 +1,6 @@
 {
     "name": "@hatsu-js/adapters-github",
-    "version": "0.2.0-rc.2",
+    "version": "0.2.0-rc.3",
     "description": "A TypeScript Package",
     "license": "Apache-2.0",
     "repository": {
