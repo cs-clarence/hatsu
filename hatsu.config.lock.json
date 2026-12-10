@@ -2,7 +2,7 @@
     "schemaVersion": 1,
     "source": "hatsu.config.ts",
     "env": {},
-    "configHash": "sha256-547e59e8854ed5f91fc56331f52ce0cd0ba5e2fd743c3a56fdfd949de37da0c5",
+    "configHash": "sha256-e2e097ce75cd1f08f8dd093a953de02ffe56c205ddb5a42391fea0f5d1118867",
     "config": {
         "schemaVersion": 1,
         "repository": {
@@ -150,6 +150,14 @@
             "defaultChannel": "rc",
             "commitMessage": "chore(version): v{{version}}",
             "prTitle": "chore(release): v{{version}}"
+        },
+        "tagging": {
+            "requiredChecks": [
+                {
+                    "name": "CI Passed",
+                    "allowSkipped": false
+                }
+            ]
         },
         "publish": {
             "enabled": true,

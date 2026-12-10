@@ -82,6 +82,9 @@ export default defineConfig(githubActions(), {
         enabled: true,
         defaultChannel: "rc",
     },
+    tagging: {
+        requiredChecks: [{ name: "CI Passed" }],
+    },
     ci: {
         adapter: "github-actions",
         node: "26",
