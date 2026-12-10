@@ -174,7 +174,8 @@ export class GitCliffEngine implements VersionEngine {
         if (/nothing to bump/i.test(result.stderr)) return null;
 
         const matches = [...result.stdout.matchAll(SEMVER)];
-        return matches.at(-1)?.[1] ?? null;
+        const detected = matches.at(-1)?.[1] ?? null;
+        return detected ? detected.replace(/-.*$/, "") : null;
     }
 
     async changelog(

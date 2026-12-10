@@ -121,6 +121,13 @@ describe("GitCliffEngine", () => {
         );
     });
 
+    it("strips pre-release suffixes from git-cliff output so core owns the channel counter", async () => {
+        const runner = new FakeRunner(() => ok("v0.2.0-rc.3\n"));
+        const engine = new GitCliffEngine(runner);
+
+        expect(await engine.detect(context(), channel)).toBe("0.2.0");
+    });
+
     it("returns null when there is nothing to bump", async () => {
         const runner = new FakeRunner(() => ok("v0.2.0\n", "There is nothing to bump"));
 
