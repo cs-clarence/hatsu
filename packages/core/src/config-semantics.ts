@@ -148,5 +148,22 @@ export function configProblems(config: ReleaseConfig): Problems {
         );
     }
 
+    const branchTemplate = config.releasePr?.branchName;
+    if (branchTemplate) {
+        if (!branchTemplate.includes("{{version}}")) {
+            problems.push("releasePr.branchName must include {{version}}");
+        }
+        if (
+            drivers.length > 1 &&
+            !branchTemplate.includes("{{line}}") &&
+            !branchTemplate.includes("{{lineBaseName}}") &&
+            !branchTemplate.includes("{{package}}")
+        ) {
+            problems.push(
+                "releasePr.branchName must include {{line}} or {{lineBaseName}} when multiple driver groups exist",
+            );
+        }
+    }
+
     return problems;
 }

@@ -147,6 +147,7 @@ export const versioningSchema = z.strictObject({
 export const releasePrSchema = z.strictObject({
     enabled: z.boolean().default(true),
     defaultChannel: z.string().min(1).optional(),
+    branchName: z.string().min(1).optional(),
     commitMessage: z.string().min(1).default("chore(version): v{{version}}"),
     prTitle: z.string().min(1).default("chore(release): v{{version}}"),
     sync: z
