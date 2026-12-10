@@ -1,6 +1,6 @@
 {
     "name": "@hatsu-js/core",
-    "version": "0.0.0",
+    "version": "0.2.0-rc.1",
     "description": "Pure release policy decisions with no I/O",
     "license": "Apache-2.0",
     "repository": {
