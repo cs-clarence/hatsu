@@ -133,6 +133,14 @@ export function buildProgram(): Command {
         });
 
     program
+        .command("guard")
+        .description("Verify a release tag before publishing")
+        .argument("<tag>", "release tag")
+        .action(async (tag) => {
+            await runVerifyCommand(program, { tag });
+        });
+
+    program
         .command("build")
         .description("Build and checksum the release artifacts")
         .requiredOption("--version <version>", "version to build")

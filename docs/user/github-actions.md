@@ -88,7 +88,7 @@ The release PR workflow runs on `workflow_dispatch` and uses a matrix over the c
 
 The push job downloads the data, runs `hatsu validate-bundle`, and pushes the release branch with `contents: write`. The open-pr job downloads the same data, validates it again, and opens the pull request with `pull-requests: write`.
 
-The sync workflow runs on a push to the base branch, on a schedule, and on `workflow_dispatch`. It runs `hatsu pr sync` with `contents: write`, `pull-requests: write`, and `actions: write`. It closes stale release PRs, deletes their branches, and dispatches the release PR workflow from the current base. It does not create the first release PR; dispatch that workflow once to start a release.
+The sync workflow runs on a push to the base branch, on a schedule, and on `workflow_dispatch`. It runs `hatsu pr sync` with `contents: write`, `pull-requests: write`, and `actions: write`. It creates a release PR when none is open, closes stale release PRs, deletes their branches, and dispatches the release PR workflow from the current base.
 
 The tag workflow runs when a release PR merges. It waits for the required checks on the merge commit, creates the tag create-only, and dispatches the publish workflow at the tag. When `tagging.wait.mode` is `ci-event`, it also runs on `workflow_run` completions from the watched workflows, and `ci.schedules.tagReconcile` adds a scheduled `tag reconcile` job as the backstop. The event job accepts `push` and `merge_group` runs only.
 
@@ -127,7 +127,7 @@ When you watch a workflow name with `ci-event`, the event only schedules the tag
 
 ## Step 7: run a release
 
-1. Dispatch the release PR workflow from the Actions tab or with `gh workflow run hatsu-release-pr.yaml --repo <owner>/<repo>`. This starts the first release PR. After that, the sync workflow repairs a stale release PR when the base moves.
+1. Push a conventional commit to the base branch. The sync workflow runs `hatsu pr sync` and dispatches the release PR workflow when no release PR is open.
 2. The release PR workflow prepares the bump commit, pushes the release branch, and opens the pull request.
 3. Review and merge the pull request.
 4. The tag workflow waits for the required checks on the merge commit, creates the tag, and dispatches the publish workflow.

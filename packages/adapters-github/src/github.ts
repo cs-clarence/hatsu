@@ -181,20 +181,27 @@ export class GitHubForge implements Forge {
                 baseSha: input.base,
             };
         }
-        await this.gh([
-            "pr",
-            "create",
-            "--repo",
-            `${this.options.owner}/${this.options.repo}`,
-            "--head",
-            input.branch,
-            "--base",
-            input.base,
-            "--title",
-            input.title,
-            "--body",
-            input.body,
-        ]);
+        try {
+            await this.gh([
+                "pr",
+                "create",
+                "--repo",
+                `${this.options.owner}/${this.options.repo}`,
+                "--head",
+                input.branch,
+                "--base",
+                input.base,
+                "--title",
+                input.title,
+                "--body",
+                input.body,
+            ]);
+        } catch (error) {
+            if (!(error instanceof GitHubError)) throw error;
+            const existing = await this.pull(input.branch).catch(() => null);
+            if (existing?.state === "open") return existing;
+            throw error;
+        }
         const view = (await this.gh([
             "pr",
             "view",

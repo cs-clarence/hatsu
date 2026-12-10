@@ -175,7 +175,7 @@ releasePr: {
 },
 ```
 
-`commitMessage` and `prTitle` accept `{{version}}`. `sync.enabled` controls the scheduled repair of stale release PRs. `sync.maxAttempts` is reserved and not enforced yet. When a release PR is stale, `hatsu pr sync` closes it, deletes its branch, and dispatches a new release PR from the current base.
+`commitMessage` and `prTitle` accept `{{version}}`. `sync.enabled` controls the scheduled repair of stale release PRs. `sync.maxAttempts` caps redispatches of a stale release PR; after that `hatsu pr sync` exits `1` for an operator. When a release PR is stale, `hatsu pr sync` closes it, deletes its branch, and dispatches a new release PR from the current base.
 
 ## Gate the tag on checks
 

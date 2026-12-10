@@ -199,9 +199,17 @@ hatsu build --version <version> [--line <line>] [--tag <tag>] --out <dir>
 | `--tag <tag>`         | No       | Release tag. Derived from the line by default.   |
 | `--out <dir>`         | Yes      | Artifact output directory.                       |
 
-This command reads the lock and runs each publisher's `build` argv with `{{outDir}}` rendered and `RELEASE_ARTIFACTS_DIR` set. It then writes `SHA256SUMS` and `hatsu.artifacts.json` into the output directory.
+This command reads the lock and runs each publisher's `build` argv with `{{outDir}}` rendered and `RELEASE_ARTIFACTS_DIR` set. It then writes `SHA256SUMS` and `hatsu.artifacts.json` into the output directory. `publish.artifacts.store` chooses `ci` or `dir`, and the manifest records the store id.
 
 With `--dry-run`, it prints the commands and writes nothing. It fails when no build command produces a file.
+
+## `hatsu guard`
+
+```text
+hatsu guard <tag>
+```
+
+This command is an alias for `hatsu verify --tag <tag>`. Use it in a publish job when the tag and ancestry guard should run as its own step.
 
 ## `hatsu push`
 
@@ -231,7 +239,7 @@ hatsu pr <open|sync>
 | `--envelope <file>` | Yes      | `hatsu.bundle.json`. |
 | `--body <file>`     | Yes      | PR body.             |
 
-This command reads the lock and the envelope. It opens a pull request from the release branch into the configured base branch. The title comes from `releasePr.prTitle`.
+This command reads the lock and the envelope. It opens a pull request from the release branch into the configured base branch. The title comes from `releasePr.prTitle`. If an open pull request already exists for the branch, it reuses it.
 
 It uses `GITHUB_TOKEN` or `GH_TOKEN`. With `--dry-run`, the forge returns a synthetic pull request and makes no API call.
 
@@ -239,10 +247,13 @@ It uses `GITHUB_TOKEN` or `GH_TOKEN`. With `--dry-run`, the forge returns a synt
 
 This command reads the lock, open pull requests, comment markers, tags, and the current base commit. It computes a sync plan and applies it:
 
+- `dispatch` the release PR workflow with auto mode when no release PR is open
 - `close` and `delete` a stale release PR and its branch
 - `redispatch` the release PR workflow with the line, version, mode, and base
 - `skip` a current PR
 - `drop-marker` a retry marker for a tagged version
+
+A stale PR stops after `releasePr.sync.maxAttempts` closed attempts for its branch; the command exits `1` and leaves the decision to an operator.
 
 It prints the actions as JSON. With `--dry-run`, it prints the plan and makes no changes.
 
@@ -285,7 +296,6 @@ With `--dry-run`, it creates no tag and dispatches nothing.
 
 The following commands appear in the design and in the generated publish workflow. They are not implemented in v0:
 
-- `hatsu guard <tag>`
 - `hatsu stage --version <version> --artifacts <dir>`
 - `hatsu smoke --version <version> --artifacts <dir>`
 - `hatsu publish --version <version> --artifacts <dir>`

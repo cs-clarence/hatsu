@@ -1,6 +1,6 @@
 import { mkdir, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { DirArtifactStore } from "@hatsu-js/artifact-store";
+import { CiArtifactStore, DirArtifactStore } from "@hatsu-js/artifact-store";
 import { NodeCommandRunner } from "@hatsu-js/command-runner";
 import { LOCK_FILE, readLock } from "@hatsu-js/config";
 import { channelOf } from "@hatsu-js/core";
@@ -85,6 +85,10 @@ export async function runBuildCommand(
 
         const out = path.resolve(root, options.out);
         const tag = options.tag ?? tagName(config, line, options.version);
+        const storeId = config.publish?.artifacts?.store ?? "ci";
+        if (storeId !== "ci" && storeId !== "dir") {
+            throw new Error(`unsupported artifact store: ${storeId}`);
+        }
         const dryRun = program.getOptionValue("dryRun") === true;
         const fields = {
             outDir: out,
@@ -104,6 +108,7 @@ export async function runBuildCommand(
                         line,
                         tag,
                         channel: channel.name,
+                        store: storeId,
                         out,
                         commands: builds.map((build) => build.argv),
                     },
@@ -136,13 +141,14 @@ export async function runBuildCommand(
             (file) => file !== "SHA256SUMS" && file !== "hatsu.artifacts.json",
         );
         if (files.length === 0) throw new Error(`no artifacts were produced in ${out}`);
-        const store = new DirArtifactStore(out);
+        const store = storeId === "ci" ? new CiArtifactStore(out) : new DirArtifactStore(out);
         const ref = await store.put(files);
         const manifest = {
             version: options.version,
             line,
             tag,
             channel: channel.name,
+            store: store.id,
             digest: ref.digest,
             files: ref.files,
         };
@@ -159,6 +165,7 @@ export async function runBuildCommand(
                     line,
                     tag,
                     channel: channel.name,
+                    store: store.id,
                     out,
                     digest: ref.digest,
                     files: ref.files,

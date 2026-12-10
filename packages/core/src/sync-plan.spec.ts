@@ -4,6 +4,12 @@ import { syncPlan } from "./sync-plan.ts";
 const currentBaseSha = "newbase";
 
 describe("syncPlan", () => {
+    it("dispatches a release PR when none is open", () => {
+        const actions = syncPlan({ pulls: [], markers: [], tags: [], currentBaseSha });
+
+        expect(actions).toEqual([{ action: "dispatch", reason: "no open release PR" }]);
+    });
+
     it("closes, deletes, and redispatches a stale release PR", () => {
         const actions = syncPlan({
             pulls: [{ id: "pr1", branch: "release/1.2.3", version: "1.2.3", baseSha: "oldbase" }],

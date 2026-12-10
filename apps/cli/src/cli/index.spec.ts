@@ -15,8 +15,9 @@ describe("cli", () => {
         expect(ci?.commands.map((command) => command.name())).toEqual(["generate", "check"]);
     });
 
-    it("declares verify and build", () => {
+    it("declares guard, verify, and build", () => {
         const names = buildProgram().commands.map((command) => command.name());
+        expect(names).toContain("guard");
         expect(names).toContain("verify");
         expect(names).toContain("build");
     });

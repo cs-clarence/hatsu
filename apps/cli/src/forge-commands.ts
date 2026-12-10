@@ -207,8 +207,38 @@ export async function runPrSyncCommand(program: Command): Promise<void> {
             currentBaseSha,
         });
 
+        const maxAttempts = lock.config.releasePr?.sync?.maxAttempts ?? 5;
+        const allPulls = await forge.pullRequests({ state: "all" });
+        const attempts = (branch: string) =>
+            allPulls.filter((pull) => pull.branch === branch && pull.state === "closed").length;
+        const blocked = new Map(
+            pulls
+                .filter(
+                    (pull) =>
+                        pull.baseSha !== currentBaseSha && attempts(pull.branch) >= maxAttempts,
+                )
+                .map((pull) => [pull.id, attempts(pull.branch)] as const),
+        );
+
         const workflow = lock.config.ci?.workflows?.releasePr;
         for (const action of actions) {
+            if (action.pullId && blocked.has(action.pullId)) {
+                console.error(
+                    `${action.pullId}: ${blocked.get(action.pullId)} sync attempts reached maxAttempts ${maxAttempts}`,
+                );
+                process.exitCode = 1;
+                continue;
+            }
+            if (action.action === "dispatch") {
+                if (!workflow) throw new Error("ci.workflows.releasePr is required for PR sync");
+                await forge.dispatch(
+                    workflow.split("/").at(-1)!,
+                    lock.config.repository.baseBranch,
+                    { mode: "auto" },
+                    { dryRun },
+                );
+                continue;
+            }
             if (action.action === "skip") {
                 console.log(`skip ${action.pullId ?? action.markerName}: ${action.reason}`);
                 continue;

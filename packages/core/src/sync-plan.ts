@@ -20,6 +20,7 @@ export interface SyncFacts {
 }
 
 export type SyncActionKind =
+    | "dispatch"
     | "close"
     | "delete"
     | "redispatch"
@@ -42,6 +43,10 @@ export interface SyncAction {
  */
 export function syncPlan(facts: SyncFacts): SyncAction[] {
     const actions: SyncAction[] = [];
+
+    if (facts.pulls.length === 0 && facts.markers.length === 0) {
+        return [{ action: "dispatch", reason: "no open release PR" }];
+    }
 
     for (const pull of facts.pulls) {
         const marker = facts.markers.find((entry) => entry.version === pull.version);

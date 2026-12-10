@@ -19,7 +19,8 @@
         "schema:generate": "bun run --filter '@hatsu-js/schema' schema:generate && bun run format",
         "test": "vitest run",
         "test:watch": "vitest",
-        "check:versions": "bun tooling/versions.ts check"
+        "check:versions": "bun tooling/versions.ts check",
+        "hooks:install": "bun tooling/install-hooks.ts"
     },
     "devDependencies": {
         "@hatsu-js/config": "workspace:^",

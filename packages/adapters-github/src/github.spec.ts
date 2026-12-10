@@ -20,6 +20,39 @@ const forge = (handler: (command: readonly string[]) => CommandResult, token?: s
     new GitHubForge({ owner: "acme", repo: "widget", runner: new FakeRunner(handler), token });
 
 describe("GitHubForge", () => {
+    it("reuses an open pull request when create fails", async () => {
+        const gh = forge((command) => {
+            if (command[2] === "create") {
+                return { code: 1, stdout: "", stderr: "a pull request already exists" };
+            }
+            if (command[2] === "view") {
+                return ok(
+                    JSON.stringify({
+                        number: 4,
+                        headRefName: "release/1.2.3",
+                        baseRefName: "main",
+                        title: "chore(release): v1.2.3",
+                        state: "OPEN",
+                        headRefOid: "head123",
+                        baseRefOid: "base123",
+                        mergeCommit: null,
+                    }),
+                );
+            }
+            return ok();
+        });
+
+        const pull = await gh.openPull({
+            branch: "release/1.2.3",
+            base: "main",
+            title: "chore(release): v1.2.3",
+            body: "body",
+        });
+
+        expect(pull.number).toBe(4);
+        expect(pull.state).toBe("open");
+    });
+
     it("lists open pull requests", async () => {
         const gh = forge(() =>
             ok(
