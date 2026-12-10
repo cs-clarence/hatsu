@@ -36,7 +36,7 @@ function inspectHandler(version = "1.2.3", digest = "sha256:aaa") {
     return (command: readonly string[]): CommandResult => {
         const field = command.at(-1);
         if (field === "{{json .Image}}") return ok(imageJson(version));
-        if (field === "{{json .Manifest}}") return ok(JSON.stringify({ digest }));
+        if (field === "{{json .}}") return ok(JSON.stringify({ Manifest: { digest } }));
         return ok();
     };
 }

@@ -108,11 +108,10 @@ function labels(value: unknown): Record<string, string> {
 }
 
 function manifestDigest(value: unknown): string | null {
-    if (isRecord(value) && typeof value.digest === "string") return value.digest;
-    if (isRecord(value)) {
-        for (const entry of Object.values(value)) {
-            if (isRecord(entry) && typeof entry.digest === "string") return entry.digest;
-        }
+    if (!isRecord(value)) return null;
+    for (const key of ["Manifest", "ManifestList"]) {
+        const entry = value[key];
+        if (isRecord(entry) && typeof entry.digest === "string") return entry.digest;
     }
     return null;
 }
@@ -192,7 +191,15 @@ export class OciPublisher implements Publisher {
     }
 
     private async digestOf(ref: string): Promise<string | null> {
-        return manifestDigest(await this.inspectImage(ref, "Manifest"));
+        const result = await this.runner.run(
+            ["docker", "buildx", "imagetools", "inspect", ref, "--format", "{{json .}}"],
+            { cwd: process.cwd() },
+        );
+        if (result.code !== 0) {
+            if (/not found|manifest unknown|404|no such manifest/i.test(result.stderr)) return null;
+            throw new Error(`cannot inspect ${ref}: ${result.stderr.trim()}`);
+        }
+        return manifestDigest(JSON.parse(result.stdout) as unknown);
     }
 
     async build(ctx: PublishContext): Promise<ArtifactRef> {
