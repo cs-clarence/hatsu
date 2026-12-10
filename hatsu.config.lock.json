@@ -1,0 +1,138 @@
+{
+    "schemaVersion": 1,
+    "source": "hatsu.config.ts",
+    "env": {},
+    "configHash": "sha256-967c779d8fe20416c82441abc9c97187224abdd318ff36a40cfc8f6dccff52fd",
+    "config": {
+        "schemaVersion": 1,
+        "repository": {
+            "forge": "github",
+            "owner": "cs-clarence",
+            "name": "hatsu",
+            "baseBranch": "main",
+            "tagPrefix": "v"
+        },
+        "engine": {
+            "adapter": "git-cliff",
+            "mode": "detect-and-render"
+        },
+        "channels": [
+            {
+                "name": "rc",
+                "rank": 1,
+                "preRelease": "-rc.N",
+                "supports": ["major", "minor", "patch"],
+                "targets": {
+                    "npm": {
+                        "exact": true,
+                        "tag": "next"
+                    }
+                },
+                "trigger": "tag",
+                "versionScheme": "counter"
+            },
+            {
+                "name": "stable",
+                "rank": 2,
+                "preRelease": null,
+                "supports": ["major", "minor", "patch"],
+                "targets": {
+                    "npm": {
+                        "exact": true,
+                        "tag": "latest"
+                    }
+                },
+                "trigger": "tag",
+                "versionScheme": "counter"
+            }
+        ],
+        "versioning": {
+            "groups": {
+                "core": {
+                    "files": [
+                        {
+                            "path": "package.json",
+                            "kind": "manifest"
+                        },
+                        {
+                            "path": "apps/cli/package.json",
+                            "kind": "manifest"
+                        },
+                        {
+                            "path": "bun.lock",
+                            "kind": "lockfile",
+                            "refresh": ["bun", "install", "--lockfile-only"]
+                        }
+                    ],
+                    "changelog": {
+                        "path": "CHANGELOG.md"
+                    },
+                    "role": "driver",
+                    "versionSource": "package.json",
+                    "trigger": {
+                        "from": "paths",
+                        "include": [
+                            "packages/schema/**",
+                            "packages/core/**",
+                            "packages/config/**",
+                            "packages/presets/**",
+                            "packages/plugin-api/**",
+                            "packages/manifest-sync/**",
+                            "packages/command-runner/**",
+                            "packages/adapters-git/**",
+                            "packages/adapters-git-cliff/**",
+                            "packages/adapters-github/**",
+                            "packages/artifact-store/**",
+                            "packages/publisher-npm/**",
+                            "packages/publisher-oci/**",
+                            "apps/**"
+                        ]
+                    },
+                    "tag": "v{{version}}"
+                }
+            }
+        },
+        "plugins": [],
+        "publish": {
+            "enabled": true,
+            "verify": [
+                ["bun", "run", "check"],
+                ["bun", "run", "test"],
+                ["bun", "run", "build"]
+            ],
+            "publishers": [
+                {
+                    "id": "npm",
+                    "adapter": "npm",
+                    "provenance": true,
+                    "packages": [
+                        {
+                            "name": "@hatsu-js/cli",
+                            "dir": "apps/cli"
+                        }
+                    ]
+                }
+            ]
+        },
+        "ci": {
+            "adapter": "github-actions",
+            "node": "26",
+            "pin": "sha",
+            "cli": {
+                "version": "0.1.0",
+                "integrity": "sha256-gk9sGeNBkKSR6H5I8iJ+pBmfYHW/uClGAfj386Z7aqY="
+            },
+            "workflows": {
+                "releasePr": ".github/workflows/hatsu-release-pr.yaml",
+                "sync": ".github/workflows/hatsu-release-pr-sync.yaml",
+                "tag": ".github/workflows/hatsu-release-tag.yaml",
+                "publish": ".github/workflows/hatsu-release.yaml"
+            },
+            "environments": {
+                "releasePr": "release-pr",
+                "tag": "release-tag",
+                "publish": "release"
+            }
+        }
+    }
+}
