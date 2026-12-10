@@ -14,8 +14,43 @@ concurrency:
   group: hatsu-release-tag-${{ github.event.workflow_run.head_sha || github.sha || github.run_id }}
   cancel-in-progress: false
 jobs:
-  tag:
+  detect:
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: read
+      pull-requests: read
+    outputs:
+      pending: ${{ steps.check.outputs.pending }}
+    steps:
+      - name: Check out the base branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: "main"
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v4
+        with:
+          node-version: "26"
+          package-manager-cache: false
+      - name: Fetch Hatsu
+        uses: ./.github/actions/hatsu-fetch
+      - name: Check for untagged release pull requests
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          output=$(node "$RUNNER_TEMP/hatsu.mjs" --dry-run tag reconcile)
+          if [ -n "$output" ]; then
+            echo "pending=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "pending=false" >> "$GITHUB_OUTPUT"
+          fi
+  tag:
+    needs: detect
+    if: needs.detect.outputs.pending == 'true'
     runs-on: ubuntu-latest
     environment: "release-tag"
     permissions:
