@@ -2,7 +2,12 @@ import type { WorkflowFileSystem } from "@hatsu-js/plugin-api";
 import { configSchema, type ReleaseConfig } from "@hatsu-js/schema";
 import { parse as parseYaml } from "yaml";
 import { describe, expect, it } from "vitest";
-import { GitHubActionsWorkflow, setupActionPath, workflowProblems } from "./workflow.ts";
+import {
+    GitHubActionsWorkflow,
+    fetchActionPath,
+    setupActionPath,
+    workflowProblems,
+} from "./workflow.ts";
 
 const INTEGRITY = "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
 
@@ -85,11 +90,12 @@ class FakeFs implements WorkflowFileSystem {
 }
 
 describe("GitHubActionsWorkflow", () => {
-    it("generates the setup action and the five workflows", async () => {
+    it("generates the setup and fetch actions plus the five workflows", async () => {
         const { files, byPath } = await generate();
 
         expect(files.map((file) => file.path)).toEqual([
             setupActionPath(),
+            fetchActionPath(),
             ".github/workflows/hatsu-release-pr.yaml",
             ".github/workflows/hatsu-release-pr-sync.yaml",
             ".github/workflows/hatsu-release-tag.yaml",
@@ -99,6 +105,24 @@ describe("GitHubActionsWorkflow", () => {
         for (const [path, content] of Object.entries(byPath)) {
             expect(() => parseYaml(content), path).not.toThrow();
         }
+        expect(byPath[fetchActionPath()]).toContain("HATSU_INTEGRITY:");
+        expect(byPath[".github/workflows/hatsu-release-pr.yaml"]).toContain(
+            "uses: ./.github/actions/hatsu-fetch",
+        );
+    });
+
+    it("applies ci.actions and ci.tools overrides", async () => {
+        const config = makeConfig();
+        const customCheckout = "actions/checkout@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        config.ci!.actions = { checkout: customCheckout };
+        config.ci!.tools = { gitCliff: "2.15.0", cargoBinstall: "1.30.0" };
+
+        const { byPath } = await generate(config);
+        expect(byPath[".github/workflows/hatsu-release-pr.yaml"]).toContain(
+            `uses: ${customCheckout}`,
+        );
+        expect(byPath[setupActionPath()]).toContain('GIT_CLIFF_VERSION: "2.15.0"');
+        expect(byPath[setupActionPath()]).toContain('BINSTALL_VERSION: "1.30.0"');
     });
 
     it("verifies PR titles and commits by default and respects commits.ci toggles", async () => {
@@ -324,16 +348,17 @@ describe("GitHubActionsWorkflow", () => {
             { path: files[0]!.path, message: "generated file is missing" },
         ]);
 
-        fs.files.set(files[1]!.path, `${files[1]!.content}\n# drift`);
+        const workflowFile = files.find((file) => file.path.includes("/workflows/"))!;
+        fs.files.set(workflowFile.path, `${workflowFile.content}\n# drift`);
         const problems = await workflow.check(config, fs);
         expect(problems).toContainEqual({
-            path: files[1]!.path,
+            path: workflowFile.path,
             message: "generated file is stale; run hatsu ci generate --write",
         });
 
-        fs.files.set(files[1]!.path, files[1]!.content.replace(/^permissions: \{\}\n/m, ""));
+        fs.files.set(workflowFile.path, workflowFile.content.replace(/^permissions: \{\}\n/m, ""));
         expect(await workflow.check(config, fs)).toContainEqual({
-            path: files[1]!.path,
+            path: workflowFile.path,
             message: "missing top-level permissions: {}",
         });
     });

@@ -74,7 +74,7 @@ Installs or removes a `# @@hatsu-managed` block in the repository's `commit-msg`
 ## `hatsu ci`
 
 ```text
-hatsu ci <generate|check|setup>
+hatsu ci <generate|check|setup|update-pins>
 ```
 
 ### `hatsu ci generate`
@@ -83,7 +83,7 @@ hatsu ci <generate|check|setup>
 | --------- | -------- | ---------------------------------- |
 | `--write` | No       | Write the generated files to disk. |
 
-This command reads the lock and the `ci` block. Without `--write`, it prints a JSON object with `dryRun` and `files`. With `--write`, it writes five workflows and one composite action (four workflows when `commits.ci.enabled` is `false`):
+This command reads the lock and the `ci` block. Without `--write`, it prints a JSON object with `dryRun` and `files`. With `--write`, it writes five workflows and two composite actions (four workflows when `commits.ci.enabled` is `false`):
 
 - `.github/workflows/hatsu-release-pr.yaml`
 - `.github/workflows/hatsu-release-pr-sync.yaml`
@@ -91,8 +91,9 @@ This command reads the lock and the `ci` block. Without `--write`, it prints a J
 - `.github/workflows/hatsu-release.yaml`
 - `.github/workflows/hatsu-commits.yaml`
 - `.github/actions/hatsu-setup/action.yaml`
+- `.github/actions/hatsu-fetch/action.yaml`
 
-`ci.workflows` can change the workflow paths. The composite action path is fixed.
+`ci.workflows` can change the workflow paths. The composite action paths are fixed.
 
 With `--dry-run`, it prints the files and writes nothing.
 
@@ -125,6 +126,14 @@ hatsu ci setup [--reviewer <spec>...] [--no-prevent-self-review]
 Creates or updates the three GitHub Actions environments (`release-pr`, `release-tag`, `release`, or custom names from `ci.environments`) via `gh api`, adds branch/tag deployment policies, and prints JSON listing each environment (`created`, `updated`, or `would-create`), its policies (`created` or `existing`), reviewers, and any missing secrets (such as `NPM_TOKEN`).
 
 Re-running is idempotent: existing environments and policies are preserved, and existing reviewers are kept when `--reviewer` is omitted. With `--dry-run`, it prints the plan without calling GitHub.
+
+### `hatsu ci update-pins`
+
+```text
+hatsu ci update-pins
+```
+
+Queries GitHub (`gh api`) for the latest release tag and commit SHA of every pinned GitHub Action used by the generated workflows, and prints the resolved `ci.actions` map plus a per-action diff as JSON. Paste updated entries into `ci.actions` in `hatsu.config.ts`, then run `hatsu config resolve` and `hatsu ci generate --write`.
 
 ## `hatsu plan`
 

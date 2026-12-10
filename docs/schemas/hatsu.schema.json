@@ -907,6 +907,31 @@
                     "required": ["releasePr", "tag", "publish"],
                     "additionalProperties": false
                 },
+                "tools": {
+                    "type": "object",
+                    "properties": {
+                        "gitCliff": {
+                            "type": "string",
+                            "minLength": 1
+                        },
+                        "cargoBinstall": {
+                            "type": "string",
+                            "minLength": 1
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "actions": {
+                    "type": "object",
+                    "propertyNames": {
+                        "type": "string",
+                        "minLength": 1
+                    },
+                    "additionalProperties": {
+                        "type": "string",
+                        "pattern": "^[^@\\s]+@[0-9a-f]{40}$"
+                    }
+                },
                 "options": {
                     "type": "object",
                     "propertyNames": {

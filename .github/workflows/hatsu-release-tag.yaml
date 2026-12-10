@@ -27,7 +27,7 @@ jobs:
       actions: write
     steps:
       - name: Check out the merge commit
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.event.pull_request.merge_commit_sha }}
           fetch-depth: 0
@@ -37,18 +37,7 @@ jobs:
         with:
           install-dependencies: "false"
       - name: Fetch Hatsu
-        env:
-          HATSU_URL: "https://github.com/cs-clarence/hatsu/releases/download/v0.1.0/hatsu.mjs"
-          HATSU_INTEGRITY: "sha256-c4qZsLYUIyiHo1bxs6G9+rHXUNlYgdEXgAZ1JLGF7p4="
-        run: |
-          curl -fsSL -o "$RUNNER_TEMP/hatsu.mjs" "$HATSU_URL"
-          HATSU_FILE="$RUNNER_TEMP/hatsu.mjs" node -e '
-            const fs = require("fs");
-            const crypto = require("crypto");
-            const [algorithm, expected] = process.env.HATSU_INTEGRITY.split("-");
-            const actual = crypto.createHash(algorithm).update(fs.readFileSync(process.env.HATSU_FILE)).digest("base64");
-            if (actual !== expected) { console.error("Hatsu integrity mismatch"); process.exit(1); }
-          '
+        uses: ./.github/actions/hatsu-fetch
       - name: Wait for the required checks
         env:
           GH_TOKEN: ${{ github.token }}

@@ -248,6 +248,13 @@ export const ciSchema = z.strictObject({
             publish: z.string().min(1),
         })
         .optional(),
+    tools: z
+        .strictObject({
+            gitCliff: z.string().min(1).optional(),
+            cargoBinstall: z.string().min(1).optional(),
+        })
+        .optional(),
+    actions: z.record(z.string().min(1), z.string().regex(/^[^@\s]+@[0-9a-f]{40}$/)).optional(),
     options: z.record(z.string(), z.unknown()).optional(),
 });
 

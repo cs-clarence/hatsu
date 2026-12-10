@@ -1,5 +1,9 @@
 import path from "node:path";
-import { GitHubActionsWorkflow, setupGitHubEnvironments } from "@hatsu-js/adapters-github";
+import {
+    GitHubActionsWorkflow,
+    fetchLatestActionPins,
+    setupGitHubEnvironments,
+} from "@hatsu-js/adapters-github";
 import { NodeCommandRunner } from "@hatsu-js/command-runner";
 import { LOCK_FILE, readLock } from "@hatsu-js/config";
 import type { Command } from "@commander-js/extra-typings";
@@ -54,6 +58,11 @@ export async function runCiCommand(
                 preventSelfReview: options.preventSelfReview,
             });
             console.log(JSON.stringify({ dryRun, environments: outcomes }, null, 4));
+            return;
+        }
+        if (action === "update-pins") {
+            const result = await fetchLatestActionPins(new NodeCommandRunner(), config.ci.actions);
+            console.log(JSON.stringify(result, null, 4));
             return;
         }
         if (action !== "generate") throw new Error(`unknown ci action: ${action}`);

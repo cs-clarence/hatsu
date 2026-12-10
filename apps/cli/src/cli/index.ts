@@ -99,6 +99,11 @@ export function buildProgram(): Command {
         .action(async (options) => {
             await runCiCommand(program, "setup", options);
         });
+    ci.command("update-pins")
+        .description("Resolve the latest full-SHA pins for all GitHub Actions used by workflows")
+        .action(async () => {
+            await runCiCommand(program, "update-pins", {});
+        });
 
     program
         .command("plan")
