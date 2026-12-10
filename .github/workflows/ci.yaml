@@ -30,16 +30,10 @@ jobs:
         uses: ./.github/actions/hatsu-setup
         with:
           install-dependencies: "true"
-      - name: Fetch Hatsu
-        uses: ./.github/actions/hatsu-fetch
       - name: Check types, lint, and formatting
         run: bun run check
       - name: Check package versions
         run: bun run check:versions
-      - name: Check Hatsu config lock and synced configs
-        run: node "$RUNNER_TEMP/hatsu.mjs" config check
-      - name: Check generated workflows
-        run: node "$RUNNER_TEMP/hatsu.mjs" ci check
 
   build:
     name: Build
@@ -56,8 +50,14 @@ jobs:
         uses: ./.github/actions/hatsu-setup
         with:
           install-dependencies: "true"
+      - name: Fetch Hatsu
+        uses: ./.github/actions/hatsu-fetch
       - name: Build packages and CLI
         run: bun run build
+      - name: Check Hatsu config lock and synced configs
+        run: node "$RUNNER_TEMP/hatsu.mjs" config check
+      - name: Check generated workflows
+        run: node "$RUNNER_TEMP/hatsu.mjs" ci check
 
   test:
     name: Test
