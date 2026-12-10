@@ -260,14 +260,59 @@ An incomplete previous release blocks a new stable. Inside `retryWindowHours`, t
 you to retry it; after the window, it asks for a reviewed `{ version, reason }` entry in
 `abandonmentFile`.
 
+## Configure commit rules
+
+`hatsu.config.ts` can be the single source of truth for commit message verification and
+`git-cliff` commit parsing:
+
+```ts
+commits: {
+    maxHeaderLength: 100,
+    scopes: ["cli", "core"], // optional scope allowlist
+    ignore: ["^(Merge |fixup! |squash! |amend! )"],
+    types: [
+        { type: "feat", group: "Features", bump: "minor" },
+        { type: "fix", group: "Bug Fixes", bump: "patch" },
+        { type: "perf", group: "Performance", bump: "patch" },
+        { type: "security", group: "Security", bump: "patch" },
+        { type: "docs", group: "Documentation", skip: true },
+        { type: "chore", group: "Miscellaneous Tasks", skip: true },
+    ],
+},
+```
+
+If you omit `commits`, Hatsu defaults to the 11 standard Conventional Commit types: `feat`
+(`minor`), `fix` (`patch`), `perf` (`patch`), and `revert` (`patch`) trigger releases, while
+`refactor`, `docs`, `style`, `test`, `build`, `ci`, and `chore` are accepted by
+`hatsu commit verify` and marked `skip: true` so they do not trigger a release on their own
+(breaking commits with `!` remain protected).
+
+After resolving the lock, sync the managed `# @@hatsu-managed` blocks into `cliff.toml`:
+
+```sh
+hatsu config sync
+```
+
+Everything outside the managed markers in `cliff.toml` (such as `[changelog]` templates or
+`tag_pattern`) stays untouched. To enforce the same rules locally on every commit, install the
+managed `commit-msg` hook:
+
+```sh
+hatsu hooks install
+```
+
 ## Validate the result
 
-Run the three config commands before you commit:
+Run the config commands before you commit:
 
 ```sh
 hatsu config resolve
+hatsu config sync
 hatsu config validate
 hatsu config check
 ```
 
-`resolve` writes the lock, `validate` checks the resolved data, and `check` verifies that the lock matches the source and that no local override exists.
+`resolve` writes the lock, `sync` updates managed blocks in external tool configs such as
+`cliff.toml`, `validate` checks the resolved data, and `check` verifies that the lock matches
+the source, no local override exists, and managed blocks have not drifted or been edited by
+hand.

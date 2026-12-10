@@ -14,6 +14,18 @@ git commit -m "chore: lock Hatsu config"
 
 If the source changed only because of an environment value, check the `env` map in the lock. `RELEASE_CONFIG_*` values are part of the hash.
 
+## `managed block "<section>" was edited by hand` or `is out of date; run hatsu config sync`
+
+A `# @@hatsu-managed` block in `cliff.toml` no longer matches `hatsu.config.lock.json` or was edited manually between the markers. Re-sync and commit:
+
+```sh
+hatsu config sync
+git add cliff.toml
+git commit -m "chore: sync cliff.toml"
+```
+
+Keep hand-written settings outside the `# @@hatsu-managed:begin` / `# @@hatsu-managed:end` markers.
+
 ## `hatsu.config.local.ts is present; CI must not depend on a local override`
 
 A development override exists in the checkout. Remove it or move it outside the repository. `hatsu config check` fails while the file exists, because a local override must never reach CI.

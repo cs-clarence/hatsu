@@ -97,10 +97,10 @@ v0 is pre-release. v0 supports:
 - GitHub as the forge
 - git-cliff as the version and changelog engine
 - Node and Bun repositories
-- the local plan, prepare, validate, guard, verify, build, publish, post-verify, push, PR, and tag commands
+- the local plan, prepare, validate, guard, verify, build, stage, smoke, publish, post-verify, push, PR, tag, commit verify, and hooks commands
 - the npm and OCI publishers
 - generated GitHub Actions workflows
-- the config lock and drift checks
+- the config lock, `cliff.toml` managed-block sync, and drift checks
 
 Not implemented yet:
 
