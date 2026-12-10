@@ -1,6 +1,6 @@
 {
     "name": "@hatsu-js/publisher-npm",
-    "version": "0.0.0",
+    "version": "0.2.0-rc.1",
     "description": "npm Publisher for Hatsu",
     "license": "Apache-2.0",
     "repository": {
