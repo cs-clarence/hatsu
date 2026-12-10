@@ -77,6 +77,7 @@ export async function previousReleaseProblems(
     now = new Date(),
 ): Promise<Problems> {
     if (!config.publish?.enabled) return [];
+    if (!isStable(version)) return [];
     if (!(config.publish.checks?.previousRelease ?? true)) return [];
     const problems: Problems = [];
     const ledgerFile = config.publish.checks?.abandonmentFile;

@@ -88,6 +88,20 @@ afterEach(async () => {
 const now = new Date("2026-12-10T12:00:00Z");
 
 describe("previousReleaseProblems", () => {
+    it("skips the previous-stable check for pre-releases", async () => {
+        const problems = await previousReleaseProblems(
+            config(),
+            "core",
+            "1.2.3-rc.1",
+            config().channels[0]!,
+            runner(),
+            process.cwd(),
+            now,
+        );
+
+        expect(problems).toEqual([]);
+    });
+
     it("asks for a retry inside the window", async () => {
         const problems = await previousReleaseProblems(
             config(),

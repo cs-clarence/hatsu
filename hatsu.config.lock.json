@@ -2,7 +2,7 @@
     "schemaVersion": 1,
     "source": "hatsu.config.ts",
     "env": {},
-    "configHash": "sha256-23317b21d95d30fea210222d073adecc7cc1ddaaf95025f815bcee38c949f7b3",
+    "configHash": "sha256-65447a048adcae7101a89e581555a055ff380fe80d5ddcaa4996541a186cf1d1",
     "config": {
         "schemaVersion": 1,
         "repository": {
@@ -206,6 +206,11 @@
         },
         "publish": {
             "enabled": true,
+            "checks": {
+                "previousRelease": true,
+                "abandonmentFile": "tooling/abandoned-releases.json",
+                "retryWindowHours": 48
+            },
             "verify": [
                 ["bun", "run", "check"],
                 ["bun", "run", "test"],
@@ -285,7 +290,7 @@
             "pin": "sha",
             "cli": {
                 "version": "0.1.0",
-                "integrity": "sha256-ktlO97ZrlXC1t/nvqkjJrmfqhRIEM+Qbl1ZMBcD6Auc="
+                "integrity": "sha256-b1ycl1nsgDuINy08x31441rOLNdZSjlm/POo1V9ik1c="
             },
             "workflows": {
                 "releasePr": ".github/workflows/release-pr.yaml",
