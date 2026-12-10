@@ -62,7 +62,8 @@ function tagPattern(ctx: EngineContext, optionalPrefix = false): string {
     const prefix = escapeTagPart(template.slice(0, at), ctx);
     const suffix = escapeTagPart(template.slice(at + marker.length), ctx);
     const version = "(?P<version>\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?)";
-    return `^${optionalPrefix ? `(?:${prefix})?` : prefix}${version}${suffix}$`;
+    const optional = prefix === "v" ? "(?:v)?" : `(?:${prefix}|v)?`;
+    return `^${optionalPrefix ? optional : prefix}${version}${suffix}$`;
 }
 
 function defaultScope(ctx: EngineContext): readonly string[] | undefined {
