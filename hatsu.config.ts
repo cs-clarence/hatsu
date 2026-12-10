@@ -49,6 +49,7 @@ export default defineConfig(githubActions(), {
                         "packages/publisher-npm/**",
                         "packages/publisher-oci/**",
                         "apps/**",
+                        // @anchor:new-core-trigger
                     ],
                 },
                 tag: "v{{version}}",
@@ -67,6 +68,7 @@ export default defineConfig(githubActions(), {
                     { path: "packages/adapters-github/package.json", kind: "manifest" },
                     { path: "packages/publisher-npm/package.json", kind: "manifest" },
                     { path: "packages/publisher-oci/package.json", kind: "manifest" },
+                    // @anchor:new-core-manifest
                     { path: "apps/cli/package.json", kind: "manifest" },
                     {
                         path: "bun.lock",
@@ -76,6 +78,28 @@ export default defineConfig(githubActions(), {
                 ],
                 changelog: { path: "CHANGELOG.md" },
             },
+            "@hatsu-js/tsconfig": {
+                role: "driver",
+                versionSource: "packages/tsconfig/package.json",
+                trigger: { from: "paths", include: ["packages/tsconfig/**"] },
+                tag: "{{package}}-v{{version}}",
+                files: [{ path: "packages/tsconfig/package.json", kind: "manifest" }],
+            },
+            "@hatsu-js/vite-config": {
+                role: "driver",
+                versionSource: "packages/vite-config/package.json",
+                trigger: { from: "paths", include: ["packages/vite-config/**"] },
+                tag: "{{package}}-v{{version}}",
+                files: [{ path: "packages/vite-config/package.json", kind: "manifest" }],
+            },
+            "@hatsu-js/vitest-config": {
+                role: "driver",
+                versionSource: "packages/vitest-config/package.json",
+                trigger: { from: "paths", include: ["packages/vitest-config/**"] },
+                tag: "{{package}}-v{{version}}",
+                files: [{ path: "packages/vitest-config/package.json", kind: "manifest" }],
+            },
+            // @anchor:new-tooling-package
         },
     },
     releasePr: {
@@ -90,7 +114,7 @@ export default defineConfig(githubActions(), {
         node: "26",
         cli: {
             version: "0.1.0",
-            integrity: "sha256-4UtTWc4FBRTvMNOjzho51iadnquQ6/XGYqe2X8F4KDU=",
+            integrity: "sha256-zQ0YjZhb5+Nusnp13nCGJ2UsSAWcf0sWvn/LzexxjZ8=",
         },
     },
     publish: {
@@ -119,6 +143,7 @@ export default defineConfig(githubActions(), {
                     { name: "@hatsu-js/adapters-github", dir: "packages/adapters-github" },
                     { name: "@hatsu-js/publisher-npm", dir: "packages/publisher-npm" },
                     { name: "@hatsu-js/publisher-oci", dir: "packages/publisher-oci" },
+                    // @anchor:new-core-npm-package
                     { name: "@hatsu-js/cli", dir: "apps/cli" },
                 ],
             },

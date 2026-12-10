@@ -34,7 +34,7 @@ jobs:
     outputs:
       matrix: ${{ steps.filter.outputs.matrix }}
     env:
-      ALL_LINES: '[{"line":"core","key":"0"}]'
+      ALL_LINES: '[{"line":"core","key":"0"},{"line":"@hatsu-js/tsconfig","key":"1"},{"line":"@hatsu-js/vite-config","key":"2"},{"line":"@hatsu-js/vitest-config","key":"3"}]'
       INPUT_LINE: ${{ inputs.line }}
     steps:
       - name: Select driver lines

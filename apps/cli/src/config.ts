@@ -79,7 +79,7 @@ export async function runConfigCommand(
                             ? [
                                   `${path.relative(root, target)} is missing; run \`hatsu config sync\``,
                               ]
-                            : checkCliffConfig(content, result.lock!.config.commits).map(
+                            : checkCliffConfig(content, result.lock!.config).map(
                                   (problem) => `${path.relative(root, target)}: ${problem}`,
                               );
                     if (syncProblems.length > 0) {
@@ -107,7 +107,7 @@ export async function runConfigCommand(
             } catch {
                 existing = "";
             }
-            const updated = syncCliffConfig(existing, lock.config.commits);
+            const updated = syncCliffConfig(existing, lock.config);
             if (program.getOptionValue("dryRun") === true) {
                 console.log(updated);
                 return;

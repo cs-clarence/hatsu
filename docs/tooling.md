@@ -60,11 +60,12 @@ provenance and the Hatsu adaptations.
 
 ## Release configuration
 
-The repository's own release config is `cliff.toml`. The `[git]` and `[changelog]` tables are read by git-cliff; the `[hatsu.packages.*]` tables are release groups read by `tooling/versions.ts` and the generator.
+The repository's single source of truth for release configuration is `hatsu.config.ts` (resolved to `hatsu.config.lock.json`).
 
-- `cliff.toml` — release groups adapted from launchpad-kit/launchpad's release config. `core` is one version for the shipped packages and `apps/**`; the shared `tsconfig`/`vite-config`/`vitest-config` packages and any generator `tooling` package are independent. New packages are registered through the generator's anchors.
-- `tooling/versions.ts` — syncs the selected manifests and refreshes `bun.lock`; `check` verifies all versions and group registration.
-- `bun run check:versions` — run the checker manually; it is not part of `bun run check` yet.
+- `hatsu.config.ts` / `hatsu.config.lock.json` — defines the `core` driver group (shipped packages and `apps/**`) and the independent tooling groups (`@hatsu-js/tsconfig`, `@hatsu-js/vite-config`, `@hatsu-js/vitest-config`). New packages are wired into `hatsu.config.ts` through the `ts-package` generator's anchors.
+- `cliff.toml` — its `[bump]`, `[remote.github]`, `[changelog]`, and `[git]` (including `tag_pattern` and `commit_parsers`) sections are synced from `hatsu.config.lock.json` via `hatsu config sync`.
+- `tooling/versions.ts` — reads `hatsu.config.lock.json`, syncs the selected manifests and refreshes `bun.lock`; `check` verifies all versions and group registration.
+- `bun run check:versions` — runs the version consistency check.
 - `bun run hooks:install` — installs the Hatsu-managed `commit-msg` hook (`hatsu hooks install`) to verify commit headers with `hatsu commit verify`.
 
 ## Omni workspace

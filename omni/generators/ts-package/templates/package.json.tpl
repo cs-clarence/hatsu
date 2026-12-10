@@ -3,9 +3,18 @@
     "type": "module",
     "description": "{{ inputs.package_description }}",
     "version": "{{ inputs.package_version }}",
-    "private": {{ not inputs.published }},
+    {% if not inputs.published %}
+    "private": true,
+    {% endif %}
     "license": "{{ inputs.package_license }}",
     {% if inputs.published %}
+    "files": [
+        {% if inputs.package_type == 'script' and not inputs.script_can_be_used_as_lib %}
+        "dist/cli.mjs"
+        {% else %}
+        "dist"
+        {% endif %}
+    ],
     "repository": {
         "type": "git",
         "url": "git+{{ vars.repository_url }}.git",
@@ -41,15 +50,9 @@
     {% if inputs.package_type == 'lib' or (inputs.package_type == 'script' and inputs.script_can_be_used_as_lib) %}
     "exports": {
         ".": {
-            "types": "./src/index.ts",
-            "import": {
-                "development": "./src/index.ts",
-                "default": "./src/index.ts"
-            },
-            "require": {
-                "development": "./src/index.ts",
-                "default": "./src/index.ts"
-            }
+            "development": "./src/index.ts",
+            "types": "./dist/index.d.ts",
+            "import": "./dist/index.mjs"
         }
     },
     {% endif %}

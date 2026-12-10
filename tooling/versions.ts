@@ -8,7 +8,6 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import JSONC from "comment-json";
-import { parse as parseToml } from "smol-toml";
 
 import { compareSemver } from "../packages/core/src/semver-compare.ts";
 
@@ -20,14 +19,13 @@ const SEMVER = new RegExp(
 );
 const VERSION_LINE = /^(\s*"version":\s*)"[^"]*"/m;
 
-interface ReleasePackage {
-    path: string;
-    changelog_path?: string;
-    include?: string[];
+interface LockGroup {
+    versionSource?: string;
+    trigger?: { from?: string; include?: string[] };
 }
 
-interface CliffConfig {
-    hatsu?: { packages?: Record<string, ReleasePackage> };
+interface HatsuLock {
+    config?: { versioning?: { groups?: Record<string, LockGroup> } };
 }
 
 export interface Workspace {
@@ -39,20 +37,25 @@ export interface Workspace {
 const readJson = (file: string) =>
     JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
 
-function cliffConfig(root: string): CliffConfig {
-    return parseToml(readFileSync(path.join(root, "cliff.toml"), "utf8")) as CliffConfig;
+function hatsuGroups(root: string): Record<string, LockGroup> {
+    const lock = JSON.parse(
+        readFileSync(path.join(root, "hatsu.config.lock.json"), "utf8"),
+    ) as HatsuLock;
+    return lock.config?.versioning?.groups ?? {};
 }
 
 export function independentPackages(root: string): Map<string, string> {
     const found = new Map<string, string>();
-    for (const [name, entry] of Object.entries(cliffConfig(root).hatsu?.packages ?? {})) {
-        if (name !== CORE) found.set(name, path.posix.normalize(entry.path));
+    for (const [name, entry] of Object.entries(hatsuGroups(root))) {
+        if (name !== CORE && entry.versionSource) {
+            found.set(name, path.posix.normalize(path.posix.dirname(entry.versionSource)));
+        }
     }
     return found;
 }
 
 export function coreIncludes(root: string): string[] {
-    return cliffConfig(root).hatsu?.packages?.[CORE]?.include ?? [];
+    return hatsuGroups(root)[CORE]?.trigger?.include ?? [];
 }
 
 export function workspaces(root: string): Workspace[] {
@@ -117,7 +120,9 @@ export function checkVersions(root: string): string[] {
             );
         }
         if (workspace.dir !== "." && !covered(includes, workspace.dir)) {
-            problems.push(`${workspace.dir} is not in the core include list of cliff.toml`);
+            problems.push(
+                `${workspace.dir} is not in the core trigger include list of hatsu.config.lock.json`,
+            );
         }
     }
 
@@ -158,7 +163,7 @@ export function syncVersions(root: string, pkg: string, version: string): string
         dirs = sharedWorkspaces(root).map((workspace) => workspace.dir);
     } else {
         const dir = independentPackages(root).get(pkg);
-        if (!dir) throw new Error(`${pkg} is not a package registered in cliff.toml`);
+        if (!dir) throw new Error(`${pkg} is not a package registered in hatsu.config.lock.json`);
         dirs = [dir];
     }
     for (const dir of dirs) setVersion(path.join(root, dir, "package.json"), version);

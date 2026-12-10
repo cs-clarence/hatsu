@@ -93,8 +93,11 @@ function configArgs(ctx: EngineContext): string[] {
 export {
     checkCliffConfig,
     cliffConfigPath,
+    deriveCliffTagPattern,
     renderCliffBumpBlock,
+    renderCliffChangelogBlock,
     renderCliffGitBlock,
+    renderCliffRemoteBlock,
     syncCliffConfig,
 } from "./sync.ts";
 

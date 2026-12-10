@@ -1,38 +1,69 @@
-import { describe, expect, it } from "vitest";
+import { configSchema, type Commits, type ReleaseConfig } from "@hatsu-js/schema";
 import { parse as parseToml } from "smol-toml";
-import { checkCliffConfig, syncCliffConfig } from "./sync.ts";
+import { describe, expect, it } from "vitest";
+import { checkCliffConfig, deriveCliffTagPattern, syncCliffConfig } from "./sync.ts";
+
+function makeConfig(commits?: Commits): ReleaseConfig {
+    return configSchema.parse({
+        repository: { forge: "github", owner: "acme", name: "widget" },
+        engine: { adapter: "git-cliff" },
+        ...(commits ? { commits } : {}),
+        channels: [
+            {
+                name: "stable",
+                rank: 1,
+                preRelease: null,
+                supports: ["major", "minor", "patch"],
+                targets: { npm: { tag: "latest" } },
+            },
+        ],
+        versioning: {
+            groups: {
+                core: {
+                    role: "driver",
+                    tag: "v{{version}}",
+                    versionSource: "package.json",
+                    files: [{ path: "package.json", kind: "manifest" }],
+                },
+            },
+        },
+    });
+}
 
 describe("cliff.toml sync", () => {
-    it("syncs managed [git] and [bump] blocks while preserving user tables", () => {
-        const existing = `[changelog]
+    it("derives tag_pattern from the driver tag template", () => {
+        expect(deriveCliffTagPattern(makeConfig())).toBe(
+            "^v(?P<version>[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?)$",
+        );
+    });
 
-[git]
-tag_pattern = "^v(?P<version>[0-9]+\\\\.[0-9]+\\\\.[0-9]+)$"
-sort_commits = "oldest"
-
-[bump]
+    it("syncs managed [remote.github], [changelog], [git], and [bump] blocks while preserving user tables", () => {
+        const existing = `[bump]
 initial_tag = "v0.1.0"
 
 [hatsu.packages.core]
 path = "."
 `;
-        const commits = {
+        const config = makeConfig({
             maxHeaderLength: 100,
             ignore: ["^Merge "],
             types: [
-                { type: "feat", group: "Features", bump: "minor" as const, skip: false },
-                { type: "fix", group: "Bug Fixes", bump: "patch" as const, skip: false },
-                { type: "security", group: "Security", bump: "minor" as const, skip: false },
-                { type: "chore", bump: "none" as const, skip: true },
+                { type: "feat", group: "Features", bump: "minor", skip: false },
+                { type: "fix", group: "Bug Fixes", bump: "patch", skip: false },
+                { type: "security", group: "Security", bump: "minor", skip: false },
+                { type: "chore", bump: "none", skip: true },
             ],
-        };
+        });
 
-        const synced = syncCliffConfig(existing, commits);
+        const synced = syncCliffConfig(existing, config);
 
-        expect(checkCliffConfig(synced, commits)).toEqual([]);
+        expect(checkCliffConfig(synced, config)).toEqual([]);
         const parsed = parseToml(synced) as {
+            remote: { github: { owner: string; repo: string } };
+            changelog: { trim: boolean; body: string };
             git: {
                 tag_pattern: string;
+                sort_commits: string;
                 conventional_commits: boolean;
                 protect_breaking_commits: boolean;
                 commit_parsers: unknown[];
@@ -44,7 +75,12 @@ path = "."
             };
             hatsu: { packages: { core: { path: string } } };
         };
-        expect(parsed.git.tag_pattern).toBe("^v(?P<version>[0-9]+\\.[0-9]+\\.[0-9]+)$");
+        expect(parsed.remote.github).toEqual({ owner: "acme", repo: "widget" });
+        expect(parsed.changelog.trim).toBe(true);
+        expect(parsed.changelog.body).toContain("https://github.com/acme/widget/compare/");
+        expect(parsed.changelog.body).toContain("commit.remote.username");
+        expect(parsed.git.tag_pattern).toBe(deriveCliffTagPattern(config));
+        expect(parsed.git.sort_commits).toBe("oldest");
         expect(parsed.git.conventional_commits).toBe(true);
         expect(parsed.git.protect_breaking_commits).toBe(true);
         expect(parsed.git.commit_parsers).toEqual([
@@ -59,23 +95,26 @@ path = "."
         expect(parsed.hatsu.packages.core.path).toBe(".");
     });
 
-    it("creates [git] and [bump] tables when starting from an empty file", () => {
-        const synced = syncCliffConfig("");
-        expect(checkCliffConfig(synced)).toEqual([]);
+    it("creates all managed tables when starting from an empty file", () => {
+        const config = makeConfig();
+        const synced = syncCliffConfig("", config);
+        expect(checkCliffConfig(synced, config)).toEqual([]);
+        expect(parseToml(synced)).toHaveProperty("remote.github.owner", "acme");
         expect(parseToml(synced)).toHaveProperty("git.commit_parsers");
         expect(parseToml(synced)).toHaveProperty("bump.breaking_always_bump_major", true);
     });
 
     it("detects hand edits and config drift", () => {
-        const synced = syncCliffConfig("");
+        const config = makeConfig();
+        const synced = syncCliffConfig("", config);
         const edited = synced.replace("Features", "Shiny Features");
-        expect(checkCliffConfig(edited)[0]).toContain("edited by hand");
+        expect(checkCliffConfig(edited, config)[0]).toContain("edited by hand");
 
-        const otherCommits = {
+        const other = makeConfig({
             maxHeaderLength: 100,
             ignore: ["^Merge "],
-            types: [{ type: "feat", group: "New Things", bump: "minor" as const, skip: false }],
-        };
-        expect(checkCliffConfig(synced, otherCommits)[0]).toContain("out of date");
+            types: [{ type: "feat", group: "New Things", bump: "minor", skip: false }],
+        });
+        expect(checkCliffConfig(synced, other)[0]).toContain("out of date");
     });
 });

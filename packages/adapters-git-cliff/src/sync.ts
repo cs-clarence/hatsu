@@ -12,13 +12,78 @@ function tomlString(value: string): string {
     return JSON.stringify(value);
 }
 
+function escapeRegex(value: string): string {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 export function cliffConfigPath(config: ReleaseConfig): string {
     const custom = config.engine.options?.config;
     return typeof custom === "string" && custom.length > 0 ? custom : "cliff.toml";
 }
 
-export function renderCliffGitBlock(commits?: Commits): string {
-    const { types } = effectiveCommits(commits);
+/** Derive git-cliff's `[git].tag_pattern` from the primary driver group's tag template. */
+export function deriveCliffTagPattern(config: ReleaseConfig): string {
+    const driver = Object.entries(config.versioning.groups).find(
+        ([, group]) => group.role === "driver",
+    );
+    const line = driver?.[0] ?? "";
+    const packageName = line.split("/").at(-1) ?? line;
+    const template = driver?.[1].tag ?? `${config.repository.tagPrefix}{{version}}`;
+    const marker = "{{version}}";
+    const at = template.indexOf(marker);
+    if (at < 0) {
+        return `^${escapeRegex(config.repository.tagPrefix)}(?P<version>[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?)$`;
+    }
+    const escapePart = (part: string) =>
+        escapeRegex(part)
+            .replaceAll("\\{\\{X.Y\\}\\}", "[0-9]+\\.[0-9]+")
+            .replaceAll("\\{\\{X\\}\\}", "[0-9]+")
+            .replaceAll("\\{\\{package\\}\\}", escapeRegex(packageName))
+            .replaceAll("\\{\\{channel\\}\\}", ".*");
+    const prefix = escapePart(template.slice(0, at));
+    const suffix = escapePart(template.slice(at + marker.length));
+    return `^${prefix}(?P<version>[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?)${suffix}$`;
+}
+
+export function renderCliffRemoteBlock(config: ReleaseConfig): string | null {
+    if (config.repository.forge !== "github") return null;
+    return [
+        `owner = ${tomlString(config.repository.owner)}`,
+        `repo = ${tomlString(config.repository.name)}`,
+    ].join("\n");
+}
+
+export function renderCliffChangelogBlock(config: ReleaseConfig): string {
+    const isGitHub = config.repository.forge === "github";
+    const repoUrl = `https://github.com/${config.repository.owner}/${config.repository.name}`;
+    const versionHeading = isGitHub
+        ? `## [{{ version }}](${repoUrl}/compare/{% if previous.version %}{{ previous.version }}{% else %}{{ version }}{% endif %}..{{ version }}) - {{ timestamp | date(format="%Y-%m-%d") }}`
+        : `## [{{ version }}] - {{ timestamp | date(format="%Y-%m-%d") }}`;
+    const commitLine = isGitHub
+        ? `- {% if commit.scope %}(**{{ commit.scope }}**) {% endif %}{% if commit.breaking %}[**breaking**] {% endif %}{{ commit.message }} - ([{{ commit.id | truncate(length=7, end="") }}](${repoUrl}/commit/{{ commit.id }})) - {% if commit.remote.username %}[@{{ commit.remote.username }}](https://github.com/{{ commit.remote.username }}){% else %}{{ commit.author.name }}{% endif %}`
+        : `- {% if commit.scope %}(**{{ commit.scope }}**) {% endif %}{% if commit.breaking %}[**breaking**] {% endif %}{{ commit.message }} - {{ commit.author.name }}`;
+
+    return [
+        "trim = true",
+        'body = """',
+        "{% if version %}\\",
+        versionHeading,
+        "{% else %}\\",
+        "## [unreleased]",
+        "{% endif %}\\",
+        '{% for group, commits in commits | group_by(attribute="group") %}',
+        "#### {{ group }}",
+        "{% for commit in commits %}\\",
+        commitLine,
+        "{% endfor %}\\",
+        "{% endfor %}",
+        '"""',
+    ].join("\n");
+}
+
+export function renderCliffGitBlock(config: ReleaseConfig, commits?: Commits): string {
+    const { types } = effectiveCommits(commits ?? config.commits);
+    const tagPattern = deriveCliffTagPattern(config);
     const parsers = types.map((entry) => {
         const message = tomlString(`^${entry.type}`);
         if (entry.skip) return `    { message = ${message}, skip = true },`;
@@ -26,6 +91,8 @@ export function renderCliffGitBlock(commits?: Commits): string {
         return `    { message = ${message}, group = ${group} },`;
     });
     return [
+        `tag_pattern = ${tomlString(tagPattern)}`,
+        'sort_commits = "oldest"',
         "conventional_commits = true",
         "protect_breaking_commits = true",
         "commit_parsers = [",
@@ -60,20 +127,38 @@ export function renderCliffBumpBlock(commits?: Commits): string {
     return lines.join("\n");
 }
 
-/** Update the Hatsu-managed `[git]` and `[bump]` blocks in a `cliff.toml` document. */
-export function syncCliffConfig(content: string, commits?: Commits): string {
-    const withGit = syncManagedBlock(content, "git", COMMAND, renderCliffGitBlock(commits), {
+/** Update the Hatsu-managed blocks in a `cliff.toml` document from `hatsu.config.lock.json`. */
+export function syncCliffConfig(content: string, config: ReleaseConfig): string {
+    let next = content;
+    const remote = renderCliffRemoteBlock(config);
+    if (remote !== null) {
+        next = syncManagedBlock(next, "remote-github", COMMAND, remote, {
+            afterHeader: "[remote.github]",
+        });
+    }
+    next = syncManagedBlock(next, "changelog", COMMAND, renderCliffChangelogBlock(config), {
+        afterHeader: "[changelog]",
+    });
+    next = syncManagedBlock(next, "git", COMMAND, renderCliffGitBlock(config), {
         afterHeader: "[git]",
     });
-    return syncManagedBlock(withGit, "bump", COMMAND, renderCliffBumpBlock(commits), {
+    next = syncManagedBlock(next, "bump", COMMAND, renderCliffBumpBlock(config.commits), {
         afterHeader: "[bump]",
     });
+    return next;
 }
 
-/** Verify that the Hatsu-managed `[git]` and `[bump]` blocks in `cliff.toml` are in sync. */
-export function checkCliffConfig(content: string, commits?: Commits): Problems {
-    return [
-        ...checkManagedBlock(content, "git", COMMAND, renderCliffGitBlock(commits)),
-        ...checkManagedBlock(content, "bump", COMMAND, renderCliffBumpBlock(commits)),
-    ];
+/** Verify that the Hatsu-managed blocks in `cliff.toml` match `hatsu.config.lock.json`. */
+export function checkCliffConfig(content: string, config: ReleaseConfig): Problems {
+    const problems: Problems = [];
+    const remote = renderCliffRemoteBlock(config);
+    if (remote !== null) {
+        problems.push(...checkManagedBlock(content, "remote-github", COMMAND, remote));
+    }
+    problems.push(
+        ...checkManagedBlock(content, "changelog", COMMAND, renderCliffChangelogBlock(config)),
+        ...checkManagedBlock(content, "git", COMMAND, renderCliffGitBlock(config)),
+        ...checkManagedBlock(content, "bump", COMMAND, renderCliffBumpBlock(config.commits)),
+    );
+    return problems;
 }
