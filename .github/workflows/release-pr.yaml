@@ -23,7 +23,9 @@ on:
         type: string
       channel:
         description: Release channel (auto mode only)
-        type: string
+        type: choice
+        options: [rc, stable]
+        default: rc
 permissions: {}
 jobs:
   select:
@@ -67,7 +69,7 @@ jobs:
       INPUT_VERSION: ${{ inputs.version }}
       INPUT_BASE: ${{ inputs.base }}
       INPUT_CHANNEL: ${{ inputs.channel }}
-      DEFAULT_CHANNEL: "stable"
+      DEFAULT_CHANNEL: "rc"
       LINE: ${{ matrix.line }}
     steps:
       - name: Check out the base commit

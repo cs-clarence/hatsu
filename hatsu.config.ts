@@ -65,6 +65,10 @@ export default defineConfig(githubActions(), {
             },
         },
     },
+    releasePr: {
+        enabled: true,
+        defaultChannel: "rc",
+    },
     ci: {
         adapter: "github-actions",
         node: "26",

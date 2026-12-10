@@ -139,5 +139,14 @@ export function configProblems(config: ReleaseConfig): Problems {
         commitTypes.add(entry.type);
     }
 
+    if (
+        config.releasePr?.defaultChannel &&
+        !config.channels.some((channel) => channel.name === config.releasePr?.defaultChannel)
+    ) {
+        problems.push(
+            `releasePr.defaultChannel "${config.releasePr.defaultChannel}" is not a registered channel`,
+        );
+    }
+
     return problems;
 }
