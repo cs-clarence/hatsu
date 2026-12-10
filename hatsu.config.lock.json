@@ -2,7 +2,7 @@
     "schemaVersion": 1,
     "source": "hatsu.config.ts",
     "env": {},
-    "configHash": "sha256-83b8b515016f61cd2425536a38b12edf02100b1efc09e83a2c15f1de6284afca",
+    "configHash": "sha256-547e59e8854ed5f91fc56331f52ce0cd0ba5e2fd743c3a56fdfd949de37da0c5",
     "config": {
         "schemaVersion": 1,
         "repository": {
@@ -52,6 +52,58 @@
                     "files": [
                         {
                             "path": "package.json",
+                            "kind": "manifest"
+                        },
+                        {
+                            "path": "packages/schema/package.json",
+                            "kind": "manifest"
+                        },
+                        {
+                            "path": "packages/core/package.json",
+                            "kind": "manifest"
+                        },
+                        {
+                            "path": "packages/plugin-api/package.json",
+                            "kind": "manifest"
+                        },
+                        {
+                            "path": "packages/config/package.json",
+                            "kind": "manifest"
+                        },
+                        {
+                            "path": "packages/presets/package.json",
+                            "kind": "manifest"
+                        },
+                        {
+                            "path": "packages/command-runner/package.json",
+                            "kind": "manifest"
+                        },
+                        {
+                            "path": "packages/manifest-sync/package.json",
+                            "kind": "manifest"
+                        },
+                        {
+                            "path": "packages/artifact-store/package.json",
+                            "kind": "manifest"
+                        },
+                        {
+                            "path": "packages/adapters-git/package.json",
+                            "kind": "manifest"
+                        },
+                        {
+                            "path": "packages/adapters-git-cliff/package.json",
+                            "kind": "manifest"
+                        },
+                        {
+                            "path": "packages/adapters-github/package.json",
+                            "kind": "manifest"
+                        },
+                        {
+                            "path": "packages/publisher-npm/package.json",
+                            "kind": "manifest"
+                        },
+                        {
+                            "path": "packages/publisher-oci/package.json",
                             "kind": "manifest"
                         },
                         {
@@ -113,6 +165,58 @@
                     "provenance": true,
                     "packages": [
                         {
+                            "name": "@hatsu-js/schema",
+                            "dir": "packages/schema"
+                        },
+                        {
+                            "name": "@hatsu-js/core",
+                            "dir": "packages/core"
+                        },
+                        {
+                            "name": "@hatsu-js/plugin-api",
+                            "dir": "packages/plugin-api"
+                        },
+                        {
+                            "name": "@hatsu-js/config",
+                            "dir": "packages/config"
+                        },
+                        {
+                            "name": "@hatsu-js/presets",
+                            "dir": "packages/presets"
+                        },
+                        {
+                            "name": "@hatsu-js/command-runner",
+                            "dir": "packages/command-runner"
+                        },
+                        {
+                            "name": "@hatsu-js/manifest-sync",
+                            "dir": "packages/manifest-sync"
+                        },
+                        {
+                            "name": "@hatsu-js/artifact-store",
+                            "dir": "packages/artifact-store"
+                        },
+                        {
+                            "name": "@hatsu-js/adapters-git",
+                            "dir": "packages/adapters-git"
+                        },
+                        {
+                            "name": "@hatsu-js/adapters-git-cliff",
+                            "dir": "packages/adapters-git-cliff"
+                        },
+                        {
+                            "name": "@hatsu-js/adapters-github",
+                            "dir": "packages/adapters-github"
+                        },
+                        {
+                            "name": "@hatsu-js/publisher-npm",
+                            "dir": "packages/publisher-npm"
+                        },
+                        {
+                            "name": "@hatsu-js/publisher-oci",
+                            "dir": "packages/publisher-oci"
+                        },
+                        {
                             "name": "@hatsu-js/cli",
                             "dir": "apps/cli"
                         }
@@ -126,7 +230,7 @@
             "pin": "sha",
             "cli": {
                 "version": "0.1.0",
-                "integrity": "sha256-2TO8rBzF2Y/Bzm4HBMrm5BVYLa3oTYDSapouaxrESLk="
+                "integrity": "sha256-Jyjcja08sjCRweknN0ssOPae77nLWRKC1CnjU3foSMc="
             },
             "workflows": {
                 "releasePr": ".github/workflows/release-pr.yaml",

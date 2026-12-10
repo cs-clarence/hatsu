@@ -1,9 +1,13 @@
 {
     "name": "@hatsu-js/cli",
     "version": "0.0.0",
-    "private": true,
     "description": "Hatsu command line interface",
     "license": "Apache-2.0",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/cs-clarence/hatsu.git",
+        "directory": "apps/cli"
+    },
     "bin": {
         "hatsu": "./dist/cli.mjs"
     },
@@ -11,6 +15,9 @@
         "dist/cli.mjs"
     ],
     "type": "module",
+    "publishConfig": {
+        "access": "public"
+    },
     "scripts": {
         "build": "bun run build:npm && bun run build:bundle",
         "build:bundle": "vite build --config vite.config.bundle.ts",

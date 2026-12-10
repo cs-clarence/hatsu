@@ -1,4 +1,4 @@
-import { readdir } from "node:fs/promises";
+import { access, readdir } from "node:fs/promises";
 import path from "node:path";
 import type {
     ArtifactRef,
@@ -127,26 +127,43 @@ export class NpmPublisher implements Publisher {
 
     async build(ctx: PublishContext): Promise<ArtifactRef> {
         if (!ctx.artifactsDir) throw new Error("npm build needs an artifacts directory");
+        let useBunPack = false;
+        try {
+            await access(path.join(process.cwd(), "bun.lock"));
+            useBunPack = true;
+        } catch {
+            useBunPack = false;
+        }
         const tarballs: string[] = [];
         for (const pkg of this.options.packages) {
             const directory = path.resolve(process.cwd(), pkg.dir ?? ".");
-            const result = await this.runner.run(
-                this.args(["npm", "pack", "--pack-destination", ctx.artifactsDir, "--json"]),
-                { cwd: directory },
-            );
+            const command = useBunPack
+                ? ["bun", "pm", "pack", "--destination", ctx.artifactsDir]
+                : this.args(["npm", "pack", "--pack-destination", ctx.artifactsDir, "--json"]);
+            const result = await this.runner.run(command, { cwd: directory });
             if (result.code !== 0) {
-                throw new Error(`npm pack for ${pkg.name} failed: ${result.stderr.trim()}`);
+                throw new Error(
+                    `${useBunPack ? "bun pm pack" : "npm pack"} for ${pkg.name} failed: ${result.stderr.trim()}`,
+                );
             }
-            try {
-                const packed = JSON.parse(result.stdout) as { filename?: unknown }[];
-                for (const entry of packed) {
-                    if (typeof entry.filename === "string") {
-                        tarballs.push(path.join(ctx.artifactsDir, entry.filename));
+            if (!useBunPack) {
+                try {
+                    const packed = JSON.parse(result.stdout) as { filename?: unknown }[];
+                    for (const entry of packed) {
+                        if (typeof entry.filename === "string") {
+                            tarballs.push(path.join(ctx.artifactsDir, entry.filename));
+                        }
                     }
+                } catch {
+                    // The command's exit code is the contract; a missing JSON body is not fatal.
                 }
-            } catch {
-                // The command's exit code is the contract; a missing JSON body is not fatal.
             }
+        }
+        if (useBunPack) {
+            const packed = (await files(ctx.artifactsDir)).filter((entry) =>
+                entry.endsWith(".tgz"),
+            );
+            return { digest: "bun-pack", files: packed };
         }
         return { digest: "npm-pack", files: tarballs };
     }
