@@ -308,7 +308,10 @@ async function dispatchPublish(
     await forge.dispatch(workflow.split("/").at(-1)!, tag, { tag, version, line }, { dryRun });
 }
 
-export async function runTagReconcileCommand(program: Command): Promise<void> {
+export async function runTagReconcileCommand(
+    program: Command,
+    options: { readonly wait?: boolean } = {},
+): Promise<void> {
     try {
         const lock = await readLock(path.join(process.cwd(), LOCK_FILE));
         const runner = new NodeCommandRunner();
@@ -317,6 +320,8 @@ export async function runTagReconcileCommand(program: Command): Promise<void> {
         const dryRun = program.getOptionValue("dryRun") === true;
         const tags = await git.tags();
         const required = lock.config.tagging?.requiredChecks ?? [];
+        const timeout = (lock.config.tagging?.wait?.timeoutSeconds ?? 3600) * 1000;
+        const interval = (lock.config.tagging?.wait?.intervalSeconds ?? 30) * 1000;
         const pulls = await forge.pullRequests({ state: "merged" });
 
         for (const pull of pulls) {
@@ -331,7 +336,14 @@ export async function runTagReconcileCommand(program: Command): Promise<void> {
                 process.exitCode = 1;
                 continue;
             }
-            const verdict = ciVerdict(await forge.checks(sha), required);
+            let verdict = ciVerdict(await forge.checks(sha), required);
+            if (verdict === "pending" && options.wait && !dryRun) {
+                const deadline = Date.now() + timeout;
+                while (verdict === "pending" && Date.now() < deadline) {
+                    await sleep(interval);
+                    verdict = ciVerdict(await forge.checks(sha), required);
+                }
+            }
             if (verdict !== "passed") {
                 console.log(`${pull.branch}: checks are ${verdict}`);
                 continue;

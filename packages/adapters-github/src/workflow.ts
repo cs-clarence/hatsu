@@ -524,63 +524,43 @@ ${hatsuStep()}      - name: Reconcile missing tags
 #
 # A merged release PR is tagged only after the required checks pass. The tag is create-only, and
 # the publish workflow is dispatched at the tag. A tag created with the workflow token starts no
-# run, so the dispatch is explicit.
+# run, so the dispatch is explicit. Runs on the base branch so the \`release-tag\` environment's
+# branch policy stays restricted to \`${base}\`.
 name: Release Tag
 on:
-  pull_request:
-    types: [closed]
+  push:
     branches: [${yaml(base)}]
+  workflow_dispatch:
 ${workflowRun}${schedule}permissions: {}
 concurrency:
-  group: hatsu-release-tag-${gh("github.event.pull_request.number || github.event.workflow_run.head_sha || github.run_id")}
+  group: hatsu-release-tag-${gh("github.event.workflow_run.head_sha || github.sha || github.run_id")}
   cancel-in-progress: false
 jobs:
-  tag-pr:
-    if: >-
-      github.event_name == 'pull_request' &&
-      github.event.pull_request.merged == true &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      startsWith(github.event.pull_request.head.ref, 'release/')
+  tag:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     environment: ${yaml(config.ci?.environments?.tag ?? "release-tag")}
     permissions:
       contents: write
       checks: read
+      pull-requests: read
       actions: write
     steps:
-      - name: Check out the merge commit
+      - name: Check out the base branch
         uses: ${pins.checkout}
         with:
-          ref: ${gh("github.event.pull_request.merge_commit_sha")}
+          ref: ${yaml(base)}
           fetch-depth: 0
           persist-credentials: false
       - name: Set up the workspace
         uses: ./.github/actions/hatsu-setup
         with:
           install-dependencies: "false"
-${hatsuStep()}      - name: Wait for the required checks
-        env:
-          GH_TOKEN: ${gh("github.token")}
-          COMMIT: ${gh("github.event.pull_request.merge_commit_sha")}
-        run: node "$RUNNER_TEMP/hatsu.mjs" tag wait --sha "$COMMIT"
-      - name: Create the tag
+${hatsuStep()}      - name: Tag merged release pull requests
         env:
           GH_TOKEN: ${gh("github.token")}
           GITHUB_TOKEN: ${gh("github.token")}
-          HEAD_REF: ${gh("github.event.pull_request.head.ref")}
-          COMMIT: ${gh("github.event.pull_request.merge_commit_sha")}
-        run: |
-          ref="\${HEAD_REF#release/}"
-          if [[ "$ref" == */* ]]; then
-            line="\${ref%%/*}"
-            version="\${ref#*/}"
-          else
-            line=""
-            version="$ref"
-          fi
-          args=(--version "$version" --sha "$COMMIT")
-          if [ -n "$line" ]; then args+=(--line "$line"); fi
-          node "$RUNNER_TEMP/hatsu.mjs" tag create "\${args[@]}"
+        run: node "$RUNNER_TEMP/hatsu.mjs" tag reconcile --wait
 ${eventJob}${reconcileJob}`;
 }
 

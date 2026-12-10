@@ -174,8 +174,9 @@ export function buildProgram(): Command {
         });
     tag.command("reconcile")
         .description("Create missing tags for merged release PRs")
-        .action(async () => {
-            await runTagReconcileCommand(program);
+        .option("--wait", "wait for pending required checks before tagging")
+        .action(async (options) => {
+            await runTagReconcileCommand(program, options);
         });
 
     program
