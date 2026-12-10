@@ -143,7 +143,7 @@ The check compares the setup action and the four workflows with the lock, and it
 
 ## Current limits
 
-The publish phase is partially implemented. `hatsu verify` and `hatsu build` work; `hatsu publish` and `hatsu post-verify` do not. A release that reaches the publish step fails until the publisher adapters land.
+The publish phase supports npm. `hatsu verify`, `hatsu build`, `hatsu publish`, and `hatsu post-verify` work with the npm publisher. OCI, staging, and previous-release completeness remain.
 
 `ci.cli.url` must be reachable from the runner. The default points at the Hatsu repository; if that asset is private, host the bundle somewhere public or authenticated for the runner.
 

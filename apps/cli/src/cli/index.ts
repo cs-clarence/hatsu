@@ -13,6 +13,9 @@ import {
     runTagWaitCommand,
 } from "../forge-commands.ts";
 import { runPlanCommand } from "../plan.ts";
+import { runPostVerifyCommand } from "../post-verify.ts";
+import { runPublishCommand } from "../publish.ts";
+import { runPublisherTestCommand } from "../publisher-test.ts";
 import { runPrepareCommand } from "../prepare.ts";
 import { runValidateBundleCommand } from "../validate-bundle.ts";
 import { runVerifyCommand } from "../verify.ts";
@@ -149,6 +152,38 @@ export function buildProgram(): Command {
         .requiredOption("--out <dir>", "artifact output directory")
         .action(async (options) => {
             await runBuildCommand(program, options);
+        });
+
+    program
+        .command("publish")
+        .description("Publish the release artifacts")
+        .requiredOption("--version <version>", "version to publish")
+        .option("--line <line>", "driver line")
+        .option("--tag <tag>", "release tag")
+        .requiredOption("--artifacts <dir>", "artifact directory")
+        .option("--publisher <id>", "publish only this publisher")
+        .action(async (options) => {
+            await runPublishCommand(program, options);
+        });
+
+    program
+        .command("post-verify")
+        .description("Verify the published release")
+        .requiredOption("--version <version>", "version to verify")
+        .option("--line <line>", "driver line")
+        .option("--tag <tag>", "release tag")
+        .action(async (options) => {
+            await runPostVerifyCommand(program, options);
+        });
+
+    const publisher = program.command("publisher").description("Publisher diagnostics");
+    publisher
+        .command("test")
+        .description("Check a publisher's adapter and capabilities")
+        .requiredOption("--publisher <id>", "publisher id")
+        .option("--fixture <dir>", "fixture directory")
+        .action(async (options) => {
+            await runPublisherTestCommand(program, options);
         });
 
     program

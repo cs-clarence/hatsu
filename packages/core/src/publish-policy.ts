@@ -34,24 +34,30 @@ export function renderTarget(template: string, version: string, channel: Channel
         .replaceAll("{{channel}}", channel.name);
 }
 
+/** The registry targets a publisher must apply for one version and channel. */
+export function publishTargets(version: string, channel: Channel, publisherId: string): string[] {
+    const spec = channel.targets[publisherId];
+    if (!spec) return [];
+    const targets: string[] = [];
+    if (spec.exact !== false) targets.push(version);
+    if (typeof spec.tag === "string") targets.push(renderTarget(spec.tag, version, channel));
+    for (const tag of spec.tags ?? []) targets.push(renderTarget(tag, version, channel));
+    return [...new Set(targets)];
+}
+
 /** Forward-only, immutable-exact publish plan over a publisher's current target states. */
 export function planPublish(input: PlanPublishInput): {
     plan: PublishPlanEntry[];
     problems: Problems;
 } {
     const { version, channel, publisherId, states } = input;
-    const spec = channel.targets[publisherId];
-    if (!spec) {
+    const targets = publishTargets(version, channel, publisherId);
+    if (!channel.targets[publisherId]) {
         return {
             plan: [],
             problems: [`the ${channel.name} channel has no targets for publisher ${publisherId}`],
         };
     }
-
-    const targets: string[] = [];
-    if (spec.exact !== false) targets.push(version);
-    if (typeof spec.tag === "string") targets.push(renderTarget(spec.tag, version, channel));
-    for (const tag of spec.tags ?? []) targets.push(renderTarget(tag, version, channel));
     if (targets.length === 0) {
         return {
             plan: [],
@@ -61,7 +67,7 @@ export function planPublish(input: PlanPublishInput): {
 
     const problems: Problems = [];
     const plan: PublishPlanEntry[] = [];
-    for (const target of new Set(targets)) {
+    for (const target of targets) {
         const state = states[target];
         if (!state) {
             problems.push(`no snapshot for target ${target}`);

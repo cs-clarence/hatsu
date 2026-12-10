@@ -15,11 +15,14 @@ describe("cli", () => {
         expect(ci?.commands.map((command) => command.name())).toEqual(["generate", "check"]);
     });
 
-    it("declares guard, verify, and build", () => {
+    it("declares guard, verify, build, publish, and post-verify", () => {
         const names = buildProgram().commands.map((command) => command.name());
         expect(names).toContain("guard");
         expect(names).toContain("verify");
         expect(names).toContain("build");
+        expect(names).toContain("publish");
+        expect(names).toContain("post-verify");
+        expect(names).toContain("publisher");
     });
 
     it("accepts a global dry-run flag", () => {

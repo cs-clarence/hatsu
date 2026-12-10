@@ -87,6 +87,7 @@ The repository's own release config is `cliff.toml`. The `[git]` and `[changelog
 - `packages/manifest-sync` — built-in `ManifestSync`: JSON/JSONC/YAML/TOML versions, regex patterns, lockfile refresh.
 - `packages/command-runner` — Node `CommandRunner` over argv-only subprocesses.
 - `packages/artifact-store` — `DirArtifactStore` and `CiArtifactStore`: SHA-256 file hashes and `SHA256SUMS`.
+- `packages/publisher-npm` — npm publisher: snapshot, pack fallback, publish, dist-tag moves, inspect.
 - `packages/adapters-git` — local `Git` plumbing through the command runner.
 - `packages/adapters-git-cliff` — git-cliff `VersionEngine` for detection and scoped changelogs.
 - `packages/adapters-github` — GitHub `Forge`: refs, tags, PRs, checks, dispatch, comments/markers.

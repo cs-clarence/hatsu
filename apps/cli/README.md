@@ -16,8 +16,8 @@ In `src/`:
 
 - `cli/index.ts`: the command line entry and the `bin`.
 - `ci.ts`, `config.ts`, `forge-commands.ts`, `plan.ts`, `prepare.ts`, `verify.ts`, `build.ts`,
-  `validate-bundle.ts`: the command modules.
-- `engine.ts`, `github.ts`, `envelope.ts`, `lines.ts`: the adapter wiring and helpers.
+  `publish.ts`, `post-verify.ts`, `publisher-test.ts`, `validate-bundle.ts`: the command modules.
+- `engine.ts`, `publishers.ts`, `github.ts`, `envelope.ts`, `lines.ts`: the adapter wiring and helpers.
 - `cli/index.spec.ts`: the CLI unit tests. Unit tests sit next to the code they test.
 
 The build emits `dist/hatsu.mjs` instead of the scaffold's `dist/cli.mjs`. Generated workflows

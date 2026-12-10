@@ -223,7 +223,7 @@ workflows.
 **Already done:** the `CiWorkflow`/`CiRuntime`/workflow types and the accepted security
 invariants; the four workflow paths already exist in `githubActions()`.
 
-**Decision:** `ci.cli` + `publish.after` ([ci-bootstrap](../decisions/ci-bootstrap.md)). **Status:** done. **Verification:** 190 tests / 31 files; `ci generate --write` and `ci check` exercised against a scratch lock, including a failing permissions mutation.
+**Decision:** `ci.cli` + `publish.after` ([ci-bootstrap](../decisions/ci-bootstrap.md)). **Status:** done. **Verification:** 196 tests / 32 files; `ci generate --write` and `ci check` exercised against a scratch lock, including a failing permissions mutation.
 
 ### S7 — Publish
 
@@ -233,15 +233,16 @@ safety.
 **Work:**
 
 - `[done]` `ArtifactStore` `ci` and `dir`; SHA-256 manifests.
-- `[ ]` `Publisher` npm (provenance, fallback tag, ordering) and OCI (GHCR, exact/floating tags,
-  staging digest, attestation).
-- `[done]` `hatsu guard`, `verify`, and `build`.
-- `[ ]` `hatsu stage`, `smoke`, `publish`, `post-verify`.
-- `[ ]` `PublishPlan` wiring; exact immutable, floating forward-only, skip only on verified
-  integrity.
-- `[ ]` Partial-release completeness and abandonment ledger; dry-run plan only.
-- `[partial]` Tests: artifact-store and verify/build end-to-end coverage; registry/digest
-  fixtures, idempotent re-run, and publish failure cases remain.
+- `[done]` npm publisher: snapshot, pack fallback, publish, dist-tag moves, inspect, postVerify.
+- `[ ]` OCI publisher (GHCR, exact/floating tags, staging digest, attestation).
+- `[done]` `hatsu guard`, `verify`, `build`, `publish`, `post-verify`, and `publisher test`.
+- `[ ]` `hatsu stage` and `smoke`.
+- `[done]` `PublishPlan` wiring for npm; exact immutable, floating forward-only, skip only on
+  verified version.
+- `[ ]` Partial-release completeness and abandonment ledger; previous-release completeness and
+  npm registry-read credentials need a design decision.
+- `[partial]` Tests: artifact-store, npm publisher, and verify/build coverage; registry fixtures,
+  idempotent re-run, and OCI failure cases remain.
 
 **Already done:** `PublishPlan` (`publish-policy`), `CompletenessReport`/`ledgerProblems`
 (`partial-release`, `abandonment`), and the `Publisher`/`ArtifactStore`/`PublishContext`
@@ -332,14 +333,16 @@ invariants; it does not need a live forge.
   engine, `hatsu plan` (multi-line); S4 — bundle envelope, `prepare`, `validate-bundle`,
   scoped changelogs; S5 code — GitHub forge, push, PR open/sync, tag wait/create/reconcile;
   S6 — CI workflow generation, drift checks, and the single-file CLI bundle. **Verification:**
-  190 tests / 31 files at the S6 checkpoint; build green.
+  196 tests / 32 files at the S6 checkpoint; build green.
 - **Engine:** git-cliff provides version detection, changelogs, and this repository's own release config under `cliff.toml`.
 - **Docs:** user docs in `docs/user/` cover install, configuration, the CLI, GitHub Actions,
   concepts, and troubleshooting. The planned publish commands are marked as unavailable.
 - **S7.1:** `hatsu guard`, `hatsu verify`, `hatsu build`, and the `ci`/`dir` artifact stores are done.
+- **S7.2:** npm publisher, `hatsu publish`, `hatsu post-verify`, and `publisher test` are implemented.
 - **Loose ends:** first release PR dispatch, artifact-store selection, `maxAttempts`, and the commit-hook installer are done. The public CLI asset still needs a release.
 - **Partial:**
     - S5: real-credential integration.
-    - S7.2/S7.3: publishers, `stage`, `smoke`, `publish`, `post-verify`, and partial-release checks.
+    - S7.3: OCI publisher, `stage`, `smoke`, and partial-release checks.
+    - S7.2: previous-release completeness and npm registry-read credentials need a design decision.
 - **Not started:** S8 acceptance.
-- **Next:** S7.2 npm publisher and `hatsu publish`.
+- **Next:** resolve the previous-release and npm registry-read credential placement, then S7.3 OCI.

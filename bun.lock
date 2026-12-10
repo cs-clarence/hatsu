@@ -36,6 +36,7 @@
         "@hatsu-js/core": "workspace:^",
         "@hatsu-js/manifest-sync": "workspace:^",
         "@hatsu-js/plugin-api": "workspace:^",
+        "@hatsu-js/publisher-npm": "workspace:^",
         "@hatsu-js/schema": "workspace:^",
         "@omni-oss/system-interface": "catalog:",
         "commander": "catalog:",
@@ -228,6 +229,22 @@
         "vitest": "catalog:",
       },
     },
+    "packages/publisher-npm": {
+      "name": "@hatsu-js/publisher-npm",
+      "version": "0.0.0",
+      "dependencies": {
+        "@hatsu-js/plugin-api": "workspace:^",
+      },
+      "devDependencies": {
+        "@hatsu-js/tsconfig": "workspace:^",
+        "@hatsu-js/vite-config": "workspace:^",
+        "@hatsu-js/vitest-config": "workspace:^",
+        "@types/node": "catalog:",
+        "typescript": "catalog:",
+        "vite": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
     "packages/schema": {
       "name": "@hatsu-js/schema",
       "version": "0.0.0",
@@ -317,6 +334,8 @@
     "@hatsu-js/plugin-api": ["@hatsu-js/plugin-api@workspace:packages/plugin-api"],
 
     "@hatsu-js/presets": ["@hatsu-js/presets@workspace:packages/presets"],
+
+    "@hatsu-js/publisher-npm": ["@hatsu-js/publisher-npm@workspace:packages/publisher-npm"],
 
     "@hatsu-js/schema": ["@hatsu-js/schema@workspace:packages/schema"],
 

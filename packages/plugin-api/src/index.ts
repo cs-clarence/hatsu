@@ -1,7 +1,7 @@
 import type { CheckRun, PublishPlanEntry, TargetState } from "@hatsu-js/core";
 import type { Channel, ReleaseConfig, VersionGroup } from "@hatsu-js/schema";
 
-export type { CheckRun };
+export type { CheckRun, PublishPlanEntry, TargetState };
 
 export const PLUGIN_API_VERSION = 1;
 export type PluginApiVersion = typeof PLUGIN_API_VERSION;

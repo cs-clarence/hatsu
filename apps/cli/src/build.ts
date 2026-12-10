@@ -4,10 +4,12 @@ import { CiArtifactStore, DirArtifactStore } from "@hatsu-js/artifact-store";
 import { NodeCommandRunner } from "@hatsu-js/command-runner";
 import { LOCK_FILE, readLock } from "@hatsu-js/config";
 import { channelOf } from "@hatsu-js/core";
+import type { PublishContext } from "@hatsu-js/plugin-api";
 import type { ReleaseConfig } from "@hatsu-js/schema";
 import type { Command } from "@commander-js/extra-typings";
 import { tagName } from "./github.ts";
 import { driverNames } from "./lines.ts";
+import { publishersFor } from "./publishers.ts";
 
 export interface BuildCommandOptions {
     readonly version: string;
@@ -98,6 +100,9 @@ export async function runBuildCommand(
             channel: channel.name,
         };
         const builds = publisherBuilds(config, fields);
+        const adapterBuilds = (config.publish?.publishers ?? [])
+            .filter((publisher) => !builds.some((build) => build.id === publisher.id))
+            .map((publisher) => publisher.id);
 
         if (dryRun) {
             console.log(
@@ -111,6 +116,7 @@ export async function runBuildCommand(
                         store: storeId,
                         out,
                         commands: builds.map((build) => build.argv),
+                        adapterBuilds,
                     },
                     null,
                     4,
@@ -135,6 +141,20 @@ export async function runBuildCommand(
                     `build for ${build.id} failed (${result.code}): ${result.stderr.trim()}`,
                 );
             }
+        }
+        const context: PublishContext = {
+            config,
+            line,
+            tag,
+            version: options.version,
+            channel,
+            artifactsDir: out,
+            dryRun: false,
+        };
+        for (const publisher of publishersFor(config, runner)) {
+            if (builds.some((build) => build.id === publisher.id)) continue;
+            if (!publisher.build || !publisher.capabilities.build) continue;
+            await publisher.build(context);
         }
 
         const files = (await filesIn(out)).filter(
@@ -170,6 +190,7 @@ export async function runBuildCommand(
                     digest: ref.digest,
                     files: ref.files,
                     commands: builds.map((build) => build.argv),
+                    adapterBuilds,
                 },
                 null,
                 4,

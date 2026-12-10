@@ -292,17 +292,48 @@ This command reads the lock, merged pull requests, tags, and checks. It creates 
 
 With `--dry-run`, it creates no tag and dispatches nothing.
 
+## `hatsu publish`
+
+```text
+hatsu publish --version <version> [--line <line>] [--tag <tag>] --artifacts <dir> [--publisher <id>]
+```
+
+| Option                | Required | Meaning                                          |
+| --------------------- | -------- | ------------------------------------------------ |
+| `--version <version>` | Yes      | Version to publish.                              |
+| `--line <line>`       | No       | Driver line. Required with more than one driver. |
+| `--tag <tag>`         | No       | Release tag. Derived from the line by default.   |
+| `--artifacts <dir>`   | Yes      | Artifact directory from `hatsu build`.           |
+| `--publisher <id>`    | No       | Publish only this publisher.                     |
+
+This command reads `hatsu.artifacts.json`, snapshots the registry, computes the core publish plan, and applies it in publisher order. It runs `postVerify` after the writes.
+
+With `--dry-run`, it stops after the snapshot and plan, with no registry writes.
+
+## `hatsu post-verify`
+
+```text
+hatsu post-verify --version <version> [--line <line>] [--tag <tag>]
+```
+
+This command inspects every publisher at the version and exits `1` when a publisher reports an incomplete release or cannot inspect.
+
+## `hatsu publisher`
+
+```text
+hatsu publisher test --publisher <id> [--fixture <dir>]
+```
+
+This command prints the publisher's id, capabilities, and fixture path. It is a configuration diagnostic; the full custom-publisher conformance harness is still planned.
+
 ## Planned commands
 
-The following commands appear in the design and in the generated publish workflow. They are not implemented in v0:
+The following commands are not implemented in v0:
 
 - `hatsu stage --version <version> --artifacts <dir>`
 - `hatsu smoke --version <version> --artifacts <dir>`
-- `hatsu publish --version <version> --artifacts <dir>`
-- `hatsu post-verify --version <version>`
-- `hatsu publisher test --publisher <id>`
 
-The generated publish workflow calls `verify`, `build`, `publish`, and `post-verify`. `verify` and `build` are available; the publish and post-verify steps fail until the publisher adapters land.
+The generated publish workflow calls `verify`, `build`, `publish`, and `post-verify`. The npm publisher works end to end. Stage, smoke, and the OCI publisher remain.
 
 ## Environment variables
 

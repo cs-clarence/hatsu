@@ -32,6 +32,7 @@ include = [
     "packages/adapters-github/**",
     "apps/**",
     "packages/artifact-store/**",
+    "packages/publisher-npm/**",
     # @anchor:new-core-package
 ]
 

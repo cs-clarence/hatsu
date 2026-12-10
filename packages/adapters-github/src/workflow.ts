@@ -669,6 +669,7 @@ ${hatsuStep(config)}      - name: Verify the tag
       actions: write
     env:
       VERSION: ${gh("needs.guard.outputs.version")}
+      LINE: ${gh("inputs.line")}
     steps:
       - name: Check out the tag
         uses: ${ACTION_PINS.checkout}
@@ -689,11 +690,11 @@ ${hatsuStep(config)}      - name: Download the artifacts
         env:
           GH_TOKEN: ${gh("github.token")}
           GITHUB_TOKEN: ${gh("github.token")}
-        run: node "$RUNNER_TEMP/hatsu.mjs" publish --version "$VERSION" --artifacts "$RUNNER_TEMP/artifacts"
+        run: node "$RUNNER_TEMP/hatsu.mjs" publish --version "$VERSION" --line "$LINE" --artifacts "$RUNNER_TEMP/artifacts"
       - name: Verify what was published
         env:
           GH_TOKEN: ${gh("github.token")}
-        run: node "$RUNNER_TEMP/hatsu.mjs" post-verify --version "$VERSION"
+        run: node "$RUNNER_TEMP/hatsu.mjs" post-verify --version "$VERSION" --line "$LINE"
 ${afterStep(config)}`;
 }
 
