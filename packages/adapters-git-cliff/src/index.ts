@@ -149,7 +149,7 @@ export class GitCliffEngine implements VersionEngine {
         const args = [
             "git-cliff",
             "--tag",
-            range.to,
+            tagFor(ctx, range.to),
             "--tag-pattern",
             tagPattern(ctx),
             ...configArgs(ctx),

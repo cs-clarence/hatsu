@@ -22,6 +22,14 @@ function formatTargets(version: string, channel: Channel): string {
     return entries.join(" · ");
 }
 
+function resolvePrCompareLinks(content: string, tag: string, baseSha: string): string {
+    const escapedTag = tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return content.replace(
+        new RegExp(`(/compare/[^\\s)]+\\.\\.)${escapedTag}(?=[\\s)])`, "g"),
+        `$1${baseSha}`,
+    );
+}
+
 /** Render a Launchpad-style release PR description with summary table, changelog, and files. */
 export function renderReleasePrBody(input: ReleasePrBodyInput): string {
     const { config, line, version, previousVersion, tag, channel, baseSha, changedFiles } = input;
@@ -59,7 +67,10 @@ export function renderReleasePrBody(input: ReleasePrBodyInput): string {
     }
 
     const nonEmptyNotes = (input.notes ?? [])
-        .map((note) => ({ label: note.label, content: note.content.trim() }))
+        .map((note) => ({
+            label: note.label,
+            content: resolvePrCompareLinks(note.content.trim(), tag, baseSha),
+        }))
         .filter((note) => note.content.length > 0);
 
     if (nonEmptyNotes.length > 0) {

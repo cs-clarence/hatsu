@@ -144,7 +144,7 @@ describe("GitCliffEngine", () => {
         expect(runner.calls[0]).toEqual([
             "git-cliff",
             "--tag",
-            "0.2.0",
+            "v0.2.0",
             "--tag-pattern",
             "^v(?P<version>\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?)$",
             "--include-path",

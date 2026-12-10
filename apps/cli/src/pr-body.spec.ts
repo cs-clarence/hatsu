@@ -38,11 +38,19 @@ describe("renderReleasePrBody", () => {
             channel: config.channels[0]!,
             baseSha: "1f3611b1112dc47f6c5b5753cd37dcfb6e695190",
             changedFiles: ["package.json", "CHANGELOG.md"],
-            notes: [{ content: "## [v0.2.0-rc.1] - 2026-12-11\n#### Features\n- add foo" }],
+            notes: [
+                {
+                    content:
+                        "## [v0.2.0-rc.1](https://github.com/acme/widget/compare/v0.1.0..v0.2.0-rc.1) - 2026-12-11\n#### Features\n- add foo",
+                },
+            ],
         });
 
         expect(body).toContain(
             "Release **v0.2.0-rc.1** (rc channel), opened by the release PR workflow.",
+        );
+        expect(body).toContain(
+            "https://github.com/acme/widget/compare/v0.1.0..1f3611b1112dc47f6c5b5753cd37dcfb6e695190",
         );
         expect(body).toContain("| Version | `0.1.0` → `0.2.0-rc.1` |");
         expect(body).toContain("| Targets | `npm`: `0.2.0-rc.1`, `next` |");
