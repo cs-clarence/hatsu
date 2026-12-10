@@ -20,18 +20,18 @@ repo = "hatsu"
 trim = true
 body = """
 {% if version %}\
-## [{{ version }}](https://github.com/cs-clarence/hatsu/compare/{% if previous.version %}{{ previous.version }}{% else %}{{ version }}{% endif %}..{{ version }}) - {{ timestamp | date(format="%Y-%m-%d") }}
+## [{{ version }}] - {{ timestamp | date(format="%Y-%m-%d") }}
 {% else %}\
 ## [unreleased]
 {% endif %}\
 {% for group, commits in commits | group_by(attribute="group") %}
 #### {{ group }}
 {% for commit in commits %}\
-- {% if commit.scope %}(**{{ commit.scope }}**) {% endif %}{% if commit.breaking %}[**breaking**] {% endif %}{{ commit.message }} - ([{{ commit.id | truncate(length=7, end="") }}](https://github.com/cs-clarence/hatsu/commit/{{ commit.id }})) - {% if commit.remote.username %}[@{{ commit.remote.username }}](https://github.com/{{ commit.remote.username }}){% else %}{{ commit.author.name }}{% endif %}
+- {% if commit.scope %}(**{{ commit.scope }}**) {% endif %}{% if commit.breaking %}[**breaking**] {% endif %}{{ commit.message }} - ({{ commit.id | truncate(length=7, end="") }}) - {{ commit.author.name }}
 {% endfor %}\
 {% endfor %}
 """
-# @@hatsu-managed:end changelog 02d4b871
+# @@hatsu-managed:end changelog c7961f5d
 
 [git]
 # @@hatsu-managed:begin git (managed by `hatsu config sync`; do not edit by hand)

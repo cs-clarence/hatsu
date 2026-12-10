@@ -53,31 +53,40 @@ export function renderCliffRemoteBlock(config: ReleaseConfig): string | null {
     ].join("\n");
 }
 
-export function renderCliffChangelogBlock(config: ReleaseConfig): string {
-    const isGitHub = config.repository.forge === "github";
-    const repoUrl = `https://github.com/${config.repository.owner}/${config.repository.name}`;
-    const versionHeading = isGitHub
-        ? `## [{{ version }}](${repoUrl}/compare/{% if previous.version %}{{ previous.version }}{% else %}{{ version }}{% endif %}..{{ version }}) - {{ timestamp | date(format="%Y-%m-%d") }}`
-        : `## [{{ version }}] - {{ timestamp | date(format="%Y-%m-%d") }}`;
-    const commitLine = isGitHub
-        ? `- {% if commit.scope %}(**{{ commit.scope }}**) {% endif %}{% if commit.breaking %}[**breaking**] {% endif %}{{ commit.message }} - ([{{ commit.id | truncate(length=7, end="") }}](${repoUrl}/commit/{{ commit.id }})) - {% if commit.remote.username %}[@{{ commit.remote.username }}](https://github.com/{{ commit.remote.username }}){% else %}{{ commit.author.name }}{% endif %}`
-        : `- {% if commit.scope %}(**{{ commit.scope }}**) {% endif %}{% if commit.breaking %}[**breaking**] {% endif %}{{ commit.message }} - {{ commit.author.name }}`;
-
+export function renderCliffChangelogBlock(): string {
     return [
         "trim = true",
         'body = """',
         "{% if version %}\\",
-        versionHeading,
+        '## [{{ version }}] - {{ timestamp | date(format="%Y-%m-%d") }}',
         "{% else %}\\",
         "## [unreleased]",
         "{% endif %}\\",
         '{% for group, commits in commits | group_by(attribute="group") %}',
         "#### {{ group }}",
         "{% for commit in commits %}\\",
-        commitLine,
+        '- {% if commit.scope %}(**{{ commit.scope }}**) {% endif %}{% if commit.breaking %}[**breaking**] {% endif %}{{ commit.message }} - ({{ commit.id | truncate(length=7, end="") }}) - {{ commit.author.name }}',
         "{% endfor %}\\",
         "{% endfor %}",
         '"""',
+    ].join("\n");
+}
+
+/** Forge-enriched Tera `--body` template for GitHub release PR descriptions. */
+export function renderGitHubPrNotesTemplate(config: ReleaseConfig, branch: string): string {
+    const repoUrl = `https://github.com/${config.repository.owner}/${config.repository.name}`;
+    return [
+        "{% if version %}\\",
+        `## [{{ version }}](${repoUrl}/compare/{% if previous.version %}{{ previous.version }}{% else %}{{ version }}{% endif %}..${branch}) - {{ timestamp | date(format="%Y-%m-%d") }}`,
+        "{% else %}\\",
+        "## [unreleased]",
+        "{% endif %}\\",
+        '{% for group, commits in commits | group_by(attribute="group") %}',
+        "#### {{ group }}",
+        "{% for commit in commits %}\\",
+        `- {% if commit.scope %}(**{{ commit.scope }}**) {% endif %}{% if commit.breaking %}[**breaking**] {% endif %}{{ commit.message }} - ([{{ commit.id | truncate(length=7, end="") }}](${repoUrl}/commit/{{ commit.id }})) - {% if commit.remote.username %}[@{{ commit.remote.username }}](https://github.com/{{ commit.remote.username }}){% else %}{{ commit.author.name }}{% endif %}`,
+        "{% endfor %}\\",
+        "{% endfor %}",
     ].join("\n");
 }
 
@@ -136,7 +145,7 @@ export function syncCliffConfig(content: string, config: ReleaseConfig): string 
             afterHeader: "[remote.github]",
         });
     }
-    next = syncManagedBlock(next, "changelog", COMMAND, renderCliffChangelogBlock(config), {
+    next = syncManagedBlock(next, "changelog", COMMAND, renderCliffChangelogBlock(), {
         afterHeader: "[changelog]",
     });
     next = syncManagedBlock(next, "git", COMMAND, renderCliffGitBlock(config), {
@@ -156,7 +165,7 @@ export function checkCliffConfig(content: string, config: ReleaseConfig): Proble
         problems.push(...checkManagedBlock(content, "remote-github", COMMAND, remote));
     }
     problems.push(
-        ...checkManagedBlock(content, "changelog", COMMAND, renderCliffChangelogBlock(config)),
+        ...checkManagedBlock(content, "changelog", COMMAND, renderCliffChangelogBlock()),
         ...checkManagedBlock(content, "git", COMMAND, renderCliffGitBlock(config)),
         ...checkManagedBlock(content, "bump", COMMAND, renderCliffBumpBlock(config.commits)),
     );

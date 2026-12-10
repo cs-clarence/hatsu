@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { renderGitHubPrNotesTemplate } from "@hatsu-js/adapters-git-cliff";
 import { Git } from "@hatsu-js/adapters-git";
 import { NodeCommandRunner } from "@hatsu-js/command-runner";
 import { LOCK_FILE, readLock } from "@hatsu-js/config";
@@ -119,7 +120,21 @@ export async function runPrepareCommand(
                 );
                 continue;
             }
-            notes.push({ label: group.changelog.path, content });
+            const branch = branchName(lock.config, line, options.version);
+            let prNotes = content;
+            if (lock.config.repository.forge === "github") {
+                try {
+                    prNotes = await engine.changelog(
+                        { config: lock.config, line, cwd: root },
+                        range,
+                        group.changelog.scope,
+                        { bodyTemplate: renderGitHubPrNotesTemplate(lock.config, branch) },
+                    );
+                } catch {
+                    prNotes = content;
+                }
+            }
+            notes.push({ label: group.changelog.path, content: prNotes });
             const targets = [group.changelog.path, ...(group.changelog.also ?? [])];
             for (const target of targets) {
                 await system.fs.createDirectory(path.dirname(path.join(root, target)), {

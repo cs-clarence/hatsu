@@ -1,7 +1,12 @@
 import { configSchema, type Commits, type ReleaseConfig } from "@hatsu-js/schema";
 import { parse as parseToml } from "smol-toml";
 import { describe, expect, it } from "vitest";
-import { checkCliffConfig, deriveCliffTagPattern, syncCliffConfig } from "./sync.ts";
+import {
+    checkCliffConfig,
+    deriveCliffTagPattern,
+    renderGitHubPrNotesTemplate,
+    syncCliffConfig,
+} from "./sync.ts";
 
 function makeConfig(commits?: Commits): ReleaseConfig {
     return configSchema.parse({
@@ -77,8 +82,12 @@ path = "."
         };
         expect(parsed.remote.github).toEqual({ owner: "acme", repo: "widget" });
         expect(parsed.changelog.trim).toBe(true);
-        expect(parsed.changelog.body).toContain("https://github.com/acme/widget/compare/");
-        expect(parsed.changelog.body).toContain("commit.remote.username");
+        expect(parsed.changelog.body).not.toContain("https://github.com/");
+        expect(parsed.changelog.body).not.toContain("commit.remote.username");
+        const prTemplate = renderGitHubPrNotesTemplate(config, "release/0.2.0-rc.1");
+        expect(prTemplate).toContain("https://github.com/acme/widget/compare/");
+        expect(prTemplate).toContain("..release/0.2.0-rc.1");
+        expect(prTemplate).toContain("commit.remote.username");
         expect(parsed.git.tag_pattern).toBe(deriveCliffTagPattern(config));
         expect(parsed.git.sort_commits).toBe("oldest");
         expect(parsed.git.conventional_commits).toBe(true);

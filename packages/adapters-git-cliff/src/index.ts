@@ -98,6 +98,7 @@ export {
     renderCliffChangelogBlock,
     renderCliffGitBlock,
     renderCliffRemoteBlock,
+    renderGitHubPrNotesTemplate,
     syncCliffConfig,
 } from "./sync.ts";
 
@@ -148,6 +149,7 @@ export class GitCliffEngine implements VersionEngine {
         ctx: EngineContext,
         range: ChangelogRange,
         scope?: readonly string[],
+        options?: { readonly bodyTemplate?: string },
     ): Promise<string> {
         const args = [
             "git-cliff",
@@ -157,6 +159,7 @@ export class GitCliffEngine implements VersionEngine {
             tagPattern(ctx),
             ...configArgs(ctx),
         ];
+        if (options?.bodyTemplate) args.push("--body", options.bodyTemplate);
         const include = scope && scope.length > 0 ? scope : defaultScope(ctx);
         for (const pattern of include ?? []) args.push("--include-path", pattern);
         if (range.from) args.push(`${tagFor(ctx, range.from)}..HEAD`);
