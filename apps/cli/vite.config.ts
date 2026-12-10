@@ -2,29 +2,22 @@ import { createConfig } from "@hatsu-js/vite-config/script";
 
 import packageJson from "./package.json" with { type: "json" };
 
-// The CLI is published as one self-contained `hatsu.mjs` for the CI bootstrap. Bundle every
-// dependency and inline the system-interface platform chunks; only Node builtins stay external.
-// The output name and the missing library entry are deliberate: the scaffold's default
-// `src/index.ts` and `dist/cli.mjs` would split the CLI or externalize its dependencies.
+// Unbundled npm build (`dist/cli.mjs`): externalizes `@hatsu-js/*` and third-party dependencies so
+// packages are published independently and resolved from `node_modules`.
 export default createConfig({
     package: packageJson,
     generateTypes: false,
-    externalizeDeps: false,
+    externalizeDeps: true,
     overrides: {
         build: {
+            outDir: "dist",
             lib: {
                 entry: {
                     cli: "src/cli/index.ts",
                 },
                 formats: ["es"],
-                fileName: () => "hatsu.mjs",
+                fileName: () => "cli.mjs",
                 name: "Hatsu",
-            },
-            rolldownOptions: {
-                output: {
-                    codeSplitting: false,
-                    banner: "import { createRequire as __hatsuCreateRequire } from 'node:module';\nconst require = __hatsuCreateRequire(import.meta.url);",
-                },
             },
         },
     },

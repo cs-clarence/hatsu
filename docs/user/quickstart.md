@@ -20,7 +20,7 @@ git clone https://github.com/cs-clarence/hatsu.git
 cd hatsu
 bun install
 bun run build
-export HATSU="$PWD/apps/cli/dist/hatsu.mjs"
+export HATSU="$PWD/apps/cli/dist/bundle/hatsu.mjs"
 node "$HATSU" --help
 ```
 

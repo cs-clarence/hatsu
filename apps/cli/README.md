@@ -8,7 +8,8 @@ At the package's root:
 
 - `package.json`: the name, the version, and the dependencies.
 - `project.omni.yaml`: the omni project: the preset it extends, and which tasks are enabled.
-- `vite.config.ts`: the single-file `hatsu.mjs` build.
+- `vite.config.ts`: the unbundled npm `dist/cli.mjs` build (dependencies stay external).
+- `vite.config.bundle.ts`: the standalone tree-shaken `dist/bundle/hatsu.mjs` build for CI bootstrap.
 - `tsconfig*.json`: the TypeScript configs of the sources, the Node config files, and the declarations.
 - `vitest.config.unit.ts`: the unit tests' Vitest config.
 
@@ -20,19 +21,24 @@ In `src/`:
 - `engine.ts`, `publishers.ts`, `github.ts`, `envelope.ts`, `lines.ts`: the adapter wiring and helpers.
 - `cli/index.spec.ts`: the CLI unit tests. Unit tests sit next to the code they test.
 
-The build emits `dist/hatsu.mjs` instead of the scaffold's `dist/cli.mjs`. Generated workflows
-download that one asset and verify its SRI, so the CLI bundles its dependencies and inlines the
-platform chunks. This is the only deliberate departure from the script scaffold.
+The build produces two outputs:
+
+- `dist/cli.mjs` (`build:npm`): unbundled npm binary (`bin.hatsu`) with `@hatsu-js/*` and third-party
+  dependencies kept external so packages publish independently to npm.
+- `dist/bundle/hatsu.mjs` (`build:bundle`): single self-contained, tree-shaken bundle with all
+  dependencies inlined so generated workflows can download one asset and verify its SRI.
 
 ## Tasks
 
 Run them with omni, for example `omni run test -p @hatsu-js/cli`.
 
-| Task        | What it does                      |
-| ----------- | --------------------------------- |
-| `build`     | Vite build into `dist/hatsu.mjs`. |
-| `check`     | Format, lint, and type checks.    |
-| `test:unit` | Unit tests: `src/**/*.spec.*`.    |
+| Task           | What it does                                                |
+| -------------- | ----------------------------------------------------------- |
+| `build`        | Runs both `build:npm` and `build:bundle`.                   |
+| `build:npm`    | Unbundled Vite build into `dist/cli.mjs`.                   |
+| `build:bundle` | Standalone tree-shaken bundle into `dist/bundle/hatsu.mjs`. |
+| `check`        | Format, lint, and type checks.                              |
+| `test:unit`    | Unit tests: `src/**/*.spec.*`.                              |
 
 ## Release
 

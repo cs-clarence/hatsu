@@ -11,7 +11,7 @@ Build the CLI and see the command list:
 ```sh
 bun install
 bun run build
-node apps/cli/dist/hatsu.mjs --help
+node apps/cli/dist/bundle/hatsu.mjs --help
 ```
 
 - [User docs](docs/user/README.md)

@@ -5,11 +5,16 @@
     "description": "Hatsu command line interface",
     "license": "Apache-2.0",
     "bin": {
-        "hatsu": "./dist/hatsu.mjs"
+        "hatsu": "./dist/cli.mjs"
     },
+    "files": [
+        "dist/cli.mjs"
+    ],
     "type": "module",
     "scripts": {
-        "build": "vite build",
+        "build": "bun run build:npm && bun run build:bundle",
+        "build:bundle": "vite build --config vite.config.bundle.ts",
+        "build:npm": "vite build",
         "check:types": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json",
         "test:unit": "vitest run --config vitest.config.unit.ts"
     },

@@ -23,7 +23,7 @@
       "name": "@hatsu-js/cli",
       "version": "0.0.0",
       "bin": {
-        "hatsu": "./dist/hatsu.mjs",
+        "hatsu": "./dist/cli.mjs",
       },
       "dependencies": {
         "@commander-js/extra-typings": "catalog:",
