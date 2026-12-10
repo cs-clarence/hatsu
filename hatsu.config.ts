@@ -114,14 +114,14 @@ export default defineConfig(githubActions(), {
         node: "26",
         cli: {
             version: "0.1.0",
-            integrity: "sha256-b1ycl1nsgDuINy08x31441rOLNdZSjlm/POo1V9ik1c=",
+            integrity: "sha256-4R9NJSyVIAL0O+2Xt5i3+zXEiqq2suroT6ZcrnK7+x0=",
         },
     },
     publish: {
         enabled: true,
         checks: {
             previousRelease: true,
-            abandonmentFile: "tooling/abandoned-releases.json",
+            since: "0.2.0",
         },
         verify: [
             ["bun", "run", "check"],

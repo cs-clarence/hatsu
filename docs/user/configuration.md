@@ -236,6 +236,7 @@ publish: {
     artifacts: { store: "ci" },
     checks: {
         previousRelease: true,
+        since: "0.2.0",
         abandonmentFile: "tooling/abandoned-releases.json",
         retryWindowHours: 48,
     },
@@ -270,9 +271,10 @@ references are resolved in published tarballs. The OCI publisher builds one arch
 with buildx, stages them under `stagingTag`, and publishes the staged manifests. The generated
 workflow logs in to `ghcr.io` and grants `packages: write`.
 
-An incomplete previous release blocks a new stable. Inside `retryWindowHours`, the error asks
-you to retry it; after the window, it asks for a reviewed `{ version, reason }` entry in
-`abandonmentFile`.
+An incomplete previous stable release blocks a new stable. Set `publish.checks.since` when
+adopting Hatsu on an existing repository so pre-adoption tags older than `since` are ignored.
+Inside `retryWindowHours`, the error asks you to retry it; after the window, it asks for a
+reviewed `{ version, reason }` entry in `abandonmentFile`.
 
 ## Configure commit rules
 

@@ -22,7 +22,9 @@ class FakeRunner implements CommandRunner {
 const ok = (stdout = ""): CommandResult => ({ code: 0, stdout, stderr: "" });
 const miss: CommandResult = { code: 1, stdout: "", stderr: "E404 not found" };
 
-function config(options: { abandonmentFile?: string; version?: string } = {}): ReleaseConfig {
+function config(
+    options: { abandonmentFile?: string; since?: string; version?: string } = {},
+): ReleaseConfig {
     return configSchema.parse({
         repository: { forge: "github", owner: "acme", name: "widget" },
         engine: { adapter: "git-cliff" },
@@ -50,6 +52,7 @@ function config(options: { abandonmentFile?: string; version?: string } = {}): R
             checks: {
                 previousRelease: true,
                 retryWindowHours: 48,
+                ...(options.since ? { since: options.since } : {}),
                 ...(options.abandonmentFile ? { abandonmentFile: options.abandonmentFile } : {}),
             },
             publishers: [
@@ -100,6 +103,22 @@ describe("previousReleaseProblems", () => {
         );
 
         expect(problems).toEqual([]);
+    });
+
+    it("ignores pre-adoption tags older than publish.checks.since", async () => {
+        const fake = runner();
+        const problems = await previousReleaseProblems(
+            config({ since: "1.2.3" }),
+            "core",
+            "1.2.3",
+            config().channels[0]!,
+            fake,
+            process.cwd(),
+            now,
+        );
+
+        expect(problems).toEqual([]);
+        expect(fake.calls.some((call) => call[0] === "npm")).toBe(false);
     });
 
     it("asks for a retry inside the window", async () => {

@@ -97,9 +97,11 @@ export async function previousReleaseProblems(
     const abandoned = new Set(ledger.map((entry) => entry.version));
     const driver = config.versioning.groups[line];
     if (!driver) return problems;
+    const since = config.publish.checks?.since;
     const previous = lineTags(driver, await new Git(runner).tags())
         .map((entry) => entry.version)
         .filter(isStable)
+        .filter((candidate) => !since || compareSemver(candidate, since) >= 0)
         .filter((candidate) => compareSemver(candidate, version) < 0)
         .filter((candidate) => !abandoned.has(candidate))
         .sort((left, right) => compareSemver(right, left))[0];

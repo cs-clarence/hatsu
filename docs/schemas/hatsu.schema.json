@@ -759,6 +759,10 @@
                             "default": true,
                             "type": "boolean"
                         },
+                        "since": {
+                            "type": "string",
+                            "minLength": 1
+                        },
                         "abandonmentFile": {
                             "type": "string",
                             "minLength": 1

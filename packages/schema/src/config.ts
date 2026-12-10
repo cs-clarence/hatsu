@@ -193,6 +193,7 @@ export const publishSchema = z.strictObject({
     checks: z
         .strictObject({
             previousRelease: z.boolean().default(true),
+            since: z.string().min(1).optional(),
             abandonmentFile: z.string().min(1).optional(),
             retryWindowHours: z.number().int().positive().default(48),
         })
