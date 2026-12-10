@@ -82,6 +82,7 @@ describe("GitCliffEngine", () => {
         expect(runner.calls[0]).toEqual([
             "git-cliff",
             "--bumped-version",
+            "--offline",
             "--tag-pattern",
             "^v(?P<version>\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?)$",
             "--include-path",
@@ -95,7 +96,7 @@ describe("GitCliffEngine", () => {
         const tagged = context({ tag: "@acme/a@{{version}}" });
 
         expect(await engine.detect(tagged, channel)).toBe("1.3.0");
-        expect(runner.calls[0]?.[3]).toBe(
+        expect(runner.calls[0]?.[4]).toBe(
             "^@acme/a@(?P<version>\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?)$",
         );
     });
@@ -115,7 +116,7 @@ describe("GitCliffEngine", () => {
 
         expect(await new GitCliffEngine(runner).detect(context(), channel)).toBe("0.1.0");
         expect(runner.calls).toHaveLength(2);
-        expect(runner.calls[1]?.[3]).toBe(
+        expect(runner.calls[1]?.[4]).toBe(
             "^(?:v)?(?P<version>\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?)$",
         );
     });
@@ -147,6 +148,7 @@ describe("GitCliffEngine", () => {
             "v0.2.0",
             "--tag-pattern",
             "^v(?P<version>\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?)$",
+            "--offline",
             "--include-path",
             "packages/a/**",
             "v0.1.0..HEAD",

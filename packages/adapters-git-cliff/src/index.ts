@@ -158,6 +158,7 @@ export class GitCliffEngine implements VersionEngine {
         const args = [
             "git-cliff",
             "--bumped-version",
+            "--offline",
             "--tag-pattern",
             tagPattern(ctx),
             ...configArgs(ctx),
@@ -190,7 +191,11 @@ export class GitCliffEngine implements VersionEngine {
             tagPattern(ctx),
             ...configArgs(ctx),
         ];
-        if (options?.bodyTemplate) args.push("--body", options.bodyTemplate);
+        if (options?.bodyTemplate) {
+            args.push("--body", options.bodyTemplate);
+        } else {
+            args.push("--offline");
+        }
         const include = scope && scope.length > 0 ? scope : defaultScope(ctx);
         for (const pattern of include ?? []) args.push("--include-path", pattern);
         if (range.from) args.push(`${tagFor(ctx, range.from)}..HEAD`);
