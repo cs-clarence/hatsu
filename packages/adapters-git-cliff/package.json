@@ -1,6 +1,6 @@
 {
     "name": "@hatsu-js/adapters-git-cliff",
-    "version": "0.0.0",
+    "version": "0.2.0-rc.1",
     "description": "git-cliff VersionEngine adapter",
     "license": "Apache-2.0",
     "repository": {
