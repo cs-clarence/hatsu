@@ -106,7 +106,18 @@ The generated workflows use three environments:
 - `release-tag` for the tag jobs
 - `release` for the publish job
 
-Create these in the repository settings. Add required reviewers to `release-tag` and `release`, so a person approves a tag and a publish. The workflows use `GITHUB_TOKEN`. The npm publisher also reads `NODE_AUTH_TOKEN`, so add an `NPM_TOKEN` secret to the `release` environment for npm writes and private reads.
+Create these automatically with `hatsu ci setup` (requires repository admin access on your `gh` token):
+
+```sh
+hatsu --dry-run ci setup --reviewer <github-user-or-team>
+hatsu ci setup --reviewer <github-user-or-team>
+```
+
+`hatsu ci setup` is idempotent: it creates missing environments, updates existing ones without wiping existing reviewers when `--reviewer` is omitted, adds branch (`baseBranch`) and tag (`v*`) deployment policies, and prints a JSON summary of what was created or kept plus any missing secrets (such as `NPM_TOKEN` for npm publishers).
+
+Environments alone are enough for the workflows to run and gate credentials. Repository rulesets (protecting `main` against force-push and protecting `v*` tags against deletion or rewrite) are optional defense-in-depth and are managed separately in repository settings.
+
+The workflows use `GITHUB_TOKEN`. The npm publisher also reads `NODE_AUTH_TOKEN`, so add an `NPM_TOKEN` secret to the `release` environment for npm writes and private reads.
 
 The publish job requests `id-token: write` for npm trusted publishing and `packages: write` for OCI registries. It maps `NODE_AUTH_TOKEN` from `secrets.NPM_TOKEN`. Remove a permission when your publishers do not need it.
 

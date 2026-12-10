@@ -1,11 +1,14 @@
 import path from "node:path";
-import { GitHubActionsWorkflow } from "@hatsu-js/adapters-github";
+import { GitHubActionsWorkflow, setupGitHubEnvironments } from "@hatsu-js/adapters-github";
+import { NodeCommandRunner } from "@hatsu-js/command-runner";
 import { LOCK_FILE, readLock } from "@hatsu-js/config";
 import type { Command } from "@commander-js/extra-typings";
 import { OptimizedSystem } from "@omni-oss/system-interface";
 
 export interface CiCommandOptions {
     readonly write?: boolean;
+    readonly reviewer?: readonly string[];
+    readonly preventSelfReview?: boolean;
 }
 
 function supported(adapter: string): boolean {
@@ -41,6 +44,16 @@ export async function runCiCommand(
                 return;
             }
             console.log("generated workflows are current");
+            return;
+        }
+        if (action === "setup") {
+            const dryRun = program.getOptionValue("dryRun") === true;
+            const outcomes = await setupGitHubEnvironments(config, new NodeCommandRunner(), {
+                dryRun,
+                reviewers: options.reviewer,
+                preventSelfReview: options.preventSelfReview,
+            });
+            console.log(JSON.stringify({ dryRun, environments: outcomes }, null, 4));
             return;
         }
         if (action !== "generate") throw new Error(`unknown ci action: ${action}`);

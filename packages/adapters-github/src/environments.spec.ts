@@ -1,0 +1,163 @@
+import type { CommandResult, CommandRunner } from "@hatsu-js/plugin-api";
+import { configSchema, type ReleaseConfig } from "@hatsu-js/schema";
+import { describe, expect, it } from "vitest";
+import { planGitHubEnvironments, setupGitHubEnvironments } from "./environments.ts";
+
+class FakeRunner implements CommandRunner {
+    readonly calls: string[][] = [];
+    private readonly handler: (command: readonly string[]) => CommandResult;
+
+    constructor(handler: (command: readonly string[]) => CommandResult) {
+        this.handler = handler;
+    }
+
+    async run(command: readonly string[]) {
+        this.calls.push([...command]);
+        return this.handler(command);
+    }
+}
+
+const ok = (body: unknown = {}): CommandResult => ({
+    code: 0,
+    stdout: JSON.stringify(body),
+    stderr: "",
+});
+const notFound: CommandResult = { code: 1, stdout: "", stderr: "gh: Not Found (HTTP 404)" };
+
+function makeConfig(): ReleaseConfig {
+    return configSchema.parse({
+        repository: { forge: "github", owner: "acme", name: "widget" },
+        engine: { adapter: "git-cliff" },
+        channels: [
+            {
+                name: "stable",
+                rank: 1,
+                preRelease: null,
+                supports: ["major", "minor", "patch"],
+                targets: { npm: { tag: "latest" } },
+            },
+        ],
+        versioning: {
+            groups: {
+                core: {
+                    role: "driver",
+                    tag: "v{{version}}",
+                    versionSource: "package.json",
+                    files: [{ path: "package.json", kind: "manifest" }],
+                },
+            },
+        },
+        ci: {
+            adapter: "github-actions",
+            cli: {
+                version: "0.1.0",
+                integrity: "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+            },
+        },
+        publish: {
+            enabled: true,
+            publishers: [
+                { id: "npm", adapter: "npm", packages: [{ name: "@acme/widget", dir: "." }] },
+            ],
+        },
+    });
+}
+
+describe("planGitHubEnvironments", () => {
+    it("derives the three environments, branch/tag policies, and npm secret", () => {
+        const plans = planGitHubEnvironments(makeConfig());
+        expect(plans).toEqual([
+            {
+                role: "releasePr",
+                name: "release-pr",
+                policies: [{ name: "main", type: "branch" }],
+                requiresApproval: false,
+                preventSelfReview: false,
+                expectedSecrets: [],
+            },
+            {
+                role: "tag",
+                name: "release-tag",
+                policies: [{ name: "main", type: "branch" }],
+                requiresApproval: true,
+                preventSelfReview: true,
+                expectedSecrets: [],
+            },
+            {
+                role: "publish",
+                name: "release",
+                policies: [{ name: "v*", type: "tag" }],
+                requiresApproval: true,
+                preventSelfReview: true,
+                expectedSecrets: ["NPM_TOKEN"],
+            },
+        ]);
+    });
+});
+
+describe("setupGitHubEnvironments", () => {
+    it("makes no API calls in dry-run mode", async () => {
+        const runner = new FakeRunner(() => ok());
+        const outcomes = await setupGitHubEnvironments(makeConfig(), runner, {
+            dryRun: true,
+            reviewers: ["octocat"],
+        });
+
+        expect(runner.calls).toHaveLength(0);
+        expect(outcomes.map((o) => o.status)).toEqual([
+            "would-create",
+            "would-create",
+            "would-create",
+        ]);
+        expect(outcomes[2]?.missingSecrets[0]?.hint).toContain("gh secret set NPM_TOKEN");
+    });
+
+    it("creates missing environments, preserves existing ones, and skips duplicate policies", async () => {
+        const runner = new FakeRunner((command) => {
+            const endpoint = command[4] ?? "";
+            const isPut = command.includes("PUT");
+            const isPost = command.includes("POST");
+
+            if (endpoint === "users/octocat") return ok({ id: 42 });
+            if (endpoint === "repos/acme/widget/environments/release-pr" && !isPut) {
+                return ok({ name: "release-pr" });
+            }
+            if (
+                endpoint ===
+                    "repos/acme/widget/environments/release-pr/deployment-branch-policies" &&
+                !isPost
+            ) {
+                return ok({ branch_policies: [{ name: "main", type: "branch" }] });
+            }
+            if (endpoint.endsWith("/deployment-branch-policies") && !isPost) {
+                return ok({ branch_policies: [] });
+            }
+            if (endpoint.endsWith("/secrets")) {
+                return ok({ secrets: [] });
+            }
+            if (!isPut && !isPost) return notFound;
+            return ok({});
+        });
+
+        const outcomes = await setupGitHubEnvironments(makeConfig(), runner, {
+            reviewers: ["octocat"],
+        });
+
+        expect(outcomes.map((o) => ({ name: o.name, status: o.status }))).toEqual([
+            { name: "release-pr", status: "updated" },
+            { name: "release-tag", status: "created" },
+            { name: "release", status: "created" },
+        ]);
+        expect(outcomes[0]?.policies).toEqual([
+            { name: "main", type: "branch", status: "existing" },
+        ]);
+        expect(outcomes[1]?.policies).toEqual([
+            { name: "main", type: "branch", status: "created" },
+        ]);
+        expect(outcomes[2]?.policies).toEqual([{ name: "v*", type: "tag", status: "created" }]);
+        expect(outcomes[0]?.reviewers).toEqual([]);
+        expect(outcomes[1]?.reviewers).toEqual(["user:octocat"]);
+        expect(outcomes[2]?.reviewers).toEqual(["user:octocat"]);
+        expect(outcomes[2]?.missingSecrets[0]?.name).toBe("NPM_TOKEN");
+    });
+});

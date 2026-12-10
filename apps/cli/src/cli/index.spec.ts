@@ -10,9 +10,13 @@ describe("cli", () => {
         expect(buildProgram().commands.map((command) => command.name())).toContain("config");
     });
 
-    it("declares ci generate and ci check", () => {
+    it("declares ci generate, check, and setup", () => {
         const ci = buildProgram().commands.find((command) => command.name() === "ci");
-        expect(ci?.commands.map((command) => command.name())).toEqual(["generate", "check"]);
+        expect(ci?.commands.map((command) => command.name())).toEqual([
+            "generate",
+            "check",
+            "setup",
+        ]);
     });
 
     it("declares commit verify and hooks install/uninstall", () => {

@@ -86,6 +86,18 @@ export function buildProgram(): Command {
         .action(async () => {
             await runCiCommand(program, "check", {});
         });
+    ci.command("setup")
+        .description("Create or update the GitHub Actions environments and deployment policies")
+        .option(
+            "--reviewer <spec>",
+            "required reviewer for approval environments (user:<login>, team:<slug>, or <login>)",
+            (value, previous: string[] = []) => [...previous, value],
+            [] as string[],
+        )
+        .option("--no-prevent-self-review", "allow workflow actors to approve their own runs")
+        .action(async (options) => {
+            await runCiCommand(program, "setup", options);
+        });
 
     program
         .command("plan")

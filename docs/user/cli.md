@@ -74,7 +74,7 @@ Installs or removes a `# @@hatsu-managed` block in the repository's `commit-msg`
 ## `hatsu ci`
 
 ```text
-hatsu ci <generate|check>
+hatsu ci <generate|check|setup>
 ```
 
 ### `hatsu ci generate`
@@ -109,6 +109,21 @@ This command reads the lock, regenerates the files in memory, and compares them 
 - a `workflow_run` trigger that rejects runs other than `push` or `merge_group`
 
 It prints each problem and exits `1` when a file is missing, stale, or unsafe. It prints `generated workflows are current` when all checks pass.
+
+### `hatsu ci setup`
+
+```text
+hatsu ci setup [--reviewer <spec>...] [--no-prevent-self-review]
+```
+
+| Option                     | Required | Meaning                                                                                                |
+| -------------------------- | -------- | ------------------------------------------------------------------------------------------------------ |
+| `--reviewer <spec>`        | No       | Required reviewer for approval environments (`user:<login>`, `team:<slug>`, or `<login>`). Repeatable. |
+| `--no-prevent-self-review` | No       | Allow workflow actors to approve their own runs.                                                       |
+
+Creates or updates the three GitHub Actions environments (`release-pr`, `release-tag`, `release`, or custom names from `ci.environments`) via `gh api`, adds branch/tag deployment policies, and prints JSON listing each environment (`created`, `updated`, or `would-create`), its policies (`created` or `existing`), reviewers, and any missing secrets (such as `NPM_TOKEN`).
+
+Re-running is idempotent: existing environments and policies are preserved, and existing reviewers are kept when `--reviewer` is omitted. With `--dry-run`, it prints the plan without calling GitHub.
 
 ## `hatsu plan`
 
