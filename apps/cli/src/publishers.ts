@@ -17,14 +17,14 @@ export function publishersFor(config: ReleaseConfig, runner: CommandRunner): Pub
             if (adapter === "npm" || adapter === "builtin/npm") {
                 return new NpmPublisher(
                     publisher.id,
-                    parseNpmOptions(publisher as Record<string, unknown>),
+                    parseNpmOptions(publisher.options ?? {}),
                     runner,
                 );
             }
             if (adapter === "oci" || adapter === "builtin/oci") {
                 return new OciPublisher(
                     publisher.id,
-                    parseOciOptions(publisher as Record<string, unknown>),
+                    parseOciOptions(publisher.options ?? {}),
                     runner,
                 );
             }

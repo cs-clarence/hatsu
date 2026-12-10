@@ -291,8 +291,10 @@ describe("GitHubActionsWorkflow", () => {
                     {
                         id: "images",
                         adapter: "oci",
-                        registry: "ghcr.io/acme",
-                        images: [{ name: "widget" }],
+                        options: {
+                            registry: "ghcr.io/acme",
+                            images: [{ name: "widget" }],
+                        },
                     },
                 ],
             }),

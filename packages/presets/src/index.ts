@@ -71,7 +71,9 @@ export function nodeLibrary(options: NodeLibraryOptions): ConfigPartial {
                 {
                     id: "npm",
                     adapter: "npm",
-                    packages: [{ name: options.name, dir }],
+                    options: {
+                        packages: [{ name: options.name, dir }],
+                    },
                 },
             ],
         },
@@ -142,7 +144,9 @@ export function nodeMonorepo(options: NodeMonorepoOptions): ConfigPartial {
                 {
                     id: "npm",
                     adapter: "npm",
-                    packages: options.packages.map((pkg) => ({ name: pkg.name, dir: pkg.dir })),
+                    options: {
+                        packages: options.packages.map((pkg) => ({ name: pkg.name, dir: pkg.dir })),
+                    },
                 },
             ],
         },

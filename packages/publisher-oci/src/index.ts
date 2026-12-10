@@ -12,6 +12,7 @@ import type {
     PublisherCapabilities,
     StagedRef,
     TargetState,
+    ValidationResult,
 } from "@hatsu-js/plugin-api";
 
 export interface OciImage {
@@ -32,50 +33,147 @@ export interface OciPublisherOptions {
     readonly attest?: boolean;
 }
 
+const OCI_OPTION_KEYS = new Set([
+    "registry",
+    "images",
+    "versionLabel",
+    "revisionLabel",
+    "stagingTag",
+    "attest",
+]);
+const OCI_IMAGE_KEYS = new Set([
+    "name",
+    "dockerfile",
+    "context",
+    "target",
+    "platforms",
+    "buildArgs",
+]);
+
 function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function stringList(value: unknown): string[] | undefined {
-    if (value === undefined) return undefined;
-    if (!Array.isArray(value) || !value.every((entry) => typeof entry === "string")) {
-        throw new Error("OCI list options must be string arrays");
+/** Validate OCI publisher `options` and return a standard `ValidationResult`. */
+export function validateOciOptions(raw: unknown): ValidationResult<OciPublisherOptions> {
+    if (!isRecord(raw)) {
+        return { ok: false, problems: ["OCI publisher options must be an object"] };
     }
-    return value;
+    const problems: string[] = [];
+
+    for (const key of Object.keys(raw)) {
+        if (!OCI_OPTION_KEYS.has(key)) {
+            problems.push(`unknown OCI publisher option "${key}"`);
+        }
+    }
+
+    if (typeof raw.registry !== "string" || raw.registry.length === 0) {
+        problems.push("OCI publisher needs a registry");
+    }
+
+    const images: OciImage[] = [];
+    if (!Array.isArray(raw.images) || raw.images.length === 0) {
+        problems.push("OCI publisher needs a non-empty images list");
+    } else {
+        for (const [index, entry] of raw.images.entries()) {
+            if (!isRecord(entry)) {
+                problems.push(`images[${index}] must be an object`);
+                continue;
+            }
+            for (const key of Object.keys(entry)) {
+                if (!OCI_IMAGE_KEYS.has(key)) {
+                    problems.push(`unknown option "${key}" in images[${index}]`);
+                }
+            }
+            if (
+                typeof entry.name !== "string" ||
+                typeof entry.dockerfile !== "string" ||
+                typeof entry.context !== "string"
+            ) {
+                problems.push(`images[${index}] needs name, dockerfile, and context`);
+                continue;
+            }
+            if (entry.target !== undefined && typeof entry.target !== "string") {
+                problems.push(`images[${index}].target must be a string`);
+            }
+            if (
+                entry.platforms !== undefined &&
+                (!Array.isArray(entry.platforms) ||
+                    !entry.platforms.every((item) => typeof item === "string"))
+            ) {
+                problems.push(`images[${index}].platforms must be a string array`);
+            }
+            if (
+                entry.buildArgs !== undefined &&
+                (!Array.isArray(entry.buildArgs) ||
+                    !entry.buildArgs.every((item) => typeof item === "string"))
+            ) {
+                problems.push(`images[${index}].buildArgs must be a string array`);
+            }
+            images.push({
+                name: entry.name,
+                dockerfile: entry.dockerfile,
+                context: entry.context,
+                ...(typeof entry.target === "string" ? { target: entry.target } : {}),
+                ...(Array.isArray(entry.platforms)
+                    ? { platforms: entry.platforms as string[] }
+                    : {}),
+                ...(Array.isArray(entry.buildArgs)
+                    ? { buildArgs: entry.buildArgs as string[] }
+                    : {}),
+            });
+        }
+    }
+
+    if (raw.versionLabel !== undefined && typeof raw.versionLabel !== "string") {
+        problems.push("versionLabel must be a string");
+    }
+    if (raw.revisionLabel !== undefined && typeof raw.revisionLabel !== "string") {
+        problems.push("revisionLabel must be a string");
+    }
+    if (raw.stagingTag !== undefined && typeof raw.stagingTag !== "string") {
+        problems.push("stagingTag must be a string");
+    }
+    if (raw.attest !== undefined && typeof raw.attest !== "boolean") {
+        problems.push("attest must be a boolean");
+    }
+
+    if (problems.length > 0) return { ok: false, problems };
+    return {
+        ok: true,
+        problems: [],
+        value: {
+            registry: raw.registry as string,
+            images,
+            ...(typeof raw.versionLabel === "string" ? { versionLabel: raw.versionLabel } : {}),
+            ...(typeof raw.revisionLabel === "string" ? { revisionLabel: raw.revisionLabel } : {}),
+            ...(typeof raw.stagingTag === "string" ? { stagingTag: raw.stagingTag } : {}),
+            ...(typeof raw.attest === "boolean" ? { attest: raw.attest } : {}),
+        },
+    };
 }
 
 export function parseOciOptions(raw: Record<string, unknown>): OciPublisherOptions {
-    if (typeof raw.registry !== "string" || raw.registry.length === 0) {
-        throw new Error("OCI publisher needs a registry");
+    const result = validateOciOptions(raw);
+    if (!result.ok || !result.value) {
+        throw new Error(result.problems.join("; "));
     }
-    if (!Array.isArray(raw.images) || raw.images.length === 0) {
-        throw new Error("OCI publisher needs a non-empty images list");
-    }
-    const images = raw.images.map((entry) => {
-        if (!isRecord(entry)) throw new Error("OCI images must be objects");
-        if (
-            typeof entry.name !== "string" ||
-            typeof entry.dockerfile !== "string" ||
-            typeof entry.context !== "string"
-        ) {
-            throw new Error("OCI image needs name, dockerfile, and context");
-        }
-        return {
-            name: entry.name,
-            dockerfile: entry.dockerfile,
-            context: entry.context,
-            ...(typeof entry.target === "string" ? { target: entry.target } : {}),
-            ...(stringList(entry.platforms) ? { platforms: stringList(entry.platforms) } : {}),
-            ...(stringList(entry.buildArgs) ? { buildArgs: stringList(entry.buildArgs) } : {}),
-        };
-    });
+    return result.value;
+}
+
+/** Strongly-typed helper for declaring an OCI publisher in `hatsu.config.ts`. */
+export function ociPublisher(spec: {
+    readonly id: string;
+    readonly order?: number;
+    readonly build?: string[];
+    readonly options: OciPublisherOptions;
+}) {
     return {
-        registry: raw.registry,
-        images,
-        ...(typeof raw.versionLabel === "string" ? { versionLabel: raw.versionLabel } : {}),
-        ...(typeof raw.revisionLabel === "string" ? { revisionLabel: raw.revisionLabel } : {}),
-        ...(typeof raw.stagingTag === "string" ? { stagingTag: raw.stagingTag } : {}),
-        ...(typeof raw.attest === "boolean" ? { attest: raw.attest } : {}),
+        id: spec.id,
+        adapter: "oci" as const,
+        ...(spec.order !== undefined ? { order: spec.order } : {}),
+        ...(spec.build !== undefined ? { build: spec.build } : {}),
+        options: spec.options as unknown as Record<string, unknown>,
     };
 }
 
@@ -119,6 +217,7 @@ function manifestDigest(value: unknown): string | null {
 export class OciPublisher implements Publisher {
     readonly id: string;
     readonly capabilities: PublisherCapabilities;
+    readonly validateOptions = validateOciOptions;
 
     private readonly options: OciPublisherOptions;
     private readonly runner: CommandRunner;

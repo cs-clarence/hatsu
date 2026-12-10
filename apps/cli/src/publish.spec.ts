@@ -56,7 +56,9 @@ function config(options: { abandonmentFile?: string; version?: string } = {}): R
                 {
                     id: "npm",
                     adapter: "npm",
-                    packages: [{ name: "@acme/widget", dir: "." }],
+                    options: {
+                        packages: [{ name: "@acme/widget", dir: "." }],
+                    },
                 },
             ],
         },

@@ -57,7 +57,11 @@ function makeConfig(): ReleaseConfig {
         publish: {
             enabled: true,
             publishers: [
-                { id: "npm", adapter: "npm", packages: [{ name: "@acme/widget", dir: "." }] },
+                {
+                    id: "npm",
+                    adapter: "npm",
+                    options: { packages: [{ name: "@acme/widget", dir: "." }] },
+                },
             ],
         },
     });

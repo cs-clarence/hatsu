@@ -4,6 +4,7 @@ import type {
     CommandResult,
     CommandRunner,
     EngineContext,
+    ValidationResult,
     VersionEngine,
 } from "@hatsu-js/plugin-api";
 import type { Channel, VersionGroup } from "@hatsu-js/schema";
@@ -104,9 +105,36 @@ export {
     syncCliffConfig,
 } from "./sync.ts";
 
+export interface GitCliffEngineOptions {
+    readonly config?: string;
+}
+
+/** Validate `engine.options` for git-cliff and return a standard `ValidationResult`. */
+export function validateGitCliffOptions(raw: unknown): ValidationResult<GitCliffEngineOptions> {
+    if (raw === undefined) return { ok: true, problems: [], value: {} };
+    if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+        return { ok: false, problems: ["git-cliff options must be an object"] };
+    }
+    const obj = raw as Record<string, unknown>;
+    const problems: string[] = [];
+    for (const key of Object.keys(obj)) {
+        if (key !== "config") problems.push(`unknown git-cliff option "${key}"`);
+    }
+    if (obj.config !== undefined && (typeof obj.config !== "string" || obj.config.length === 0)) {
+        problems.push("config must be a non-empty string");
+    }
+    if (problems.length > 0) return { ok: false, problems };
+    return {
+        ok: true,
+        problems: [],
+        value: typeof obj.config === "string" ? { config: obj.config } : {},
+    };
+}
+
 /** git-cliff is the version and changelog engine: one tag pattern and path scope per line. */
 export class GitCliffEngine implements VersionEngine {
     readonly id = "git-cliff";
+    readonly validateOptions = validateGitCliffOptions;
     private readonly runner: CommandRunner;
 
     constructor(runner: CommandRunner) {

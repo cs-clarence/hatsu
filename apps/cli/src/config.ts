@@ -12,6 +12,7 @@ import {
     writeLock,
 } from "@hatsu-js/config";
 import type { Command } from "@commander-js/extra-typings";
+import { validateAdapterOptions } from "./validate-options.ts";
 
 export interface ConfigCommandOptions {
     readonly out?: string;
@@ -34,7 +35,10 @@ export async function runConfigCommand(
     try {
         if (action === "validate") {
             const lock = await readLock(lockFile);
-            const problems = configProblems(lock.config);
+            const problems = [
+                ...configProblems(lock.config),
+                ...validateAdapterOptions(lock.config),
+            ];
             if (problems.length > 0) {
                 for (const problem of problems) console.error(problem);
                 process.exitCode = 1;
@@ -125,8 +129,10 @@ export async function runConfigCommand(
                 return;
             }
             const result = await resolveConfig({ root, env: process.env, local: options.local });
-            if (result.problems.length > 0) {
-                for (const problem of result.problems) console.error(problem);
+            const adapterProblems = result.lock ? validateAdapterOptions(result.lock.config) : [];
+            const allProblems = [...result.problems, ...adapterProblems];
+            if (allProblems.length > 0) {
+                for (const problem of allProblems) console.error(problem);
                 process.exitCode = 1;
                 return;
             }

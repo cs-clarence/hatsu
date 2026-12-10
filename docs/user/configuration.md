@@ -246,13 +246,17 @@ publish: {
             id: "npm",
             adapter: "npm",
             order: 1,
-            provenance: true,
             build: ["bun", "run", "pack", "--out", "{{outDir}}"],
-            packages: [{ name: "@acme/my-lib", dir: "." }],
+            options: {
+                provenance: true,
+                packages: [{ name: "@acme/my-lib", dir: "." }],
+            },
         },
     ],
 },
 ```
+
+Every adapter slot (`engine`, `ci`, `publish.publishers[]`) puts adapter-specific settings under a nested `options` object. Registered adapters expose a `validateOptions` hook that runs during `hatsu config resolve` and `hatsu config validate`, catching unknown or invalid options before any release runs. For strong TypeScript typing in `hatsu.config.ts`, you can also use the typed helpers exported by built-in adapters (`npmPublisher`, `ociPublisher`).
 
 `hatsu build` runs each publisher's `build` argv with `{{outDir}}` rendered and `RELEASE_ARTIFACTS_DIR` set, then writes `SHA256SUMS` and `hatsu.artifacts.json`.
 

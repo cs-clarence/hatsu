@@ -114,7 +114,7 @@ export default defineConfig(githubActions(), {
         node: "26",
         cli: {
             version: "0.1.0",
-            integrity: "sha256-/nuzvkcSB50fxkf9C2CVCqPwtLxg5a7Nliqm/hF4QdU=",
+            integrity: "sha256-aXRbsjOyinCwLdE5BO3pvPx3yju+KzpCD/wua1JgRoo=",
         },
     },
     publish: {
@@ -128,24 +128,29 @@ export default defineConfig(githubActions(), {
             {
                 id: "npm",
                 adapter: "npm",
-                provenance: true,
-                packages: [
-                    { name: "@hatsu-js/schema", dir: "packages/schema" },
-                    { name: "@hatsu-js/core", dir: "packages/core" },
-                    { name: "@hatsu-js/plugin-api", dir: "packages/plugin-api" },
-                    { name: "@hatsu-js/config", dir: "packages/config" },
-                    { name: "@hatsu-js/presets", dir: "packages/presets" },
-                    { name: "@hatsu-js/command-runner", dir: "packages/command-runner" },
-                    { name: "@hatsu-js/manifest-sync", dir: "packages/manifest-sync" },
-                    { name: "@hatsu-js/artifact-store", dir: "packages/artifact-store" },
-                    { name: "@hatsu-js/adapters-git", dir: "packages/adapters-git" },
-                    { name: "@hatsu-js/adapters-git-cliff", dir: "packages/adapters-git-cliff" },
-                    { name: "@hatsu-js/adapters-github", dir: "packages/adapters-github" },
-                    { name: "@hatsu-js/publisher-npm", dir: "packages/publisher-npm" },
-                    { name: "@hatsu-js/publisher-oci", dir: "packages/publisher-oci" },
-                    // @anchor:new-core-npm-package
-                    { name: "@hatsu-js/cli", dir: "apps/cli" },
-                ],
+                options: {
+                    provenance: true,
+                    packages: [
+                        { name: "@hatsu-js/schema", dir: "packages/schema" },
+                        { name: "@hatsu-js/core", dir: "packages/core" },
+                        { name: "@hatsu-js/plugin-api", dir: "packages/plugin-api" },
+                        { name: "@hatsu-js/config", dir: "packages/config" },
+                        { name: "@hatsu-js/presets", dir: "packages/presets" },
+                        { name: "@hatsu-js/command-runner", dir: "packages/command-runner" },
+                        { name: "@hatsu-js/manifest-sync", dir: "packages/manifest-sync" },
+                        { name: "@hatsu-js/artifact-store", dir: "packages/artifact-store" },
+                        { name: "@hatsu-js/adapters-git", dir: "packages/adapters-git" },
+                        {
+                            name: "@hatsu-js/adapters-git-cliff",
+                            dir: "packages/adapters-git-cliff",
+                        },
+                        { name: "@hatsu-js/adapters-github", dir: "packages/adapters-github" },
+                        { name: "@hatsu-js/publisher-npm", dir: "packages/publisher-npm" },
+                        { name: "@hatsu-js/publisher-oci", dir: "packages/publisher-oci" },
+                        // @anchor:new-core-npm-package
+                        { name: "@hatsu-js/cli", dir: "apps/cli" },
+                    ],
+                },
             },
         ],
     },

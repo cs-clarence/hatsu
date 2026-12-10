@@ -89,7 +89,11 @@ Create `hatsu.config.json`:
     "publish": {
         "enabled": true,
         "publishers": [
-            { "id": "npm", "adapter": "npm", "packages": [{ "name": "hatsu-demo", "dir": "." }] }
+            {
+                "id": "npm",
+                "adapter": "npm",
+                "options": { "packages": [{ "name": "hatsu-demo", "dir": "." }] }
+            }
         ]
     }
 }

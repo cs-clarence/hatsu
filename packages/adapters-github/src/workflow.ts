@@ -1,6 +1,7 @@
 import type {
     CiWorkflow,
     GeneratedFile,
+    ValidationResult,
     WorkflowFileSystem,
     WorkflowProblem,
 } from "@hatsu-js/plugin-api";
@@ -612,11 +613,12 @@ function afterStep(config: ReleaseConfig): string {
 function ociRegistries(config: ReleaseConfig): string[] {
     const registries = (config.publish?.publishers ?? [])
         .filter((publisher) => publisher.adapter === "oci" || publisher.adapter === "builtin/oci")
-        .map((publisher) =>
-            typeof publisher.registry === "string" && publisher.registry.length > 0
-                ? publisher.registry.split("/")[0]!
-                : "ghcr.io",
-        );
+        .map((publisher) => {
+            const registry = publisher.options?.registry;
+            return typeof registry === "string" && registry.length > 0
+                ? registry.split("/")[0]!
+                : "ghcr.io";
+        });
     return [...new Set(registries)];
 }
 
@@ -985,8 +987,45 @@ jobs:
 ${hatsuStep()}${titleStep}${commitsStep}`;
 }
 
+export interface GitHubActionsCiOptions {
+    readonly tagWaitWorkflows?: readonly string[];
+}
+
+/** Validate `ci.options` for GitHub Actions and return a standard `ValidationResult`. */
+export function validateGitHubActionsOptions(
+    raw: unknown,
+): ValidationResult<GitHubActionsCiOptions> {
+    if (raw === undefined) return { ok: true, problems: [], value: {} };
+    if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+        return { ok: false, problems: ["github-actions options must be an object"] };
+    }
+    const obj = raw as Record<string, unknown>;
+    const problems: string[] = [];
+    for (const key of Object.keys(obj)) {
+        if (key !== "tagWaitWorkflows") {
+            problems.push(`unknown github-actions option "${key}"`);
+        }
+    }
+    if (
+        obj.tagWaitWorkflows !== undefined &&
+        (!Array.isArray(obj.tagWaitWorkflows) ||
+            !obj.tagWaitWorkflows.every((entry) => typeof entry === "string" && entry.length > 0))
+    ) {
+        problems.push("tagWaitWorkflows must be an array of non-empty strings");
+    }
+    if (problems.length > 0) return { ok: false, problems };
+    return {
+        ok: true,
+        problems: [],
+        value: Array.isArray(obj.tagWaitWorkflows)
+            ? { tagWaitWorkflows: obj.tagWaitWorkflows as string[] }
+            : {},
+    };
+}
+
 export class GitHubActionsWorkflow implements CiWorkflow {
     readonly id = "github-actions";
+    readonly validateOptions = validateGitHubActionsOptions;
 
     async generate(config: ReleaseConfig): Promise<GeneratedFile[]> {
         if (!config.ci?.cli) throw new Error("ci.cli is required to generate workflows");

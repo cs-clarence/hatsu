@@ -17,8 +17,17 @@ export interface ChangelogRange {
     readonly to: string;
 }
 
+export interface ValidationResult<T = unknown> {
+    readonly ok: boolean;
+    readonly value?: T;
+    readonly problems: readonly string[];
+}
+
+export type OptionsValidator<T = unknown> = (options: unknown) => ValidationResult<T>;
+
 export interface VersionEngine {
     readonly id: string;
+    readonly validateOptions?: OptionsValidator;
     detect(ctx: EngineContext, channel: Channel): Promise<string | null>;
     changelog(
         ctx: EngineContext,
@@ -218,6 +227,7 @@ export interface Completeness {
 export interface Publisher {
     readonly id: string;
     readonly capabilities: PublisherCapabilities;
+    readonly validateOptions?: OptionsValidator;
     build?(ctx: PublishContext): Promise<ArtifactRef>;
     stage?(ctx: PublishContext, artifacts: ArtifactRef): Promise<StagedRef>;
     smoke?(ctx: PublishContext, staged: StagedRef): Promise<void>;
@@ -251,6 +261,7 @@ export interface WorkflowFileSystem {
 
 export interface CiWorkflow {
     readonly id: string;
+    readonly validateOptions?: OptionsValidator;
     generate(config: ReleaseConfig): Promise<GeneratedFile[]>;
     check(config: ReleaseConfig, fs: WorkflowFileSystem): Promise<WorkflowProblem[]>;
 }

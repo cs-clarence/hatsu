@@ -10,6 +10,7 @@ import type {
     Publisher,
     PublisherCapabilities,
     TargetState,
+    ValidationResult,
 } from "@hatsu-js/plugin-api";
 
 export interface NpmPackage {
@@ -24,29 +25,97 @@ export interface NpmPublisherOptions {
     readonly registry?: string;
 }
 
-export function parseNpmOptions(raw: Record<string, unknown>): NpmPublisherOptions {
-    const packages = raw.packages;
-    if (!Array.isArray(packages) || packages.length === 0) {
-        throw new Error("npm publisher needs a non-empty packages list");
+const NPM_OPTION_KEYS = new Set(["packages", "provenance", "fallbackTag", "registry"]);
+
+/** Validate npm publisher `options` and return a standard `ValidationResult`. */
+export function validateNpmOptions(raw: unknown): ValidationResult<NpmPublisherOptions> {
+    if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+        return { ok: false, problems: ["npm publisher options must be an object"] };
     }
-    const parsed = packages.map((entry) => {
-        if (typeof entry !== "object" || entry === null) {
-            throw new Error("npm publisher packages must be objects");
+    const obj = raw as Record<string, unknown>;
+    const problems: string[] = [];
+
+    for (const key of Object.keys(obj)) {
+        if (!NPM_OPTION_KEYS.has(key)) {
+            problems.push(`unknown npm publisher option "${key}"`);
         }
-        const value = entry as Record<string, unknown>;
-        if (typeof value.name !== "string" || value.name.length === 0) {
-            throw new Error("npm publisher package needs a name");
+    }
+
+    const packages = obj.packages;
+    const parsed: NpmPackage[] = [];
+    if (!Array.isArray(packages) || packages.length === 0) {
+        problems.push("npm publisher needs a non-empty packages list");
+    } else {
+        for (const [index, entry] of packages.entries()) {
+            if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
+                problems.push(`packages[${index}] must be an object`);
+                continue;
+            }
+            const value = entry as Record<string, unknown>;
+            for (const key of Object.keys(value)) {
+                if (key !== "name" && key !== "dir") {
+                    problems.push(`unknown option "${key}" in packages[${index}]`);
+                }
+            }
+            if (typeof value.name !== "string" || value.name.length === 0) {
+                problems.push(`packages[${index}] needs a non-empty name`);
+                continue;
+            }
+            if (value.dir !== undefined && typeof value.dir !== "string") {
+                problems.push(`packages[${index}].dir must be a string`);
+                continue;
+            }
+            parsed.push({
+                name: value.name,
+                ...(typeof value.dir === "string" ? { dir: value.dir } : {}),
+            });
         }
-        if (value.dir !== undefined && typeof value.dir !== "string") {
-            throw new Error("npm publisher package dir must be a string");
-        }
-        return { name: value.name, ...(typeof value.dir === "string" ? { dir: value.dir } : {}) };
-    });
+    }
+
+    if (obj.provenance !== undefined && typeof obj.provenance !== "boolean") {
+        problems.push("provenance must be a boolean");
+    }
+    if (obj.fallbackTag !== undefined && typeof obj.fallbackTag !== "string") {
+        problems.push("fallbackTag must be a string");
+    }
+    if (obj.registry !== undefined && typeof obj.registry !== "string") {
+        problems.push("registry must be a string");
+    }
+
+    if (problems.length > 0) return { ok: false, problems };
     return {
-        packages: parsed,
-        ...(typeof raw.provenance === "boolean" ? { provenance: raw.provenance } : {}),
-        ...(typeof raw.fallbackTag === "string" ? { fallbackTag: raw.fallbackTag } : {}),
-        ...(typeof raw.registry === "string" ? { registry: raw.registry } : {}),
+        ok: true,
+        problems: [],
+        value: {
+            packages: parsed,
+            ...(typeof obj.provenance === "boolean" ? { provenance: obj.provenance } : {}),
+            ...(typeof obj.fallbackTag === "string" ? { fallbackTag: obj.fallbackTag } : {}),
+            ...(typeof obj.registry === "string" ? { registry: obj.registry } : {}),
+        },
+    };
+}
+
+export function parseNpmOptions(raw: Record<string, unknown>): NpmPublisherOptions {
+    const result = validateNpmOptions(raw);
+    if (!result.ok || !result.value) {
+        throw new Error(result.problems.join("; "));
+    }
+    return result.value;
+}
+
+/** Strongly-typed helper for declaring an npm publisher in `hatsu.config.ts`. */
+export function npmPublisher(spec: {
+    readonly id: string;
+    readonly order?: number;
+    readonly build?: string[];
+    readonly options: NpmPublisherOptions;
+}) {
+    return {
+        id: spec.id,
+        adapter: "npm" as const,
+        ...(spec.order !== undefined ? { order: spec.order } : {}),
+        ...(spec.build !== undefined ? { build: spec.build } : {}),
+        options: spec.options as unknown as Record<string, unknown>,
     };
 }
 
@@ -63,6 +132,7 @@ async function files(root: string, directory = root): Promise<string[]> {
 
 export class NpmPublisher implements Publisher {
     readonly id: string;
+    readonly validateOptions = validateNpmOptions;
     readonly capabilities: PublisherCapabilities = {
         build: true,
         stage: false,
