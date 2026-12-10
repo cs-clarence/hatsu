@@ -125,9 +125,7 @@ hatsu ci setup --reviewer <github-user-or-team>
 
 Environments alone are enough for the workflows to run and gate credentials. Repository rulesets (protecting `main` against force-push and protecting `v*` tags against deletion or rewrite) are optional defense-in-depth and are managed separately in repository settings.
 
-The workflows use `GITHUB_TOKEN`. The npm publisher also reads `NODE_AUTH_TOKEN`, so add an `NPM_TOKEN` secret to the `release` environment for npm writes and private reads.
-
-The publish job requests `id-token: write` for npm trusted publishing and `packages: write` for OCI registries. It maps `NODE_AUTH_TOKEN` from `secrets.NPM_TOKEN`. Remove a permission when your publishers do not need it.
+The workflows use `GITHUB_TOKEN`. The publish job requests `id-token: write` for npm Trusted Publishing (OIDC) and `packages: write` for OCI registries. Once Trusted Publishing is configured on npmjs.com (targeting `release.yaml` and environment `release`), no `NPM_TOKEN` secret is needed; for first-time package publishes or token auth, add `NPM_TOKEN` to the `release` environment (mapped to `NODE_AUTH_TOKEN`). Remove a permission when your publishers do not need it.
 
 ## Step 6: name the required checks
 

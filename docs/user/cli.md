@@ -44,7 +44,7 @@ The command reads one source file: `hatsu.config.ts`, `hatsu.config.yaml`, or `h
 
 ### `hatsu config sync`
 
-This command updates Hatsu-managed blocks inside external tool configs (for `git-cliff`, the `[git]` and `[bump]` sections of `cliff.toml`) while leaving all hand-written settings intact. With `--dry-run`, it prints the synced file content and writes nothing.
+This command updates Hatsu-managed blocks inside external tool configs (for `git-cliff`, the `[remote.github]`, `[changelog]`, `[git]` including derived `tag_pattern`, and `[bump]` sections of `cliff.toml`) while leaving all hand-written settings intact. With `--dry-run`, it prints the synced file content and writes nothing.
 
 ### `hatsu config check`
 
@@ -187,6 +187,8 @@ This command reads the lock, git tags, the configured manifests, and the engine.
 - `<out-dir>/release.bundle`
 - `<out-dir>/hatsu.bundle.json`
 - `<out-dir>/pr-body.md`
+
+`CHANGELOG.md` is rendered with the forge-neutral template in `cliff.toml`. For GitHub repositories, `pr-body.md` includes a summary table (line, channel, version, tag, base commit, and targets), a GitHub-enriched changelog (with release-branch compare links, commit links, and hyperlinked `@username` authors), and a collapsible changed-files list.
 
 The commit message defaults to `chore(version): v{{version}}` and comes from `releasePr.commitMessage`.
 

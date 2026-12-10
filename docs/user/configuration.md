@@ -169,13 +169,14 @@ The changelog range starts at the last matching tag. Hatsu passes the pending ve
 ```ts
 releasePr: {
     enabled: true,
+    defaultChannel: "rc",
     commitMessage: "chore(version): v{{version}}",
     prTitle: "chore(release): v{{version}}",
     sync: { enabled: true, maxAttempts: 5 },
 },
 ```
 
-`commitMessage` and `prTitle` accept `{{version}}`. `sync.enabled` controls the scheduled repair of stale release PRs. `sync.maxAttempts` caps redispatches of a stale release PR; after that `hatsu pr sync` exits `1` for an operator. When a release PR is stale, `hatsu pr sync` closes it, deletes its branch, and dispatches a new release PR from the current base.
+`defaultChannel` chooses which registered channel automatic release PRs target by default (and sets the default option of the `channel` dropdown in `release-pr.yaml`). When omitted, Hatsu defaults to the stable channel. `commitMessage` and `prTitle` accept `{{version}}`. `sync.enabled` controls the scheduled repair of stale release PRs. `sync.maxAttempts` caps retries on the same base commit; after that `hatsu pr sync` exits `1` for an operator. When a release PR is stale, `hatsu pr sync` closes it, deletes its branch, and dispatches a new release PR from the current base.
 
 ## Gate the tag on checks
 
@@ -257,10 +258,12 @@ publish: {
 `publish.verify` is a list of argv commands that re-check the tag commit. `publish.after` is a list of argv commands that run after `post-verify` in the publish job. The generated workflow runs them with `GH_TOKEN`.
 
 `hatsu verify`, `hatsu build`, `hatsu stage`, `hatsu smoke`, `hatsu publish`, and
-`hatsu post-verify` are available. The npm publisher reads `NODE_AUTH_TOKEN` for registry
-writes and private reads. The OCI publisher builds one archive per image with buildx, stages
-them under `stagingTag`, and publishes the staged manifests. The generated workflow logs in to
-`ghcr.io` and grants `packages: write`.
+`hatsu post-verify` are available. The npm publisher supports npm Trusted Publishing (OIDC)
+with `provenance: true` and `id-token: write`, or token auth via `NODE_AUTH_TOKEN`, and
+automatically uses `bun pm pack` when `bun.lock` is present so `workspace:` and `catalog:`
+references are resolved in published tarballs. The OCI publisher builds one archive per image
+with buildx, stages them under `stagingTag`, and publishes the staged manifests. The generated
+workflow logs in to `ghcr.io` and grants `packages: write`.
 
 An incomplete previous release blocks a new stable. Inside `retryWindowHours`, the error asks
 you to retry it; after the window, it asks for a reviewed `{ version, reason }` entry in
@@ -304,9 +307,11 @@ After resolving the lock, sync the managed `# @@hatsu-managed` blocks into `clif
 hatsu config sync
 ```
 
-Everything outside the managed markers in `cliff.toml` (such as `[changelog]` templates or
-`tag_pattern`) stays untouched. To enforce the same rules locally on every commit, install the
-managed `commit-msg` hook:
+`hatsu config sync` manages `[remote.github]`, `[changelog]` (forge-neutral template for
+`CHANGELOG.md`), `[git]` (including `tag_pattern` derived from the driver's tag template and
+`commit_parsers`), and `[bump]`. Everything outside the managed markers in `cliff.toml` (such
+as `initial_tag`) stays untouched. To enforce the same commit rules locally on every commit,
+install the managed `commit-msg` hook:
 
 ```sh
 hatsu hooks install
