@@ -116,6 +116,10 @@ release log.
 | `inspect`    | `version: string`          | `{ complete: boolean, problems: string[] }` | read-only                              |
 | `postVerify` | `results: PublishResult[]` | —                                           | read-only                              |
 
+A publisher that owns several packages or images may add a `resources` map to its artifact,
+staged, target-state, and result documents, keyed by resource name. The top-level `digest` and
+`reference` stay as a summary. Protocol `1` clients can ignore the map.
+
 ### `snapshot`
 
 Returns facts only; it never decides:

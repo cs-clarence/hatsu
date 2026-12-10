@@ -494,8 +494,8 @@ heals missed events.
 
 - `previousRelease` — require the previous stable to be complete on content.
 - `abandonmentFile` — reviewed `{ version, reason }` entries for releases that cannot complete.
-- `retryWindowHours` — default 48; after this window an incomplete release needs an abandonment
-  entry instead of blocking forever.
+- `retryWindowHours` — default 48. Before the window ends, the error asks for a retry of the
+  incomplete previous release; after it, the error asks for an abandonment entry.
 - `after` — argv command arrays run after `post-verify` in the credentialed publish job, e.g.
   `[["gh", "workflow", "run", "release-assets.yaml"]]`. A dry run prints them without running.
 

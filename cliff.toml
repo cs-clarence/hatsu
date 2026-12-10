@@ -33,6 +33,7 @@ include = [
     "apps/**",
     "packages/artifact-store/**",
     "packages/publisher-npm/**",
+    "packages/publisher-oci/**",
     # @anchor:new-core-package
 ]
 

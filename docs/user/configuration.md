@@ -250,7 +250,15 @@ publish: {
 
 `publish.verify` is a list of argv commands that re-check the tag commit. `publish.after` is a list of argv commands that run after `post-verify` in the publish job. The generated workflow runs them with `GH_TOKEN`.
 
-`hatsu verify`, `hatsu build`, `hatsu publish`, and `hatsu post-verify` are available. The npm publisher is implemented and reads `NODE_AUTH_TOKEN` for registry writes and private reads. The OCI publisher, staging, and the partial-release ledger remain.
+`hatsu verify`, `hatsu build`, `hatsu stage`, `hatsu smoke`, `hatsu publish`, and
+`hatsu post-verify` are available. The npm publisher reads `NODE_AUTH_TOKEN` for registry
+writes and private reads. The OCI publisher builds one archive per image with buildx, stages
+them under `stagingTag`, and publishes the staged manifests. The generated workflow logs in to
+`ghcr.io` and grants `packages: write`.
+
+An incomplete previous release blocks a new stable. Inside `retryWindowHours`, the error asks
+you to retry it; after the window, it asks for a reviewed `{ version, reason }` entry in
+`abandonmentFile`.
 
 ## Validate the result
 

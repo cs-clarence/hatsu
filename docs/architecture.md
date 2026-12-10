@@ -216,14 +216,19 @@ interface Publisher {
     smoke?(ctx: PublishContext, staged: StagedRef): Promise<void>;
     /** Facts only: what each requested target currently points at. */
     snapshot(ctx: PublishContext, targets: string[]): Promise<Record<string, TargetState>>;
-    publish(ctx: PublishContext, plan: PublishPlan): Promise<PublishResult>;
-    postVerify?(ctx: PublishContext, result: PublishResult): Promise<void>;
+    publish(ctx: PublishContext, plan: readonly PublishPlanEntry[]): Promise<PublishResult[]>;
+    postVerify?(ctx: PublishContext, results: readonly PublishResult[]): Promise<void>;
     /** Completeness of a prior version, for the partial-release check. */
     inspect(ctx: PublishContext, version: string): Promise<Completeness>;
 }
 ```
 
 `Publisher.snapshot` returns facts; the **core** computes `PublishPlan` (per-target `create | move | skip | retry`, forward-only, ordered). The publisher applies it. That is why `npmDistTag`, `floatingMoves`, and `exactTagAction` live in the core, not in adapters.
+
+A publisher that owns several packages or images still reports one target state per channel
+target. It adds optional per-resource facts: `ArtifactRef.resources`, `StagedRef.resources`,
+`TargetState.resources`, and `PublishResult.resources`. npm uses the top-level fields because
+all packages share one version; OCI records one digest and staging reference per image.
 
 Capabilities are declared, not assumed: a publisher without `stage` skips staging and publishes from `build` output; one without `inspect` makes the partial-release check report "unverifiable" (a fail-closed problem) rather than silently passing.
 

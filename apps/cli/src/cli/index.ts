@@ -15,6 +15,8 @@ import {
 import { runPlanCommand } from "../plan.ts";
 import { runPostVerifyCommand } from "../post-verify.ts";
 import { runPublishCommand } from "../publish.ts";
+import { runSmokeCommand } from "../smoke.ts";
+import { runStageCommand } from "../stage.ts";
 import { runPublisherTestCommand } from "../publisher-test.ts";
 import { runPrepareCommand } from "../prepare.ts";
 import { runValidateBundleCommand } from "../validate-bundle.ts";
@@ -152,6 +154,28 @@ export function buildProgram(): Command {
         .requiredOption("--out <dir>", "artifact output directory")
         .action(async (options) => {
             await runBuildCommand(program, options);
+        });
+
+    program
+        .command("stage")
+        .description("Push the release images to a staging tag")
+        .requiredOption("--version <version>", "version to stage")
+        .option("--line <line>", "driver line")
+        .option("--tag <tag>", "release tag")
+        .requiredOption("--artifacts <dir>", "artifact directory")
+        .action(async (options) => {
+            await runStageCommand(program, options);
+        });
+
+    program
+        .command("smoke")
+        .description("Verify the staged release images")
+        .requiredOption("--version <version>", "version to verify")
+        .option("--line <line>", "driver line")
+        .option("--tag <tag>", "release tag")
+        .requiredOption("--artifacts <dir>", "artifact directory")
+        .action(async (options) => {
+            await runSmokeCommand(program, options);
         });
 
     program

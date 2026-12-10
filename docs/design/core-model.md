@@ -69,14 +69,14 @@ Pure functions. Each maps to one question the release flow asks.
 
 Data the adapters supply. Core never invents these.
 
-| Concept            | Source                                                        |
-| ------------------ | ------------------------------------------------------------- |
-| `TagListing`       | `git tag` (must include the tag under test, or fail)          |
-| `TargetState`      | `Publisher.snapshot`: `exists`, `version`, `digest`           |
-| `CheckRun`         | `Forge.checks`: name, app, status, conclusion, completed time |
-| `ChangedFile`      | `Git.changes`: mode, status, path                             |
-| `ArtifactManifest` | Build output: file names and SHA-256, plus the set checks     |
-| `Marker`           | `Forge.markers`: sync-retry markers and their commit          |
+| Concept            | Source                                                                    |
+| ------------------ | ------------------------------------------------------------------------- |
+| `TagListing`       | `git tag` (must include the tag under test, or fail)                      |
+| `TargetState`      | `Publisher.snapshot`: `exists`, `version`, `digest`, optional `resources` |
+| `CheckRun`         | `Forge.checks`: name, app, status, conclusion, completed time             |
+| `ChangedFile`      | `Git.changes`: mode, status, path                                         |
+| `ArtifactManifest` | Build output: file names and SHA-256, plus the set checks                 |
+| `Marker`           | `Forge.markers`: sync-retry markers and their commit                      |
 
 ## Diagnostics
 

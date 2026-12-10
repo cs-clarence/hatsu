@@ -1,0 +1,174 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import type { CommandResult, CommandRunner } from "@hatsu-js/plugin-api";
+import { configSchema, type ReleaseConfig } from "@hatsu-js/schema";
+import { afterEach, describe, expect, it } from "vitest";
+import { previousReleaseProblems } from "./publish.ts";
+
+class FakeRunner implements CommandRunner {
+    readonly calls: string[][] = [];
+    private readonly handler: (command: readonly string[]) => CommandResult;
+
+    constructor(handler: (command: readonly string[]) => CommandResult) {
+        this.handler = handler;
+    }
+    async run(command: readonly string[]) {
+        this.calls.push([...command]);
+        return this.handler(command);
+    }
+}
+
+const ok = (stdout = ""): CommandResult => ({ code: 0, stdout, stderr: "" });
+const miss: CommandResult = { code: 1, stdout: "", stderr: "E404 not found" };
+
+function config(options: { abandonmentFile?: string; version?: string } = {}): ReleaseConfig {
+    return configSchema.parse({
+        repository: { forge: "github", owner: "acme", name: "widget" },
+        engine: { adapter: "git-cliff" },
+        channels: [
+            {
+                name: "stable",
+                rank: 1,
+                preRelease: null,
+                supports: ["major", "minor", "patch"],
+                targets: { npm: { tag: "latest" } },
+            },
+        ],
+        versioning: {
+            groups: {
+                core: {
+                    role: "driver",
+                    tag: "v{{version}}",
+                    versionSource: "package.json",
+                    files: [{ path: "package.json", kind: "manifest" }],
+                },
+            },
+        },
+        publish: {
+            enabled: true,
+            checks: {
+                previousRelease: true,
+                retryWindowHours: 48,
+                ...(options.abandonmentFile ? { abandonmentFile: options.abandonmentFile } : {}),
+            },
+            publishers: [
+                {
+                    id: "npm",
+                    adapter: "npm",
+                    packages: [{ name: "@acme/widget", dir: "." }],
+                },
+            ],
+        },
+    });
+}
+
+function runner(published: string | null = "2026-12-10T00:00:00Z") {
+    return new FakeRunner((command) => {
+        if (command[1] === "tag") return ok("v1.2.2\nv1.2.3\n");
+        if (command[1] === "log") return published ? ok(`${published}\n`) : miss;
+        if (command[0] === "npm" && command[1] === "view") return miss;
+        return ok();
+    });
+}
+
+const dirs: string[] = [];
+async function tempDir(): Promise<string> {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "hatsu-publish-"));
+    dirs.push(dir);
+    return dir;
+}
+
+afterEach(async () => {
+    for (const dir of dirs.splice(0)) await rm(dir, { recursive: true, force: true });
+});
+
+const now = new Date("2026-12-10T12:00:00Z");
+
+describe("previousReleaseProblems", () => {
+    it("asks for a retry inside the window", async () => {
+        const problems = await previousReleaseProblems(
+            config(),
+            "core",
+            "1.2.3",
+            config().channels[0]!,
+            runner(),
+            process.cwd(),
+            now,
+        );
+
+        expect(problems.join(" ")).toContain("previous release 1.2.2 is incomplete");
+        expect(problems.join(" ")).toContain("retry it within the 48h window");
+    });
+
+    it("asks for an abandonment entry after the window", async () => {
+        const problems = await previousReleaseProblems(
+            config({ abandonmentFile: "release-abandoned.json" }),
+            "core",
+            "1.2.3",
+            config().channels[0]!,
+            runner("2026-12-01T00:00:00Z"),
+            process.cwd(),
+            now,
+        );
+
+        expect(problems.join(" ")).toContain("previous release 1.2.2 is incomplete");
+        expect(problems.join(" ")).toContain('record { "version": "1.2.2"');
+        expect(problems.join(" ")).toContain("release-abandoned.json");
+    });
+
+    it("walks past an abandoned release", async () => {
+        const dir = await tempDir();
+        const file = "release-abandoned.json";
+        await writeFile(
+            path.join(dir, file),
+            JSON.stringify([{ version: "1.2.2", reason: "registry outage" }]),
+        );
+        const fake = runner("2026-12-01T00:00:00Z");
+
+        const problems = await previousReleaseProblems(
+            config({ abandonmentFile: file }),
+            "core",
+            "1.2.3",
+            config().channels[0]!,
+            fake,
+            dir,
+            now,
+        );
+
+        expect(problems).toEqual([]);
+        expect(fake.calls.some((call) => call[0] === "npm")).toBe(false);
+    });
+
+    it("reports an unreadable ledger", async () => {
+        const dir = await tempDir();
+        const file = "release-abandoned.json";
+        await writeFile(path.join(dir, file), JSON.stringify({ version: "1.2.2" }));
+
+        const problems = await previousReleaseProblems(
+            config({ abandonmentFile: file }),
+            "core",
+            "1.2.3",
+            config().channels[0]!,
+            runner(),
+            dir,
+            now,
+        );
+
+        expect(problems.join(" ")).toContain("must contain an array");
+    });
+
+    it("fails closed when the previous tag has no date", async () => {
+        const problems = await previousReleaseProblems(
+            config(),
+            "core",
+            "1.2.3",
+            config().channels[0]!,
+            runner(null),
+            process.cwd(),
+            now,
+        );
+
+        expect(problems.join(" ")).toContain("cannot determine when it was tagged");
+    });
+});

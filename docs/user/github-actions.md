@@ -143,7 +143,9 @@ The check compares the setup action and the four workflows with the lock, and it
 
 ## Current limits
 
-The publish phase supports npm. `hatsu verify`, `hatsu build`, `hatsu publish`, and `hatsu post-verify` work with the npm publisher, including the previous-release check. OCI and staging remain.
+The publish phase supports npm and OCI. `hatsu verify`, `hatsu build`, `hatsu stage`,
+`hatsu smoke`, `hatsu publish`, and `hatsu post-verify` run in order. OCI publishers get a
+buildx setup, a GHCR login, and `packages: write`; npm reads `NODE_AUTH_TOKEN`.
 
 `ci.cli.url` must be reachable from the runner. The default points at the Hatsu repository; if that asset is private, host the bundle somewhere public or authenticated for the runner.
 

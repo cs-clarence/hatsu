@@ -25,6 +25,7 @@
         "@hatsu-js/manifest-sync": "workspace:^",
         "@hatsu-js/plugin-api": "workspace:^",
         "@hatsu-js/publisher-npm": "workspace:^",
+        "@hatsu-js/publisher-oci": "workspace:^",
         "@hatsu-js/schema": "workspace:^",
         "@omni-oss/system-interface": "catalog:",
         "commander": "catalog:"

@@ -3,10 +3,17 @@ import type { Problems } from "./problems.ts";
 import { compareSemver } from "./semver-compare.ts";
 import { parseVersion } from "./version.ts";
 
+export interface TargetResource {
+    readonly version?: string;
+    readonly digest?: string;
+}
+
 export interface TargetState {
     readonly exists: boolean;
     readonly version?: string;
     readonly digest?: string;
+    /** Per-resource state for a publisher with several packages or images. */
+    readonly resources?: Readonly<Record<string, TargetResource>>;
 }
 
 export type PublishAction = "create" | "move" | "skip" | "retry";

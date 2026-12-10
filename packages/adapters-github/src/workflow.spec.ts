@@ -10,6 +10,7 @@ function makeConfig(
     options: {
         readonly ciEvent?: boolean;
         readonly after?: string[][];
+        readonly publishers?: readonly Record<string, unknown>[];
         readonly workflows?: Partial<Record<"releasePr" | "sync" | "tag" | "publish", string>>;
     } = {},
 ): ReleaseConfig {
@@ -55,7 +56,10 @@ function makeConfig(
             workflows: options.workflows,
         },
         tagging: options.ciEvent ? { wait: { mode: "ci-event" } } : undefined,
-        publish: options.after ? { after: options.after } : undefined,
+        publish: {
+            after: options.after,
+            publishers: options.publishers,
+        },
     });
 }
 
@@ -227,6 +231,42 @@ describe("GitHubActionsWorkflow", () => {
         expect(byPath[".github/workflows/custom-publish.yaml"]).toContain(
             'environment: "custom-publish"',
         );
+    });
+
+    it("logs in to the registry and stages OCI images before publishing", async () => {
+        const { byPath } = await generate(
+            makeConfig({
+                publishers: [
+                    {
+                        id: "images",
+                        adapter: "oci",
+                        registry: "ghcr.io/acme",
+                        images: [{ name: "widget" }],
+                    },
+                ],
+            }),
+        );
+        const publish = byPath[".github/workflows/hatsu-release.yaml"]!;
+        const build = publish.slice(0, publish.indexOf("  publish:"));
+        expect(build).toContain("docker/setup-buildx-action@");
+        expect(build).not.toContain("docker/login-action@");
+
+        const stage = publish.indexOf("stage --version");
+        const smoke = publish.indexOf("smoke --version");
+        const publishStep = publish.indexOf("publish --version");
+        expect(publish).toContain("docker/setup-buildx-action@");
+        expect(publish).toContain("docker/login-action@");
+        expect(publish).toContain("registry: ghcr.io");
+        expect(stage).toBeGreaterThan(-1);
+        expect(smoke).toBeGreaterThan(stage);
+        expect(publishStep).toBeGreaterThan(smoke);
+    });
+
+    it("skips container steps when no publisher uses OCI", async () => {
+        const { byPath } = await generate();
+        const publish = byPath[".github/workflows/hatsu-release.yaml"]!;
+        expect(publish).not.toContain("docker/login-action@");
+        expect(publish).not.toContain("stage --version");
     });
 
     it("shell-quotes post-publish hooks and rejects expressions", async () => {

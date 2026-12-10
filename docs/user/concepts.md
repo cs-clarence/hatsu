@@ -84,7 +84,9 @@ A publish plan is forward-only. An exact version tag is immutable. A floating ta
 
 Hatsu handles a partial release with a completeness check and an abandonment ledger. The default retry window is 48 hours. After that window, an incomplete release needs a reviewed `{ version, reason }` entry instead of blocking the pipeline forever.
 
-The npm publisher and the publish/post-verify commands exist. The OCI publisher, staging, and the partial-release ledger are planned.
+The npm and OCI publishers work with the full publish phase: build, stage, smoke, publish, and
+post-verify. The previous-release check reads the abandonment ledger and uses the retry window
+to tell you whether to retry or to record an abandoned version.
 
 See [publish retry](../decisions/publish-retry.md) and [publisher contract](../design/publisher-contract.md).
 
@@ -96,15 +98,12 @@ v0 is pre-release. v0 supports:
 - git-cliff as the version and changelog engine
 - Node and Bun repositories
 - the local plan, prepare, validate, guard, verify, build, publish, post-verify, push, PR, and tag commands
-- the npm publisher
+- the npm and OCI publishers
 - generated GitHub Actions workflows
 - the config lock and drift checks
 
 Not implemented yet:
 
-- `hatsu stage` and `smoke`
-- the OCI publisher
-- the partial-release ledger and previous-release completeness
 - plugin loading at runtime
 - other forges and engines
 - per-line required checks and follower chains
@@ -112,4 +111,4 @@ Not implemented yet:
 - Windows
 - resource limits for files, PR bodies, tags, and artifacts
 
-The release PR and tag path works today. A release that reaches the publish workflow fails at the verify step until the publish commands land.
+The release PR, tag, and publish path works today with the built-in npm and OCI publishers. Real-credential rehearsals are still pending.

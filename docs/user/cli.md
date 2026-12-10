@@ -292,6 +292,25 @@ This command reads the lock, merged pull requests, tags, and checks. It creates 
 
 With `--dry-run`, it creates no tag and dispatches nothing.
 
+## `hatsu stage`
+
+```text
+hatsu stage --version <version> [--line <line>] [--tag <tag>] --artifacts <dir>
+```
+
+This command pushes the images produced by `hatsu build` to their staging tags and records the
+pushed digests in `hatsu.staged.json`. `publish` reads that file instead of rebuilding. With
+`--dry-run`, it prints the publishers it would stage and writes nothing.
+
+## `hatsu smoke`
+
+```text
+hatsu smoke --version <version> [--line <line>] [--tag <tag>] --artifacts <dir>
+```
+
+This command verifies the staged images still carry the release version label before any
+target tag moves. It fails when a publisher has no staged reference.
+
 ## `hatsu publish`
 
 ```text
@@ -326,14 +345,9 @@ hatsu publisher test --publisher <id> [--fixture <dir>]
 
 This command prints the publisher's id, capabilities, and fixture path. It is a configuration diagnostic; the full custom-publisher conformance harness is still planned.
 
-## Planned commands
-
-The following commands are not implemented in v0:
-
-- `hatsu stage --version <version> --artifacts <dir>`
-- `hatsu smoke --version <version> --artifacts <dir>`
-
-The generated publish workflow calls `verify`, `build`, `publish`, and `post-verify`. The npm publisher works end to end. Stage, smoke, and the OCI publisher remain.
+The generated publish workflow calls `verify`, `build`, `stage`, `smoke`, `publish`, and
+`post-verify`. OCI publishers get a buildx setup and a GHCR login; npm publishers get
+`NODE_AUTH_TOKEN`.
 
 ## Environment variables
 

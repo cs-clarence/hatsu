@@ -151,9 +151,16 @@ export interface Forge {
     deleteMarker(pullId: string, name: string, options?: EffectOptions): Promise<void>;
 }
 
+export interface ArtifactResource {
+    readonly digest: string;
+    readonly files?: readonly string[];
+}
+
 export interface ArtifactRef {
     readonly digest: string;
     readonly files: readonly string[];
+    /** Per-resource artifacts for a publisher with several packages or images. */
+    readonly resources?: Readonly<Record<string, ArtifactResource>>;
 }
 
 export interface ArtifactStore {
@@ -182,15 +189,24 @@ export interface PublisherCapabilities {
     readonly postVerify: boolean;
 }
 
+export interface StagedResource {
+    readonly digest: string;
+    readonly reference: string;
+}
+
 export interface StagedRef {
     readonly digest: string;
     readonly reference: string;
+    /** Per-resource staging references for a publisher with several images. */
+    readonly resources?: Readonly<Record<string, StagedResource>>;
 }
 
 export interface PublishResult {
     readonly target: string;
     readonly action: "create" | "move" | "skip" | "retry";
     readonly digest?: string;
+    /** Per-resource results for a publisher with several packages or images. */
+    readonly resources?: Readonly<Record<string, { digest?: string }>>;
 }
 
 export interface Completeness {

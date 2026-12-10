@@ -1,4 +1,5 @@
 import { NpmPublisher, parseNpmOptions } from "@hatsu-js/publisher-npm";
+import { OciPublisher, parseOciOptions } from "@hatsu-js/publisher-oci";
 import type { CommandRunner, Publisher } from "@hatsu-js/plugin-api";
 import type { ReleaseConfig } from "@hatsu-js/schema";
 
@@ -17,6 +18,13 @@ export function publishersFor(config: ReleaseConfig, runner: CommandRunner): Pub
                 return new NpmPublisher(
                     publisher.id,
                     parseNpmOptions(publisher as Record<string, unknown>),
+                    runner,
+                );
+            }
+            if (adapter === "oci" || adapter === "builtin/oci") {
+                return new OciPublisher(
+                    publisher.id,
+                    parseOciOptions(publisher as Record<string, unknown>),
                     runner,
                 );
             }

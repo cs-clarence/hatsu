@@ -14,7 +14,7 @@ import {
     type AbandonedRelease,
     type Problems,
 } from "@hatsu-js/core";
-import type { PublishContext } from "@hatsu-js/plugin-api";
+import type { CommandRunner, PublishContext } from "@hatsu-js/plugin-api";
 import type { Channel, ReleaseConfig } from "@hatsu-js/schema";
 import type { Command } from "@commander-js/extra-typings";
 import { tagName } from "./github.ts";
@@ -60,12 +60,21 @@ async function manifestProblems(
     }
 }
 
-async function previousReleaseProblems(
+async function tagDate(runner: CommandRunner, tag: string, root: string): Promise<Date | null> {
+    const result = await runner.run(["git", "log", "-1", "--format=%cI", tag], { cwd: root });
+    if (result.code !== 0) return null;
+    const value = new Date(result.stdout.trim());
+    return Number.isNaN(value.getTime()) ? null : value;
+}
+
+export async function previousReleaseProblems(
     config: ReleaseConfig,
     line: string,
     version: string,
     channel: Channel,
-    runner: NodeCommandRunner,
+    runner: CommandRunner,
+    root = process.cwd(),
+    now = new Date(),
 ): Promise<Problems> {
     if (!config.publish?.enabled) return [];
     if (!(config.publish.checks?.previousRelease ?? true)) return [];
@@ -74,9 +83,7 @@ async function previousReleaseProblems(
     let ledger: AbandonedRelease[] = [];
     if (ledgerFile) {
         try {
-            const raw = JSON.parse(
-                await readFile(path.join(process.cwd(), ledgerFile), "utf8"),
-            ) as unknown;
+            const raw = JSON.parse(await readFile(path.join(root, ledgerFile), "utf8")) as unknown;
             if (!Array.isArray(raw)) problems.push(`${ledgerFile} must contain an array`);
             else ledger = raw as AbandonedRelease[];
         } catch (error) {
@@ -119,18 +126,41 @@ async function previousReleaseProblems(
         );
         releaseProblems.push(...result.problems.map((problem) => `${publisher.id}: ${problem}`));
     }
-    problems.push(
-        ...completeness(
-            [
-                {
-                    version: previous,
-                    complete: releaseProblems.length === 0,
-                    problems: releaseProblems,
-                },
-            ],
-            ledger,
-        ),
+    const missing = completeness(
+        [
+            {
+                version: previous,
+                complete: releaseProblems.length === 0,
+                problems: releaseProblems,
+            },
+        ],
+        ledger,
     );
+    if (missing.length === 0) return problems;
+
+    const detail = releaseProblems.length > 0 ? `: ${releaseProblems.join("; ")}` : "";
+    const windowHours = config.publish.checks?.retryWindowHours ?? 48;
+    const published = await tagDate(runner, tagName(config, line, previous), root);
+    if (!published) {
+        problems.push(
+            `previous release ${previous} is incomplete${detail}; cannot determine when it was tagged`,
+        );
+        return problems;
+    }
+    const ageHours = (now.getTime() - published.getTime()) / 3_600_000;
+    if (ageHours <= windowHours) {
+        problems.push(
+            `previous release ${previous} is incomplete${detail}; retry it within the ${windowHours}h window ending ${new Date(published.getTime() + windowHours * 3_600_000).toISOString()}`,
+        );
+    } else if (ledgerFile) {
+        problems.push(
+            `previous release ${previous} is incomplete${detail}; record { "version": "${previous}", "reason": "..." } in ${ledgerFile} to abandon it`,
+        );
+    } else {
+        problems.push(
+            `previous release ${previous} is incomplete${detail}; set publish.checks.abandonmentFile and record { "version": "${previous}", "reason": "..." } to abandon it`,
+        );
+    }
     return problems;
 }
 

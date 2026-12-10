@@ -234,15 +234,15 @@ safety.
 
 - `[done]` `ArtifactStore` `ci` and `dir`; SHA-256 manifests.
 - `[done]` npm publisher: snapshot, pack fallback, publish, dist-tag moves, inspect, postVerify.
-- `[ ]` OCI publisher (GHCR, exact/floating tags, staging digest, attestation).
+- `[done]` OCI publisher (GHCR, exact/floating tags, staging digest, attestation).
 - `[done]` `hatsu guard`, `verify`, `build`, `publish`, `post-verify`, and `publisher test`.
-- `[ ]` `hatsu stage` and `smoke`.
+- `[done]` `hatsu stage` and `smoke`.
 - `[done]` `PublishPlan` wiring for npm; exact immutable, floating forward-only, skip only on
   verified version.
-- `[partial]` Partial-release completeness and abandonment ledger; previous-release completeness
-  and the npm `NODE_AUTH_TOKEN` path are implemented.
-- `[partial]` Tests: artifact-store, npm publisher, and verify/build coverage; registry fixtures,
-  idempotent re-run, and OCI failure cases remain.
+- `[done]` Partial-release completeness and abandonment ledger, including the retry window
+  guidance and the npm `NODE_AUTH_TOKEN` path.
+- `[partial]` Tests: artifact-store, npm and OCI publishers, verify/build, workflow generation,
+  and retry-window coverage; real registry fixtures remain.
 
 **Already done:** `PublishPlan` (`publish-policy`), `CompletenessReport`/`ledgerProblems`
 (`partial-release`, `abandonment`), and the `Publisher`/`ArtifactStore`/`PublishContext`
@@ -333,16 +333,16 @@ invariants; it does not need a live forge.
   engine, `hatsu plan` (multi-line); S4 — bundle envelope, `prepare`, `validate-bundle`,
   scoped changelogs; S5 code — GitHub forge, push, PR open/sync, tag wait/create/reconcile;
   S6 — CI workflow generation, drift checks, and the single-file CLI bundle. **Verification:**
-  196 tests / 32 files at the S6 checkpoint; build green.
+  213 tests / 34 files at the S7 checkpoint; build green.
 - **Engine:** git-cliff provides version detection, changelogs, and this repository's own release config under `cliff.toml`.
 - **Docs:** user docs in `docs/user/` cover install, configuration, the CLI, GitHub Actions,
   concepts, and troubleshooting. The planned publish commands are marked as unavailable.
 - **S7.1:** `hatsu guard`, `hatsu verify`, `hatsu build`, and the `ci`/`dir` artifact stores are done.
 - **S7.2:** npm publisher, `hatsu publish`, `hatsu post-verify`, and `publisher test` are implemented.
+- **S7.3:** OCI publisher, `hatsu stage`, `hatsu smoke`, and the retry-window ledger guidance are done.
 - **Loose ends:** first release PR dispatch, artifact-store selection, `maxAttempts`, and the commit-hook installer are done. The public CLI asset still needs a release.
 - **Partial:**
     - S5: real-credential integration.
-    - S7.3: OCI publisher, `stage`, `smoke`, and partial-release checks.
-    - S7.2: the remaining partial-release ledger behavior.
+    - S7: real registry fixtures and the acceptance rehearsal.
 - **Not started:** S8 acceptance.
-- **Next:** S7.3 OCI publishing and staging.
+- **Next:** S8 acceptance (needs credentials and the public CLI asset).
