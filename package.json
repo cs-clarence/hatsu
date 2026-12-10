@@ -20,7 +20,7 @@
         "test": "vitest run",
         "test:watch": "vitest",
         "check:versions": "bun tooling/versions.ts check",
-        "hooks:install": "bun tooling/install-hooks.ts"
+        "hooks:install": "node apps/cli/src/cli/index.ts hooks install --command 'node apps/cli/src/cli/index.ts'"
     },
     "devDependencies": {
         "@hatsu-js/config": "workspace:^",

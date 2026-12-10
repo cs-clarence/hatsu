@@ -25,6 +25,7 @@
     },
     "dependencies": {
         "@hatsu-js/command-runner": "workspace:^",
+        "@hatsu-js/core": "workspace:^",
         "@hatsu-js/plugin-api": "workspace:^",
         "@hatsu-js/schema": "workspace:^"
     },
@@ -33,6 +34,7 @@
         "@hatsu-js/vite-config": "workspace:^",
         "@hatsu-js/vitest-config": "workspace:^",
         "@types/node": "catalog:",
+        "smol-toml": "catalog:",
         "typescript": "catalog:",
         "vite": "catalog:",
         "vitest": "catalog:"

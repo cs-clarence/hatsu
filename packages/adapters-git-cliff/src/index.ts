@@ -90,6 +90,14 @@ function configArgs(ctx: EngineContext): string[] {
     return typeof config === "string" && config.length > 0 ? ["--config", config] : [];
 }
 
+export {
+    checkCliffConfig,
+    cliffConfigPath,
+    renderCliffBumpBlock,
+    renderCliffGitBlock,
+    syncCliffConfig,
+} from "./sync.ts";
+
 /** git-cliff is the version and changelog engine: one tag pattern and path scope per line. */
 export class GitCliffEngine implements VersionEngine {
     readonly id = "git-cliff";

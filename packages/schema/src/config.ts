@@ -22,6 +22,8 @@ export type CheckRequirement = z.infer<typeof checkRequirementSchema>;
 export type Tagging = z.infer<typeof taggingSchema>;
 export type Publisher = z.infer<typeof publisherSchema>;
 export type Publish = z.infer<typeof publishSchema>;
+export type CommitType = z.infer<typeof commitTypeSchema>;
+export type Commits = z.infer<typeof commitsSchema>;
 export type PluginReference = z.infer<typeof pluginReferenceSchema>;
 export type Plugins = z.infer<typeof pluginsSchema>;
 export type Ci = z.infer<typeof ciSchema>;
@@ -248,10 +250,25 @@ export const ciSchema = z.strictObject({
     options: z.record(z.string(), z.unknown()).optional(),
 });
 
+export const commitTypeSchema = z.strictObject({
+    type: z.string().regex(/^[a-z][a-z0-9-]*$/),
+    group: z.string().min(1).optional(),
+    bump: z.enum(["major", "minor", "patch", "none"]).default("none"),
+    skip: z.boolean().default(false),
+});
+
+export const commitsSchema = z.strictObject({
+    maxHeaderLength: z.number().int().positive().default(100),
+    scopes: z.array(z.string().min(1)).optional(),
+    ignore: z.array(z.string().min(1)).default(["^(Merge |fixup! |squash! |amend! )"]),
+    types: z.array(commitTypeSchema).min(1).optional(),
+});
+
 export const configSchema = z.strictObject({
     schemaVersion: z.literal(1).default(1),
     repository: repositorySchema,
     engine: engineSchema,
+    commits: commitsSchema.optional(),
     channels: z.array(channelSchema).min(1),
     versioning: versioningSchema,
     plugins: pluginsSchema,

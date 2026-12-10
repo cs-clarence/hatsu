@@ -131,5 +131,13 @@ export function configProblems(config: ReleaseConfig): Problems {
     const ids = pluginIds(config.plugins);
     if (new Set(ids).size !== ids.length) problems.push("plugin package ids must be unique");
 
+    const commitTypes = new Set<string>();
+    for (const entry of config.commits?.types ?? []) {
+        if (commitTypes.has(entry.type)) {
+            problems.push(`commit type ${entry.type} is listed more than once`);
+        }
+        commitTypes.add(entry.type);
+    }
+
     return problems;
 }

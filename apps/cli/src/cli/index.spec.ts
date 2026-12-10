@@ -15,6 +15,14 @@ describe("cli", () => {
         expect(ci?.commands.map((command) => command.name())).toEqual(["generate", "check"]);
     });
 
+    it("declares commit verify and hooks install/uninstall", () => {
+        const program = buildProgram();
+        const commit = program.commands.find((command) => command.name() === "commit");
+        const hooks = program.commands.find((command) => command.name() === "hooks");
+        expect(commit?.commands.map((command) => command.name())).toEqual(["verify"]);
+        expect(hooks?.commands.map((command) => command.name())).toEqual(["install", "uninstall"]);
+    });
+
     it("declares the release commands", () => {
         const names = buildProgram().commands.map((command) => command.name());
         for (const name of [

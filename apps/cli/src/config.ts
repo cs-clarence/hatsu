@@ -1,4 +1,6 @@
+import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { checkCliffConfig, cliffConfigPath, syncCliffConfig } from "@hatsu-js/adapters-git-cliff";
 import { configProblems } from "@hatsu-js/core";
 import {
     LOCK_FILE,
@@ -59,7 +61,59 @@ export async function runConfigCommand(
                 process.exitCode = 1;
                 return;
             }
+            const adapter = result.lock!.config.engine.adapter;
+            if (adapter === "git-cliff" || adapter === "builtin/git-cliff") {
+                const target = path.resolve(root, cliffConfigPath(result.lock!.config));
+                let content: string | null = null;
+                try {
+                    content = await readFile(target, "utf8");
+                } catch {
+                    content = null;
+                }
+                const shouldCheck =
+                    result.lock!.config.commits !== undefined ||
+                    (content !== null && content.includes("# @@hatsu-managed:begin"));
+                if (shouldCheck) {
+                    const syncProblems =
+                        content === null
+                            ? [
+                                  `${path.relative(root, target)} is missing; run \`hatsu config sync\``,
+                              ]
+                            : checkCliffConfig(content, result.lock!.config.commits).map(
+                                  (problem) => `${path.relative(root, target)}: ${problem}`,
+                              );
+                    if (syncProblems.length > 0) {
+                        for (const problem of syncProblems) console.error(problem);
+                        process.exitCode = 1;
+                        return;
+                    }
+                }
+            }
             console.log("lock is up to date");
+            return;
+        }
+
+        if (action === "sync") {
+            const lock = await readLock(lockFile);
+            const adapter = lock.config.engine.adapter;
+            if (adapter !== "git-cliff" && adapter !== "builtin/git-cliff") {
+                console.log(`no managed external config for engine ${adapter}`);
+                return;
+            }
+            const target = path.resolve(root, cliffConfigPath(lock.config));
+            let existing = "";
+            try {
+                existing = await readFile(target, "utf8");
+            } catch {
+                existing = "";
+            }
+            const updated = syncCliffConfig(existing, lock.config.commits);
+            if (program.getOptionValue("dryRun") === true) {
+                console.log(updated);
+                return;
+            }
+            await writeFile(target, updated, "utf8");
+            console.log(`synced ${path.relative(root, target)}`);
             return;
         }
 

@@ -65,8 +65,7 @@ The repository's own release config is `cliff.toml`. The `[git]` and `[changelog
 - `cliff.toml` — release groups adapted from launchpad-kit/launchpad's release config. `core` is one version for the shipped packages and `apps/**`; the shared `tsconfig`/`vite-config`/`vitest-config` packages and any generator `tooling` package are independent. New packages are registered through the generator's anchors.
 - `tooling/versions.ts` — syncs the selected manifests and refreshes `bun.lock`; `check` verifies all versions and group registration.
 - `bun run check:versions` — run the checker manually; it is not part of `bun run check` yet.
-- `tooling/verify-commit.ts` — checks conventional commit headers for a message file or a git range.
-- `bun run hooks:install` — writes `.git/hooks/commit-msg` to call the verifier.
+- `bun run hooks:install` — installs the Hatsu-managed `commit-msg` hook (`hatsu hooks install`) to verify commit headers with `hatsu commit verify`.
 
 ## Omni workspace
 

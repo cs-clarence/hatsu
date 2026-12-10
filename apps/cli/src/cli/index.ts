@@ -3,7 +3,9 @@ import { pathToFileURL } from "node:url";
 import { Command } from "@commander-js/extra-typings";
 import { runBuildCommand } from "../build.ts";
 import { runCiCommand } from "../ci.ts";
+import { runCommitVerifyCommand } from "../commit.ts";
 import { runConfigCommand } from "../config.ts";
+import { runHooksInstallCommand, runHooksUninstallCommand } from "../hooks.ts";
 import {
     runPrOpenCommand,
     runPrSyncCommand,
@@ -31,15 +33,45 @@ export function buildProgram(): Command {
 
     program
         .command("config")
-        .description("Resolve, check, or validate hatsu.config.ts")
-        .argument("<action>", "resolve, check, or validate")
+        .description("Resolve, sync, check, or validate hatsu.config.ts")
+        .argument("<action>", "resolve, sync, check, or validate")
         .option("--out <path>", "lock output path (resolve)")
         .option("--local", "merge hatsu.config.local.ts (resolve with --out)")
         .action(async (action, options) => {
-            if (action !== "resolve" && action !== "check" && action !== "validate") {
+            if (
+                action !== "resolve" &&
+                action !== "sync" &&
+                action !== "check" &&
+                action !== "validate"
+            ) {
                 program.error(`unknown config action: ${action}`);
             }
             await runConfigCommand(program, action, options);
+        });
+
+    const commit = program.command("commit").description("Commit message verification");
+    commit
+        .command("verify")
+        .description("Verify a commit message file or git revision range")
+        .argument("[file]", "path to a commit message file")
+        .option("--range <rev>", "git revision range to verify")
+        .action(async (file, options) => {
+            await runCommitVerifyCommand(file, options);
+        });
+
+    const hooks = program.command("hooks").description("Git hook installation");
+    hooks
+        .command("install")
+        .description("Install Hatsu-managed git hooks")
+        .option("--command <cmd>", "command used to invoke hatsu inside the hook")
+        .action(async (options) => {
+            await runHooksInstallCommand(program, options);
+        });
+    hooks
+        .command("uninstall")
+        .description("Remove Hatsu-managed blocks from git hooks")
+        .action(async () => {
+            await runHooksUninstallCommand(program);
         });
 
     const ci = program.command("ci").description("CI workflow generation");

@@ -61,6 +61,61 @@
             "required": ["adapter"],
             "additionalProperties": false
         },
+        "commits": {
+            "type": "object",
+            "properties": {
+                "maxHeaderLength": {
+                    "default": 100,
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                },
+                "scopes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "minLength": 1
+                    }
+                },
+                "ignore": {
+                    "default": ["^(Merge |fixup! |squash! |amend! )"],
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "minLength": 1
+                    }
+                },
+                "types": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "type": {
+                                "type": "string",
+                                "pattern": "^[a-z][a-z0-9-]*$"
+                            },
+                            "group": {
+                                "type": "string",
+                                "minLength": 1
+                            },
+                            "bump": {
+                                "default": "none",
+                                "type": "string",
+                                "enum": ["major", "minor", "patch", "none"]
+                            },
+                            "skip": {
+                                "default": false,
+                                "type": "boolean"
+                            }
+                        },
+                        "required": ["type"],
+                        "additionalProperties": false
+                    }
+                }
+            },
+            "additionalProperties": false
+        },
         "channels": {
             "minItems": 1,
             "type": "array",

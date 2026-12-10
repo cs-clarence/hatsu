@@ -21,14 +21,15 @@ Exit code `0` means success. Exit code `1` means the command reported a problem 
 ## `hatsu config`
 
 ```text
-hatsu config <resolve|check|validate> [options]
+hatsu config <resolve|sync|check|validate> [options]
 ```
 
-| Action     | Reads                          | Purpose                                                                  |
-| ---------- | ------------------------------ | ------------------------------------------------------------------------ |
-| `resolve`  | The config source              | Evaluate the source, canonicalize the result, and write the lock.        |
-| `check`    | The config source and the lock | Fail when the lock is stale or invalid, or when a local override exists. |
-| `validate` | The lock                       | Run semantic checks on the resolved data.                                |
+| Action     | Reads                          | Purpose                                                                                                             |
+| ---------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| `resolve`  | The config source              | Evaluate the source, canonicalize the result, and write the lock.                                                   |
+| `sync`     | The lock                       | Project Hatsu-managed sections into external tool configs (such as `cliff.toml`) using `# @@hatsu-managed` markers. |
+| `check`    | The config source and the lock | Fail when the lock is stale, invalid, a local override exists, or synced managed blocks have drifted.               |
+| `validate` | The lock                       | Run semantic checks on the resolved data.                                                                           |
 
 ### `hatsu config resolve`
 
@@ -41,13 +42,34 @@ This command writes the lock file. With `--dry-run`, it prints the lock JSON and
 
 The command reads one source file: `hatsu.config.ts`, `hatsu.config.yaml`, or `hatsu.config.json`. Having two present is an error.
 
+### `hatsu config sync`
+
+This command updates Hatsu-managed blocks inside external tool configs (for `git-cliff`, the `[git]` and `[bump]` sections of `cliff.toml`) while leaving all hand-written settings intact. With `--dry-run`, it prints the synced file content and writes nothing.
+
 ### `hatsu config check`
 
-This command makes no writes. It prints `lock is up to date` when the lock matches the source and no local override exists. Otherwise it prints each problem and exits `1`.
+This command makes no writes. It prints `lock is up to date` when the lock matches the source, no local override exists, and any Hatsu-managed blocks in external tool configs match the lock without hand-edits. Otherwise it prints each problem and exits `1`.
 
 ### `hatsu config validate`
 
 This command makes no writes. It prints `lock is valid: <path>` when the lock passes the semantic checks. Otherwise it prints each problem and exits `1`.
+
+## `hatsu commit`
+
+```text
+hatsu commit verify [file] [--range <rev>]
+```
+
+Verifies commit messages against the `commits` rules in `hatsu.config.lock.json` (or default Conventional Commits if no lock is present). Pass a commit message file path (for a `commit-msg` git hook) or `--range <rev>` (for example `origin/main..HEAD` in CI).
+
+## `hatsu hooks`
+
+```text
+hatsu hooks install [--command <cmd>]
+hatsu hooks uninstall
+```
+
+Installs or removes a `# @@hatsu-managed` block in the repository's `commit-msg` hook (resolved via `git rev-parse --git-path hooks`) without clobbering existing hook logic. Pass `--command <cmd>` to override how the hook invokes Hatsu. Both subcommands respect `--dry-run`.
 
 ## `hatsu ci`
 
