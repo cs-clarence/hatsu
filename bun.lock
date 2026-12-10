@@ -21,7 +21,7 @@
     },
     "apps/cli": {
       "name": "@hatsu-js/cli",
-      "version": "0.2.0-rc.1",
+      "version": "0.2.0-rc.2",
       "bin": {
         "hatsu": "./dist/cli.mjs",
       },
@@ -54,7 +54,7 @@
     },
     "packages/adapters-git": {
       "name": "@hatsu-js/adapters-git",
-      "version": "0.2.0-rc.1",
+      "version": "0.2.0-rc.2",
       "dependencies": {
         "@hatsu-js/command-runner": "workspace:^",
         "@hatsu-js/core": "workspace:^",
@@ -72,7 +72,7 @@
     },
     "packages/adapters-git-cliff": {
       "name": "@hatsu-js/adapters-git-cliff",
-      "version": "0.2.0-rc.1",
+      "version": "0.2.0-rc.2",
       "dependencies": {
         "@hatsu-js/command-runner": "workspace:^",
         "@hatsu-js/core": "workspace:^",
@@ -92,7 +92,7 @@
     },
     "packages/adapters-github": {
       "name": "@hatsu-js/adapters-github",
-      "version": "0.2.0-rc.1",
+      "version": "0.2.0-rc.2",
       "dependencies": {
         "@hatsu-js/plugin-api": "workspace:^",
         "@hatsu-js/schema": "workspace:^",
@@ -110,7 +110,7 @@
     },
     "packages/artifact-store": {
       "name": "@hatsu-js/artifact-store",
-      "version": "0.2.0-rc.1",
+      "version": "0.2.0-rc.2",
       "dependencies": {
         "@hatsu-js/plugin-api": "workspace:^",
       },
@@ -126,7 +126,7 @@
     },
     "packages/command-runner": {
       "name": "@hatsu-js/command-runner",
-      "version": "0.2.0-rc.1",
+      "version": "0.2.0-rc.2",
       "dependencies": {
         "@hatsu-js/plugin-api": "workspace:^",
       },
@@ -142,7 +142,7 @@
     },
     "packages/config": {
       "name": "@hatsu-js/config",
-      "version": "0.2.0-rc.1",
+      "version": "0.2.0-rc.2",
       "dependencies": {
         "@hatsu-js/core": "workspace:^",
         "@hatsu-js/schema": "workspace:^",
@@ -161,7 +161,7 @@
     },
     "packages/core": {
       "name": "@hatsu-js/core",
-      "version": "0.2.0-rc.1",
+      "version": "0.2.0-rc.2",
       "dependencies": {
         "picomatch": "catalog:",
       },
@@ -179,7 +179,7 @@
     },
     "packages/manifest-sync": {
       "name": "@hatsu-js/manifest-sync",
-      "version": "0.2.0-rc.1",
+      "version": "0.2.0-rc.2",
       "dependencies": {
         "@hatsu-js/plugin-api": "workspace:^",
         "@hatsu-js/schema": "workspace:^",
@@ -200,7 +200,7 @@
     },
     "packages/plugin-api": {
       "name": "@hatsu-js/plugin-api",
-      "version": "0.2.0-rc.1",
+      "version": "0.2.0-rc.2",
       "dependencies": {
         "@hatsu-js/core": "workspace:^",
         "@hatsu-js/schema": "workspace:^",
@@ -217,7 +217,7 @@
     },
     "packages/presets": {
       "name": "@hatsu-js/presets",
-      "version": "0.2.0-rc.1",
+      "version": "0.2.0-rc.2",
       "dependencies": {
         "@hatsu-js/config": "workspace:^",
         "@hatsu-js/schema": "workspace:^",
@@ -234,7 +234,7 @@
     },
     "packages/publisher-npm": {
       "name": "@hatsu-js/publisher-npm",
-      "version": "0.2.0-rc.1",
+      "version": "0.2.0-rc.2",
       "dependencies": {
         "@hatsu-js/plugin-api": "workspace:^",
       },
@@ -250,7 +250,7 @@
     },
     "packages/publisher-oci": {
       "name": "@hatsu-js/publisher-oci",
-      "version": "0.2.0-rc.1",
+      "version": "0.2.0-rc.2",
       "dependencies": {
         "@hatsu-js/plugin-api": "workspace:^",
       },
@@ -266,7 +266,7 @@
     },
     "packages/schema": {
       "name": "@hatsu-js/schema",
-      "version": "0.2.0-rc.1",
+      "version": "0.2.0-rc.2",
       "dependencies": {
         "zod": "catalog:",
       },
