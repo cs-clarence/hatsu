@@ -156,7 +156,7 @@ export class NpmPublisher implements Publisher {
         this.id = id;
         this.options = options;
         this.runner = runner;
-        this.verifyTimeoutMs = timing.verifyTimeoutMs ?? 120_000;
+        this.verifyTimeoutMs = timing.verifyTimeoutMs ?? 300_000;
         this.verifyIntervalMs = timing.verifyIntervalMs ?? 5_000;
     }
 
