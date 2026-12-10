@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 import { pathToFileURL } from "node:url";
 import { Command } from "@commander-js/extra-typings";
-import { runCiCommand } from "./ci.ts";
-import { runConfigCommand } from "./config.ts";
+import { runCiCommand } from "../ci.ts";
+import { runConfigCommand } from "../config.ts";
 import {
     runPrOpenCommand,
     runPrSyncCommand,
@@ -10,10 +10,10 @@ import {
     runTagCreateCommand,
     runTagReconcileCommand,
     runTagWaitCommand,
-} from "./forge-commands.ts";
-import { runPlanCommand } from "./plan.ts";
-import { runPrepareCommand } from "./prepare.ts";
-import { runValidateBundleCommand } from "./validate-bundle.ts";
+} from "../forge-commands.ts";
+import { runPlanCommand } from "../plan.ts";
+import { runPrepareCommand } from "../prepare.ts";
+import { runValidateBundleCommand } from "../validate-bundle.ts";
 
 export function buildProgram(): Command {
     const program = new Command()

@@ -1,7 +1,4 @@
 {
-    "extends": "@hatsu-js/tsconfig/base.json",
-    "compilerOptions": {
-        "types": ["node"]
-    },
-    "include": ["src/**/*.ts"]
+    "extends": ["@hatsu-js/tsconfig/with-paths.json", "./tsconfig.project.json"],
+    "compilerOptions": {}
 }

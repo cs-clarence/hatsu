@@ -89,4 +89,4 @@ The repository's own release config is `cliff.toml`. The `[git]` and `[changelog
 - `packages/adapters-git-cliff` — git-cliff `VersionEngine` for detection and scoped changelogs.
 - `packages/adapters-github` — GitHub `Forge`: refs, tags, PRs, checks, dispatch, comments/markers.
 - `packages/core` — pure release policy; no I/O; may use trusted, pinned libraries.
-- `apps/cli` — the `hatsu` command; runs from source with `node apps/cli/src/index.ts` (Node 26 strips types). Its build is a single self-contained `dist/hatsu.mjs` (all dependencies and platform chunks inlined) so generated workflows can download one asset and verify its SRI.
+- `apps/cli` — the `hatsu` command; runs from source with `node apps/cli/src/cli/index.ts` (Node 26 strips types). Its build is a single self-contained `dist/hatsu.mjs` (all dependencies and platform chunks inlined) so generated workflows can download one asset and verify its SRI.

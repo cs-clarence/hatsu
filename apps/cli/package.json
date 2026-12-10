@@ -2,13 +2,15 @@
     "name": "@hatsu-js/cli",
     "version": "0.0.0",
     "private": true,
+    "description": "Hatsu command line interface",
+    "license": "Apache-2.0",
     "bin": {
         "hatsu": "./dist/hatsu.mjs"
     },
     "type": "module",
     "scripts": {
         "build": "vite build",
-        "check:types": "tsc --noEmit -p tsconfig.json",
+        "check:types": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json",
         "test:unit": "vitest run --config vitest.config.unit.ts"
     },
     "dependencies": {
