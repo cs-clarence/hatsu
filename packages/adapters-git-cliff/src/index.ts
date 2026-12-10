@@ -25,7 +25,7 @@ function groupOf(ctx: EngineContext): VersionGroup | undefined {
     return ctx.config.versioning.groups[ctx.line];
 }
 
-function packageName(ctx: EngineContext): string {
+function groupBaseName(ctx: EngineContext): string {
     return ctx.line.split("/").at(-1) ?? ctx.line;
 }
 
@@ -39,7 +39,8 @@ function tagFor(ctx: EngineContext, version: string): string {
         .replaceAll("{{version}}", version)
         .replaceAll("{{X.Y}}", `${major}.${minor}`)
         .replaceAll("{{X}}", String(major))
-        .replaceAll("{{package}}", packageName(ctx))
+        .replaceAll("{{group}}", ctx.line)
+        .replaceAll("{{groupBaseName}}", groupBaseName(ctx))
         .replaceAll("{{channel}}", "");
 }
 
@@ -47,7 +48,8 @@ function escapeTagPart(part: string, ctx: EngineContext): string {
     return escapeRegex(part)
         .replaceAll("\\{\\{X.Y\\}\\}", "\\d+\\.\\d+")
         .replaceAll("\\{\\{X\\}\\}", "\\d+")
-        .replaceAll("\\{\\{package\\}\\}", escapeRegex(packageName(ctx)))
+        .replaceAll("\\{\\{group\\}\\}", escapeRegex(ctx.line))
+        .replaceAll("\\{\\{groupBaseName\\}\\}", escapeRegex(groupBaseName(ctx)))
         .replaceAll("\\{\\{channel\\}\\}", ".*");
 }
 

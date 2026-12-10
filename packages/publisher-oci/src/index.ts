@@ -150,7 +150,8 @@ export class OciPublisher implements Publisher {
             .replaceAll("{{sha}}", sha)
             .replaceAll("{{version}}", ctx.version)
             .replaceAll("{{tag}}", ctx.tag)
-            .replaceAll("{{line}}", ctx.line)
+            .replaceAll("{{group}}", ctx.line)
+            .replaceAll("{{groupBaseName}}", path.posix.basename(ctx.line))
             .replaceAll("{{channel}}", ctx.channel.name);
     }
 

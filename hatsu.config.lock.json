@@ -2,7 +2,7 @@
     "schemaVersion": 1,
     "source": "hatsu.config.ts",
     "env": {},
-    "configHash": "sha256-b76ea821e7d8b3410e060645a74b466efafb653d5ac0f50526226ffb44858e35",
+    "configHash": "sha256-ee51ffb0d1fc09bdf395114af0c383600973c18cb500fe4ad19e4ff06c9ac002",
     "config": {
         "schemaVersion": 1,
         "repository": {
@@ -155,7 +155,7 @@
                         "from": "paths",
                         "include": ["packages/tsconfig/**"]
                     },
-                    "tag": "{{package}}-v{{version}}"
+                    "tag": "{{groupBaseName}}-v{{version}}"
                 },
                 "@hatsu-js/vite-config": {
                     "files": [
@@ -170,7 +170,7 @@
                         "from": "paths",
                         "include": ["packages/vite-config/**"]
                     },
-                    "tag": "{{package}}-v{{version}}"
+                    "tag": "{{groupBaseName}}-v{{version}}"
                 },
                 "@hatsu-js/vitest-config": {
                     "files": [
@@ -185,7 +185,7 @@
                         "from": "paths",
                         "include": ["packages/vitest-config/**"]
                     },
-                    "tag": "{{package}}-v{{version}}"
+                    "tag": "{{groupBaseName}}-v{{version}}"
                 }
             }
         },
@@ -283,7 +283,7 @@
             "pin": "sha",
             "cli": {
                 "version": "0.1.0",
-                "integrity": "sha256-Led4wjE4z5MbXQjMYSE8geCEeuXKB1KZhS8GHXpay7M="
+                "integrity": "sha256-/nuzvkcSB50fxkf9C2CVCqPwtLxg5a7Nliqm/hF4QdU="
             },
             "workflows": {
                 "releasePr": ".github/workflows/release-pr.yaml",

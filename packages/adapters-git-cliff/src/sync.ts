@@ -27,7 +27,7 @@ export function deriveCliffTagPattern(config: ReleaseConfig): string {
         ([, group]) => group.role === "driver",
     );
     const line = driver?.[0] ?? "";
-    const packageName = line.split("/").at(-1) ?? line;
+    const groupBase = line.split("/").at(-1) ?? line;
     const template = driver?.[1].tag ?? `${config.repository.tagPrefix}{{version}}`;
     const marker = "{{version}}";
     const at = template.indexOf(marker);
@@ -38,7 +38,8 @@ export function deriveCliffTagPattern(config: ReleaseConfig): string {
         escapeRegex(part)
             .replaceAll("\\{\\{X.Y\\}\\}", "[0-9]+\\.[0-9]+")
             .replaceAll("\\{\\{X\\}\\}", "[0-9]+")
-            .replaceAll("\\{\\{package\\}\\}", escapeRegex(packageName))
+            .replaceAll("\\{\\{group\\}\\}", escapeRegex(line))
+            .replaceAll("\\{\\{groupBaseName\\}\\}", escapeRegex(groupBase))
             .replaceAll("\\{\\{channel\\}\\}", ".*");
     const prefix = escapePart(template.slice(0, at));
     const suffix = escapePart(template.slice(at + marker.length));

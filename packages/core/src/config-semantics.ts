@@ -74,7 +74,11 @@ export function configProblems(config: ReleaseConfig): Problems {
             else if (!group.tag.includes("{{version}}")) {
                 problems.push(`${name}: the tag template must contain {{version}}`);
             }
-            if (group.tag && !group.tag.includes("{{package}}")) {
+            if (
+                group.tag &&
+                !group.tag.includes("{{group}}") &&
+                !group.tag.includes("{{groupBaseName}}")
+            ) {
                 const other = tags.get(group.tag);
                 if (other) problems.push(`${name}: tag ${group.tag} is also owned by ${other}`);
                 else tags.set(group.tag, name);
@@ -155,12 +159,11 @@ export function configProblems(config: ReleaseConfig): Problems {
         }
         if (
             drivers.length > 1 &&
-            !branchTemplate.includes("{{line}}") &&
-            !branchTemplate.includes("{{lineBaseName}}") &&
-            !branchTemplate.includes("{{package}}")
+            !branchTemplate.includes("{{group}}") &&
+            !branchTemplate.includes("{{groupBaseName}}")
         ) {
             problems.push(
-                "releasePr.branchName must include {{line}} or {{lineBaseName}} when multiple driver groups exist",
+                "releasePr.branchName must include {{group}} or {{groupBaseName}} when multiple driver groups exist",
             );
         }
     }

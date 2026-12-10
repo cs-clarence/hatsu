@@ -106,7 +106,7 @@ No commit after the last tag triggers a release, or the tag pattern does not mat
 hatsu plan --channel stable --mode explicit --base 0.2.0
 ```
 
-Check the group `tag` template. Hatsu turns it into a git-cliff `--tag-pattern`. A `v{{version}}` template matches `v0.1.0`; a `{{package}}-v{{version}}` template matches `tooling-v0.1.0`.
+Check the group `tag` template. Hatsu turns it into a git-cliff `--tag-pattern`. A `v{{version}}` template matches `v0.1.0`; a `{{groupBaseName}}-v{{version}}` template matches `tooling-v0.1.0`.
 
 ## `prepare produced no changed files`
 

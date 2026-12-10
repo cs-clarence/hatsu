@@ -148,7 +148,7 @@ Each group lists the files that carry its version. A file has one of three kinds
 
 `trigger.from` selects what triggers a release. `paths` releases when a changed path matches `include` and not `exclude`. `manual` releases only when you dispatch an explicit version. The schema also accepts `deps` and `changesets`, but v0 does not implement their trigger logic; use `paths` or `manual`.
 
-`tag` is the tag template. The placeholders are `{{version}}`, `{{X.Y}}`, `{{X}}`, `{{package}}`, and `{{channel}}`. A follower may omit the tag or set it to `null`.
+`tag` is the tag template. The placeholders are `{{version}}`, `{{X.Y}}`, `{{X}}`, `{{group}}`, `{{groupBaseName}}`, and `{{channel}}`. A follower may omit the tag or set it to `null`.
 
 The full versioning model is in [design/versioning.md](../design/versioning.md).
 
@@ -170,14 +170,14 @@ The changelog range starts at the last matching tag. Hatsu passes the pending ve
 releasePr: {
     enabled: true,
     defaultChannel: "rc",
-    branchName: "release/{{lineBaseName}}/{{version}}",
+    branchName: "release/{{groupBaseName}}/{{version}}",
     commitMessage: "chore(version): v{{version}}",
     prTitle: "chore(release): v{{version}}",
     sync: { enabled: true, maxAttempts: 5 },
 },
 ```
 
-`defaultChannel` chooses which registered channel automatic release PRs target by default (and sets the default option of the `channel` dropdown in `release-pr.yaml`). When omitted, Hatsu defaults to the stable channel. `branchName` customizes the release PR branch name using `{{version}}`, `{{line}}`, and `{{lineBaseName}}` (defaulting to `release/{{version}}` for one driver and `release/{{lineBaseName}}/{{version}}` for multiple drivers). `commitMessage` and `prTitle` accept `{{version}}`. `sync.enabled` controls the scheduled repair of stale release PRs. `sync.maxAttempts` caps retries on the same base commit; after that `hatsu pr sync` exits `1` for an operator. When a release PR is stale, `hatsu pr sync` closes it, deletes its branch, and dispatches a new release PR from the current base.
+`defaultChannel` chooses which registered channel automatic release PRs target by default (and sets the default option of the `channel` dropdown in `release-pr.yaml`). When omitted, Hatsu defaults to the stable channel. `branchName` customizes the release PR branch name using `{{version}}`, `{{group}}`, and `{{groupBaseName}}` (defaulting to `release/{{version}}` for one driver and `release/{{groupBaseName}}/{{version}}` for multiple drivers). `commitMessage` and `prTitle` accept `{{version}}`. `sync.enabled` controls the scheduled repair of stale release PRs. `sync.maxAttempts` caps retries on the same base commit; after that `hatsu pr sync` exits `1` for an operator. When a release PR is stale, `hatsu pr sync` closes it, deletes its branch, and dispatches a new release PR from the current base.
 
 ## Gate the tag on checks
 

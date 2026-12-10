@@ -82,21 +82,21 @@ export default defineConfig(githubActions(), {
                 role: "driver",
                 versionSource: "packages/tsconfig/package.json",
                 trigger: { from: "paths", include: ["packages/tsconfig/**"] },
-                tag: "{{package}}-v{{version}}",
+                tag: "{{groupBaseName}}-v{{version}}",
                 files: [{ path: "packages/tsconfig/package.json", kind: "manifest" }],
             },
             "@hatsu-js/vite-config": {
                 role: "driver",
                 versionSource: "packages/vite-config/package.json",
                 trigger: { from: "paths", include: ["packages/vite-config/**"] },
-                tag: "{{package}}-v{{version}}",
+                tag: "{{groupBaseName}}-v{{version}}",
                 files: [{ path: "packages/vite-config/package.json", kind: "manifest" }],
             },
             "@hatsu-js/vitest-config": {
                 role: "driver",
                 versionSource: "packages/vitest-config/package.json",
                 trigger: { from: "paths", include: ["packages/vitest-config/**"] },
-                tag: "{{package}}-v{{version}}",
+                tag: "{{groupBaseName}}-v{{version}}",
                 files: [{ path: "packages/vitest-config/package.json", kind: "manifest" }],
             },
             // @anchor:new-tooling-package
@@ -114,7 +114,7 @@ export default defineConfig(githubActions(), {
         node: "26",
         cli: {
             version: "0.1.0",
-            integrity: "sha256-Led4wjE4z5MbXQjMYSE8geCEeuXKB1KZhS8GHXpay7M=",
+            integrity: "sha256-/nuzvkcSB50fxkf9C2CVCqPwtLxg5a7Nliqm/hF4QdU=",
         },
     },
     publish: {

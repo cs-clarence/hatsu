@@ -12,16 +12,15 @@ function escapeRegex(value: string): string {
 function defaultBranchTemplate(config: ReleaseConfig): string {
     return driverCount(config) === 1
         ? "release/{{version}}"
-        : "release/{{lineBaseName}}/{{version}}";
+        : "release/{{groupBaseName}}/{{version}}";
 }
 
-function renderBranchTemplate(template: string, line: string, version: string): string {
-    const baseName = path.posix.basename(line);
+function renderBranchTemplate(template: string, group: string, version: string): string {
+    const baseName = path.posix.basename(group);
     return template
         .replaceAll("{{version}}", version)
-        .replaceAll("{{line}}", line)
-        .replaceAll("{{lineBaseName}}", baseName)
-        .replaceAll("{{package}}", baseName);
+        .replaceAll("{{group}}", group)
+        .replaceAll("{{groupBaseName}}", baseName);
 }
 
 export function githubForge(
@@ -61,7 +60,8 @@ export function tagName(config: ReleaseConfig, line: string, version: string): s
         .replaceAll("{{version}}", version)
         .replaceAll("{{X.Y}}", `${major}.${minor}`)
         .replaceAll("{{X}}", String(major))
-        .replaceAll("{{package}}", path.basename(line))
+        .replaceAll("{{group}}", line)
+        .replaceAll("{{groupBaseName}}", path.posix.basename(line))
         .replaceAll("{{channel}}", "");
 }
 
@@ -78,10 +78,7 @@ export function releaseInfo(
         const baseName = path.posix.basename(line);
         const pattern = new RegExp(
             `^${escapeRegex(
-                template
-                    .replaceAll("{{line}}", line)
-                    .replaceAll("{{lineBaseName}}", baseName)
-                    .replaceAll("{{package}}", baseName),
+                template.replaceAll("{{group}}", line).replaceAll("{{groupBaseName}}", baseName),
             ).replaceAll("\\{\\{version\\}\\}", SEMVER_CAPTURE)}$`,
         );
         const match = pattern.exec(branch);

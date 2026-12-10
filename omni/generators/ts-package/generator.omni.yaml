@@ -203,7 +203,7 @@ actions:
                     role: "driver",
                     versionSource: "{{ vars.generated_dir }}/package.json",
                     trigger: { from: "paths", include: ["{{ vars.generated_dir }}/**"] },
-                    tag: "{{package}}-v{{version}}",
+                    tag: "{{groupBaseName}}-v{{version}}",
                     files: [{ path: "{{ vars.generated_dir }}/package.json", kind: "manifest" }],
                 },
         pattern: "@anchor:new-tooling-package"

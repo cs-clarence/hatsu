@@ -116,13 +116,13 @@ Pre-release counters are per **release line** and per base version: the next `-r
 
 A driver owns the tag template; a follower's `tag` defaults to `null`.
 
-| Template                         | Meaning                        |
-| -------------------------------- | ------------------------------ |
-| `v{{version}}`                   | global release tag (Launchpad) |
-| `{{package}}-v{{version}}`       | per-package tag                |
-| `@scope/{{package}}@{{version}}` | changesets-style tag           |
+| Template                               | Meaning                        |
+| -------------------------------------- | ------------------------------ |
+| `v{{version}}`                         | global release tag (Launchpad) |
+| `{{groupBaseName}}-v{{version}}`       | per-package tag                |
+| `@scope/{{groupBaseName}}@{{version}}` | changesets-style tag           |
 
-Variables: `{{version}}`, `{{package}}`, `{{X}}`, `{{X.Y}}`, `{{channel}}`.
+Variables: `{{version}}`, `{{groupBaseName}}`, `{{X}}`, `{{X.Y}}`, `{{channel}}`.
 
 **Branch naming.** Release branches are `release/<version>` when the repository has exactly one driver, so ecosystem tooling that parses `release/<version>` keeps working. With more than one driver they are `release/<line>/<version>`, where `<line>` is the driver's group name. The rule is fixed, not configurable, so a branch name always maps back to one release line.
 
@@ -235,10 +235,10 @@ versioning: {
   groups: {
     sdk: { role: "driver", versionSource: "packages/sdk/package.json",
            trigger: { from: "paths", include: ["packages/sdk/**"] },
-           tag: "{{package}}-v{{version}}", files: [...] },
+           tag: "{{groupBaseName}}-v{{version}}", files: [...] },
     cli: { role: "driver", versionSource: "apps/cli/package.json",
            trigger: { from: "paths", include: ["apps/cli/**"] },
-           tag: "{{package}}-v{{version}}", files: [...], after: ["sdk"] },
+           tag: "{{groupBaseName}}-v{{version}}", files: [...], after: ["sdk"] },
   },
 }
 ```

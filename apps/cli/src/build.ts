@@ -96,7 +96,8 @@ export async function runBuildCommand(
             outDir: out,
             version: options.version,
             tag,
-            line,
+            group: line,
+            groupBaseName: path.posix.basename(line),
             channel: channel.name,
         };
         const builds = publisherBuilds(config, fields);

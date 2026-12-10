@@ -52,7 +52,8 @@ function tagPatternFromTemplate(template: string): string {
         .replaceAll("{{version}}", "*")
         .replaceAll("{{X.Y}}", "*")
         .replaceAll("{{X}}", "*")
-        .replaceAll("{{package}}", "*")
+        .replaceAll("{{group}}", "*")
+        .replaceAll("{{groupBaseName}}", "*")
         .replaceAll("{{channel}}", "*")
         .replace(/\*+/g, "*");
 }

@@ -27,7 +27,7 @@ function makeConfig(options: { branchName?: string; multiDriver?: boolean } = {}
                     ? {
                           "@acme/tsconfig": {
                               role: "driver",
-                              tag: "{{package}}-v{{version}}",
+                              tag: "{{groupBaseName}}-v{{version}}",
                               versionSource: "packages/tsconfig/package.json",
                               files: [{ path: "packages/tsconfig/package.json", kind: "manifest" }],
                           },
@@ -59,7 +59,7 @@ describe("branchName and releaseInfo", () => {
     it("supports custom releasePr.branchName templates", () => {
         const config = makeConfig({
             multiDriver: true,
-            branchName: "chore/release-{{lineBaseName}}-v{{version}}",
+            branchName: "chore/release-{{groupBaseName}}-v{{version}}",
         });
 
         expect(branchName(config, "core", "0.2.0-rc.1")).toBe("chore/release-core-v0.2.0-rc.1");
