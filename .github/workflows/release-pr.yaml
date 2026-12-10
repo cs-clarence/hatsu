@@ -26,14 +26,35 @@ on:
         type: string
 permissions: {}
 jobs:
+  select:
+    runs-on: ubuntu-latest
+    permissions: {}
+    outputs:
+      matrix: ${{ steps.filter.outputs.matrix }}
+    env:
+      ALL_LINES: '[{"line":"core","key":"0"}]'
+      INPUT_LINE: ${{ inputs.line }}
+    steps:
+      - name: Select driver lines
+        id: filter
+        run: |
+          node -e '
+            const fs = require("fs");
+            const all = JSON.parse(process.env.ALL_LINES);
+            const selected = process.env.INPUT_LINE
+              ? all.filter((entry) => entry.line === process.env.INPUT_LINE)
+              : all;
+            if (selected.length === 0) {
+              console.error("unknown driver line: " + process.env.INPUT_LINE);
+              process.exit(1);
+            }
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, "matrix=" + JSON.stringify({ include: selected }) + "\n");
+          '
   prepare:
-    if: ${{ !inputs.line || inputs.line == matrix.line }}
+    needs: select
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - line: "core"
-            key: "0"
+      matrix: ${{ fromJson(needs.select.outputs.matrix) }}
     concurrency:
       group: hatsu-release-pr-${{ matrix.key }}
       cancel-in-progress: false
@@ -104,14 +125,10 @@ jobs:
           path: ${{ runner.temp }}/hatsu
           if-no-files-found: error
   push:
-    needs: prepare
-    if: ${{ !inputs.line || inputs.line == matrix.line }}
+    needs: [select, prepare]
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - line: "core"
-            key: "0"
+      matrix: ${{ fromJson(needs.select.outputs.matrix) }}
     concurrency:
       group: hatsu-release-pr-${{ matrix.key }}
       cancel-in-progress: false
@@ -151,14 +168,10 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: node "$RUNNER_TEMP/hatsu.mjs" push --bundle "$RUNNER_TEMP/hatsu/release.bundle" --envelope "$RUNNER_TEMP/hatsu/hatsu.bundle.json"
   open-pr:
-    needs: [prepare, push]
-    if: ${{ !inputs.line || inputs.line == matrix.line }}
+    needs: [select, prepare, push]
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - line: "core"
-            key: "0"
+      matrix: ${{ fromJson(needs.select.outputs.matrix) }}
     concurrency:
       group: hatsu-release-pr-${{ matrix.key }}
       cancel-in-progress: false

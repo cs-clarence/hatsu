@@ -169,23 +169,40 @@ function hatsuStep(): string {
 `;
 }
 
-function matrix(lines: readonly string[]): string {
-    const entries = lines
-        .map(
-            (line, index) =>
-                `          - line: ${yaml(line)}\n            key: ${yaml(String(index))}`,
-        )
-        .join("\n");
-    return `    strategy:
-      fail-fast: false
-      matrix:
-        include:
-${entries}
+function selectJob(lines: readonly string[]): string {
+    const entries = lines.map((line, index) => ({ line, key: String(index) }));
+    return `  select:
+    runs-on: ubuntu-latest
+    permissions: {}
+    outputs:
+      matrix: ${gh("steps.filter.outputs.matrix")}
+    env:
+      ALL_LINES: '${JSON.stringify(entries).replaceAll("'", "''")}'
+      INPUT_LINE: ${gh("inputs.line")}
+    steps:
+      - name: Select driver lines
+        id: filter
+        run: |
+          node -e '
+            const fs = require("fs");
+            const all = JSON.parse(process.env.ALL_LINES);
+            const selected = process.env.INPUT_LINE
+              ? all.filter((entry) => entry.line === process.env.INPUT_LINE)
+              : all;
+            if (selected.length === 0) {
+              console.error("unknown driver line: " + process.env.INPUT_LINE);
+              process.exit(1);
+            }
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, "matrix=" + JSON.stringify({ include: selected }) + "\\n");
+          '
 `;
 }
 
-function lineFilter(): string {
-    return gh("!inputs.line || inputs.line == matrix.line");
+function dynamicMatrix(): string {
+    return `    strategy:
+      fail-fast: false
+      matrix: ${gh("fromJson(needs.select.outputs.matrix)")}
+`;
 }
 
 function releasePrWorkflow(config: ReleaseConfig, pins: ActionPins): string {
@@ -219,9 +236,9 @@ on:
         type: string
 permissions: {}
 jobs:
-  prepare:
-    if: ${lineFilter()}
-${matrix(lines)}    concurrency:
+${selectJob(lines)}  prepare:
+    needs: select
+${dynamicMatrix()}    concurrency:
       group: hatsu-release-pr-${gh("matrix.key")}
       cancel-in-progress: false
     runs-on: ubuntu-latest
@@ -289,9 +306,8 @@ ${hatsuStep()}      - name: Configure git identity
           path: ${gh("runner.temp")}/hatsu
           if-no-files-found: error
   push:
-    needs: prepare
-    if: ${lineFilter()}
-${matrix(lines)}    concurrency:
+    needs: [select, prepare]
+${dynamicMatrix()}    concurrency:
       group: hatsu-release-pr-${gh("matrix.key")}
       cancel-in-progress: false
     runs-on: ubuntu-latest
@@ -328,9 +344,8 @@ ${hatsuStep()}      - name: Validate the release data
           GITHUB_TOKEN: ${gh("github.token")}
         run: node "$RUNNER_TEMP/hatsu.mjs" push --bundle "$RUNNER_TEMP/hatsu/release.bundle" --envelope "$RUNNER_TEMP/hatsu/hatsu.bundle.json"
   open-pr:
-    needs: [prepare, push]
-    if: ${lineFilter()}
-${matrix(lines)}    concurrency:
+    needs: [select, prepare, push]
+${dynamicMatrix()}    concurrency:
       group: hatsu-release-pr-${gh("matrix.key")}
       cancel-in-progress: false
     runs-on: ubuntu-latest
@@ -811,6 +826,12 @@ export function workflowProblems(path: string, content: string): WorkflowProblem
     }
 
     for (const job of jobs(content)) {
+        if (/^ {4}if:.*\bmatrix\./m.test(job.body)) {
+            problems.push({
+                path,
+                message: `job ${job.name} references matrix in a job-level if (matrix is not in scope before strategy expands)`,
+            });
+        }
         if (!job.permissions) {
             problems.push({ path, message: `job ${job.name} does not declare permissions` });
         }
