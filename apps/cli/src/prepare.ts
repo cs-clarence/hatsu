@@ -16,7 +16,9 @@ import type { BundleEnvelope } from "@hatsu-js/plugin-api";
 import { OptimizedSystem } from "@omni-oss/system-interface";
 import type { Command } from "@commander-js/extra-typings";
 import { engineFor } from "./engine.ts";
+import { tagName } from "./github.ts";
 import { driverNames, groupsForLine, lineTags } from "./lines.ts";
+import { renderReleasePrBody } from "./pr-body.ts";
 
 export interface PrepareCommandOptions {
     readonly version: string;
@@ -97,10 +99,13 @@ export async function runPrepareCommand(
 
         const baseSha = await git.head();
         const changed: string[] = [];
+        const notes: { label?: string; content: string }[] = [];
+        let previousVersion: string | undefined;
         for (const group of groups) {
             changed.push(...(await manifests.write(group, options.version)));
             if (!group.changelog) continue;
             const range = changelogRange(options.version, lineTagList);
+            if (!previousVersion && range.from) previousVersion = range.from;
             let content: string;
             try {
                 content = await engine.changelog(
@@ -114,6 +119,7 @@ export async function runPrepareCommand(
                 );
                 continue;
             }
+            notes.push({ label: group.changelog.path, content });
             const targets = [group.changelog.path, ...(group.changelog.also ?? [])];
             for (const target of targets) {
                 await system.fs.createDirectory(path.dirname(path.join(root, target)), {
@@ -134,15 +140,15 @@ export async function runPrepareCommand(
         const outDir = path.resolve(root, options.outDir ?? ".hatsu");
         await system.fs.createDirectory(outDir, { recursive: true });
         const bodyPath = path.join(outDir, "pr-body.md");
-        const body = [
-            `# Release ${line} ${options.version}`,
-            "",
-            `Channel: ${channel.name}`,
-            "",
-            "Changed files:",
-            ...changed.map((file) => `- ${file}`),
-            "",
-        ].join("\n");
+        const body = renderReleasePrBody({
+            config: lock.config,
+            line,
+            version: options.version,
+            previousVersion,
+            tag: tagName(lock.config, line, options.version),
+            channel,
+            notes,
+        });
         await system.fs.writeStringToFile(bodyPath, body);
 
         const commitMessage = renderCommitMessage(
