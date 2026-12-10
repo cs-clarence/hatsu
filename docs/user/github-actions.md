@@ -121,11 +121,19 @@ hatsu --dry-run ci setup --reviewer <github-user-or-team>
 hatsu ci setup --reviewer <github-user-or-team>
 ```
 
-`hatsu ci setup` is idempotent: it creates missing environments, updates existing ones without wiping existing reviewers when `--reviewer` is omitted, adds branch (`baseBranch`) and tag (`v*`) deployment policies, and prints a JSON summary of what was created or kept plus any missing secrets (such as `NPM_TOKEN` for npm publishers).
+`hatsu ci setup` is idempotent: it creates missing environments, updates existing ones without wiping existing reviewers when `--reviewer` is omitted, adds branch (`baseBranch`) and tag (`v*`) deployment policies, and prints a JSON summary of what was created or kept plus any missing secrets (such as `NPM_TOKEN` for npm publishers). If you are a solo maintainer who merges release PRs and also approves deployments, pass `--no-prevent-self-review`.
+
+Also enable **Settings → Actions → General → Workflow permissions → Allow GitHub Actions to create and approve pull requests** so `release-pr.yaml`'s `open-pr` job can open release PRs.
 
 Environments alone are enough for the workflows to run and gate credentials. Repository rulesets (protecting `main` against force-push and protecting `v*` tags against deletion or rewrite) are optional defense-in-depth and are managed separately in repository settings.
 
-The workflows use `GITHUB_TOKEN`. The publish job requests `id-token: write` for npm Trusted Publishing (OIDC) and `packages: write` for OCI registries. Once Trusted Publishing is configured on npmjs.com (targeting `release.yaml` and environment `release`), no `NPM_TOKEN` secret is needed; for first-time package publishes or token auth, add `NPM_TOKEN` to the `release` environment (mapped to `NODE_AUTH_TOKEN`). Remove a permission when your publishers do not need it.
+The workflows use `GITHUB_TOKEN`. The publish job requests `id-token: write` for npm Trusted Publishing (OIDC) and `packages: write` for OCI registries. Once a package exists on npm, you can configure Trusted Publishing with npm 12+ (`npm login` first):
+
+```sh
+npm trust github <package> --file release.yaml --repo <owner>/<repo> --env release --allow-publish --yes
+```
+
+`--allow-publish` alone is sufficient for single-tag channels (`next`, `latest`) because Hatsu applies the primary dist-tag atomically on `npm publish`. No `NPM_TOKEN` secret is needed after Trusted Publishing is attached; for first-time package publishes or token auth, add `NPM_TOKEN` to the `release` environment (mapped to `NODE_AUTH_TOKEN`). Remove a permission when your publishers do not need it.
 
 ## Step 6: name the required checks
 

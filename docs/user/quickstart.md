@@ -13,7 +13,13 @@ Bun is optional for this tutorial. You only need it if you build the Hatsu CLI f
 
 ## Step 1: get the Hatsu CLI
 
-Hatsu is not published yet. Build the single-file CLI from this repository:
+Install the pre-release CLI from npm:
+
+```sh
+npx @hatsu-js/cli@next --help
+```
+
+Or build the single-file bundle from source:
 
 ```sh
 git clone https://github.com/cs-clarence/hatsu.git
