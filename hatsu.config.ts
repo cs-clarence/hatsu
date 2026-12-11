@@ -17,14 +17,20 @@ export default defineConfig(githubActions(), {
             rank: 1,
             preRelease: "-rc.N",
             supports: ["major", "minor", "patch"],
-            targets: { npm: { tag: "next" } },
+            targets: {
+                npm: { tag: "next" },
+                "github-release": { exact: true },
+            },
         },
         {
             name: "stable",
             rank: 2,
             preRelease: null,
             supports: ["major", "minor", "patch"],
-            targets: { npm: { tag: "latest" } },
+            targets: {
+                npm: { tag: "latest" },
+                "github-release": { exact: true },
+            },
         },
     ],
     versioning: {
@@ -114,7 +120,7 @@ export default defineConfig(githubActions(), {
         node: "26",
         cli: {
             version: "0.1.0",
-            integrity: "sha256-KVufa+Euq0YzaWTIY5BtV3Cobp1Ib/J9yw2TB00uATE=",
+            integrity: "sha256-gpKskIAf/pZNd1VvJYGj2PD7s1eA8GOV16EtO/b6Q3s=",
         },
     },
     publish: {
@@ -154,6 +160,15 @@ export default defineConfig(githubActions(), {
                         // @anchor:new-core-npm-package
                         { name: "@hatsu-js/cli", dir: "apps/cli" },
                     ],
+                },
+            },
+            {
+                id: "github-release",
+                adapter: "github-release",
+                order: 2,
+                options: {
+                    assets: ["apps/cli/dist/bundle/hatsu.mjs"],
+                    generateNotes: true,
                 },
             },
         ],

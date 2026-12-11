@@ -204,6 +204,7 @@ ci: {
     node: "26",
     pin: "sha",
     cli: {
+        source: "github-release", // or "npm" (no integrity required when source is "npm")
         version: "0.1.0",
         integrity: "sha256-...",
         url: "https://example.com/hatsu.mjs",
@@ -218,7 +219,7 @@ ci: {
 },
 ```
 
-`ci.cli` pins the single-file Hatsu bundle. `version` and `integrity` are required. `url` defaults to a GitHub release asset for that version. The URL must be reachable from the runner without repository secrets.
+`ci.cli` pins the Hatsu CLI fetched by `.github/actions/hatsu-fetch/action.yaml`. `source` defaults to `"github-release"`, which downloads the single-file `hatsu.mjs` asset (from `url` or the GitHub Release for `version`) and checks its `integrity` SRI hash. Set `source: "npm"` (with optional `package`, defaulting to `"@hatsu-js/cli"`) to install the pinned package from npm with `--ignore-scripts` instead.
 
 `ci.pin` must be `sha`. The GitHub Actions adapter rejects `tag` because every action must use a full commit SHA.
 

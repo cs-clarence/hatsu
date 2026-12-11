@@ -224,10 +224,19 @@ export const ciSchema = z.strictObject({
     pin: z.enum(["sha", "tag"]).default("sha"),
     cli: z
         .strictObject({
+            source: z.enum(["github-release", "npm"]).default("github-release"),
             version: z.string().min(1),
-            integrity: z.string().regex(/^sha(256|512)-[A-Za-z0-9+/]+={0,2}$/),
+            integrity: z
+                .string()
+                .regex(/^sha(256|512)-[A-Za-z0-9+/]+={0,2}$/)
+                .optional(),
             url: z.string().url().optional(),
+            package: z.string().min(1).optional(),
         })
+        .refine(
+            (cli) => cli.source === "npm" || typeof cli.integrity === "string",
+            "ci.cli.integrity is required when ci.cli.source is github-release",
+        )
         .optional(),
     schedules: z
         .strictObject({

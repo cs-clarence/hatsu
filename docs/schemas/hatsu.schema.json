@@ -858,6 +858,11 @@
                 "cli": {
                     "type": "object",
                     "properties": {
+                        "source": {
+                            "default": "github-release",
+                            "type": "string",
+                            "enum": ["github-release", "npm"]
+                        },
                         "version": {
                             "type": "string",
                             "minLength": 1
@@ -869,9 +874,13 @@
                         "url": {
                             "type": "string",
                             "format": "uri"
+                        },
+                        "package": {
+                            "type": "string",
+                            "minLength": 1
                         }
                     },
-                    "required": ["version", "integrity"],
+                    "required": ["version"],
                     "additionalProperties": false
                 },
                 "schedules": {

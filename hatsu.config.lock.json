@@ -2,7 +2,7 @@
     "schemaVersion": 1,
     "source": "hatsu.config.ts",
     "env": {},
-    "configHash": "sha256-a4af7e2ad61593e3fb568aa1ee2e7661942d95f613b6050d5530be1c2ca2c580",
+    "configHash": "sha256-1ce27a559b7bdfbf9e887a64707fbd3bc4f9db46b635e8a233ec60475d202f64",
     "config": {
         "schemaVersion": 1,
         "repository": {
@@ -26,6 +26,9 @@
                     "npm": {
                         "exact": true,
                         "tag": "next"
+                    },
+                    "github-release": {
+                        "exact": true
                     }
                 },
                 "trigger": "tag",
@@ -40,6 +43,9 @@
                     "npm": {
                         "exact": true,
                         "tag": "latest"
+                    },
+                    "github-release": {
+                        "exact": true
                     }
                 },
                 "trigger": "tag",
@@ -281,6 +287,15 @@
                             }
                         ]
                     }
+                },
+                {
+                    "id": "github-release",
+                    "adapter": "github-release",
+                    "order": 2,
+                    "options": {
+                        "assets": ["apps/cli/dist/bundle/hatsu.mjs"],
+                        "generateNotes": true
+                    }
                 }
             ]
         },
@@ -289,8 +304,9 @@
             "node": "26",
             "pin": "sha",
             "cli": {
+                "source": "github-release",
                 "version": "0.1.0",
-                "integrity": "sha256-KVufa+Euq0YzaWTIY5BtV3Cobp1Ib/J9yw2TB00uATE="
+                "integrity": "sha256-gpKskIAf/pZNd1VvJYGj2PD7s1eA8GOV16EtO/b6Q3s="
             },
             "workflows": {
                 "releasePr": ".github/workflows/release-pr.yaml",

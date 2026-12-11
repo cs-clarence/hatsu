@@ -111,6 +111,24 @@ describe("GitHubActionsWorkflow", () => {
         );
     });
 
+    it("supports npm as ci.cli.source and grants contents: write for github-release publishers", async () => {
+        const config = makeConfig({
+            publishers: [
+                {
+                    id: "gh",
+                    adapter: "github-release",
+                    options: { assets: ["dist/hatsu.mjs"] },
+                },
+            ],
+        });
+        config.ci!.cli = { source: "npm", version: "0.2.0-rc.5" };
+
+        const { byPath } = await generate(config);
+        expect(byPath[fetchActionPath()]).toContain('HATSU_PKG: "@hatsu-js/cli@0.2.0-rc.5"');
+        expect(byPath[fetchActionPath()]).toContain("--ignore-scripts");
+        expect(byPath[".github/workflows/release.yaml"]).toContain("contents: write");
+    });
+
     it("applies ci.actions and ci.tools overrides", async () => {
         const config = makeConfig();
         const customCheckout = "actions/checkout@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";

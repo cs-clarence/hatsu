@@ -1,5 +1,8 @@
 import { validateGitCliffOptions } from "@hatsu-js/adapters-git-cliff";
-import { validateGitHubActionsOptions } from "@hatsu-js/adapters-github";
+import {
+    validateGitHubActionsOptions,
+    validateGitHubReleaseOptions,
+} from "@hatsu-js/adapters-github";
 import type { Problems } from "@hatsu-js/core";
 import type { OptionsValidator } from "@hatsu-js/plugin-api";
 import { validateNpmOptions } from "@hatsu-js/publisher-npm";
@@ -21,6 +24,8 @@ const PUBLISHER_VALIDATORS: Record<string, OptionsValidator> = {
     "builtin/npm": validateNpmOptions,
     oci: validateOciOptions,
     "builtin/oci": validateOciOptions,
+    "github-release": validateGitHubReleaseOptions,
+    "builtin/github-release": validateGitHubReleaseOptions,
 };
 
 /** Run each registered adapter's `validateOptions` hook against the resolved config. */

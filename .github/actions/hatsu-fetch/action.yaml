@@ -8,7 +8,7 @@ runs:
       shell: bash
       env:
         HATSU_URL: "https://github.com/cs-clarence/hatsu/releases/download/v0.1.0/hatsu.mjs"
-        HATSU_INTEGRITY: "sha256-KVufa+Euq0YzaWTIY5BtV3Cobp1Ib/J9yw2TB00uATE="
+        HATSU_INTEGRITY: "sha256-gpKskIAf/pZNd1VvJYGj2PD7s1eA8GOV16EtO/b6Q3s="
       run: |
         curl -fsSL -o "$RUNNER_TEMP/hatsu.mjs" "$HATSU_URL"
         HATSU_FILE="$RUNNER_TEMP/hatsu.mjs" node -e '
