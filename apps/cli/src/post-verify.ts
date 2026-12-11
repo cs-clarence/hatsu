@@ -60,6 +60,10 @@ export async function runPostVerifyCommand(
         };
         const results: unknown[] = [];
         for (const publisher of publishers) {
+            if (!publisher.capabilities.postVerify) {
+                results.push({ publisher: publisher.id, skipped: true });
+                continue;
+            }
             if (!publisher.capabilities.inspect || !publisher.inspect) {
                 problems.push(`${publisher.id} cannot inspect published releases`);
                 continue;

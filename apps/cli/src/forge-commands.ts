@@ -200,15 +200,23 @@ export async function runPrSyncCommand(program: Command): Promise<void> {
             commit: marker.commit,
             pullId: marker.pullId,
         }));
+        const allPulls = await forge.pullRequests({ state: "all" });
+        const untaggedMergedVersions = allPulls
+            .filter((pull) => pull.state === "merged")
+            .flatMap((pull) => {
+                const info = releaseInfo(lock.config, pull.branch);
+                if (!info || tags.includes(info.version)) return [];
+                return [info.version];
+            });
         const actions = syncPlan({
             pulls: pullFacts,
             markers: markerFacts,
             tags,
             currentBaseSha,
+            untaggedMergedVersions,
         });
 
         const maxAttempts = lock.config.releasePr?.sync?.maxAttempts ?? 5;
-        const allPulls = await forge.pullRequests({ state: "all" });
         const attempts = (branch: string) =>
             allPulls.filter(
                 (pull) =>

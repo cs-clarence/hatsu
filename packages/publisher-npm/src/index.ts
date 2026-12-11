@@ -23,9 +23,16 @@ export interface NpmPublisherOptions {
     readonly provenance?: boolean;
     readonly fallbackTag?: string;
     readonly registry?: string;
+    readonly postVerify?: boolean;
 }
 
-const NPM_OPTION_KEYS = new Set(["packages", "provenance", "fallbackTag", "registry"]);
+const NPM_OPTION_KEYS = new Set([
+    "packages",
+    "provenance",
+    "fallbackTag",
+    "registry",
+    "postVerify",
+]);
 
 /** Validate npm publisher `options` and return a standard `ValidationResult`. */
 export function validateNpmOptions(raw: unknown): ValidationResult<NpmPublisherOptions> {
@@ -81,6 +88,9 @@ export function validateNpmOptions(raw: unknown): ValidationResult<NpmPublisherO
     if (obj.registry !== undefined && typeof obj.registry !== "string") {
         problems.push("registry must be a string");
     }
+    if (obj.postVerify !== undefined && typeof obj.postVerify !== "boolean") {
+        problems.push("postVerify must be a boolean");
+    }
 
     if (problems.length > 0) return { ok: false, problems };
     return {
@@ -91,6 +101,7 @@ export function validateNpmOptions(raw: unknown): ValidationResult<NpmPublisherO
             ...(typeof obj.provenance === "boolean" ? { provenance: obj.provenance } : {}),
             ...(typeof obj.fallbackTag === "string" ? { fallbackTag: obj.fallbackTag } : {}),
             ...(typeof obj.registry === "string" ? { registry: obj.registry } : {}),
+            ...(typeof obj.postVerify === "boolean" ? { postVerify: obj.postVerify } : {}),
         },
     };
 }
@@ -133,14 +144,7 @@ async function files(root: string, directory = root): Promise<string[]> {
 export class NpmPublisher implements Publisher {
     readonly id: string;
     readonly validateOptions = validateNpmOptions;
-    readonly capabilities: PublisherCapabilities = {
-        build: true,
-        stage: false,
-        attest: false,
-        smoke: false,
-        inspect: true,
-        postVerify: true,
-    };
+    readonly capabilities: PublisherCapabilities;
 
     private readonly options: NpmPublisherOptions;
     private readonly runner: CommandRunner;
@@ -158,6 +162,14 @@ export class NpmPublisher implements Publisher {
         this.runner = runner;
         this.verifyTimeoutMs = timing.verifyTimeoutMs ?? 300_000;
         this.verifyIntervalMs = timing.verifyIntervalMs ?? 5_000;
+        this.capabilities = {
+            build: true,
+            stage: false,
+            attest: false,
+            smoke: false,
+            inspect: true,
+            postVerify: options.postVerify ?? false,
+        };
     }
 
     private args(args: string[]): string[] {

@@ -267,7 +267,9 @@ export async function runPublishCommand(
                 continue;
             }
             const results = await publisher.publish(context, planned.plan);
-            await publisher.postVerify?.(context, results);
+            if (publisher.capabilities.postVerify && publisher.postVerify) {
+                await publisher.postVerify(context, results);
+            }
             output.push({ publisher: publisher.id, targets, states, plan: planned.plan, results });
         }
 

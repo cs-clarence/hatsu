@@ -17,6 +17,8 @@ export interface SyncFacts {
     readonly markers: readonly ReleaseMarker[];
     readonly tags: readonly string[];
     readonly currentBaseSha: string;
+    /** Merged release PR versions that have not been tagged yet. */
+    readonly untaggedMergedVersions?: readonly string[];
 }
 
 export type SyncActionKind =
@@ -45,6 +47,14 @@ export function syncPlan(facts: SyncFacts): SyncAction[] {
     const actions: SyncAction[] = [];
 
     if (facts.pulls.length === 0 && facts.markers.length === 0) {
+        if (facts.untaggedMergedVersions && facts.untaggedMergedVersions.length > 0) {
+            return [
+                {
+                    action: "skip",
+                    reason: `merged release ${facts.untaggedMergedVersions.join(", ")} is waiting to be tagged`,
+                },
+            ];
+        }
         return [{ action: "dispatch", reason: "no open release PR" }];
     }
 
