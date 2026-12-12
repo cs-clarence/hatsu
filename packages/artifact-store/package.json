@@ -1,6 +1,6 @@
 {
     "name": "@hatsu-js/artifact-store",
-    "version": "0.2.0-rc.7",
+    "version": "0.2.0-rc.8",
     "description": "SHA-256 artifact store for Hatsu",
     "license": "Apache-2.0",
     "repository": {
