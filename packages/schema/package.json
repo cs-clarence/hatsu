@@ -1,6 +1,6 @@
 {
     "name": "@hatsu-js/schema",
-    "version": "0.2.0-rc.6",
+    "version": "0.2.0-rc.7",
     "description": "Zod schemas and lock types for hatsu.config.ts",
     "license": "Apache-2.0",
     "repository": {

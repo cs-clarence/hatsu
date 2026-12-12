@@ -1,6 +1,6 @@
 {
     "name": "@hatsu-js/publisher-oci",
-    "version": "0.2.0-rc.6",
+    "version": "0.2.0-rc.7",
     "description": "OCI Publisher for Hatsu",
     "license": "Apache-2.0",
     "repository": {
