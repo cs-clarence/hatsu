@@ -37,6 +37,24 @@ describe("syncPlan", () => {
         ]);
     });
 
+    it("drops a stale sync marker when that version is already merged and awaiting a tag", () => {
+        const actions = syncPlan({
+            pulls: [],
+            markers: [{ name: "sync-retry/0.2.0-rc.7", version: "0.2.0-rc.7", pullId: "18" }],
+            tags: ["0.2.0-rc.6"],
+            currentBaseSha,
+            untaggedMergedVersions: ["0.2.0-rc.7"],
+        });
+
+        expect(actions).toEqual([
+            {
+                action: "drop-marker",
+                markerName: "sync-retry/0.2.0-rc.7",
+                reason: "0.2.0-rc.7 is already merged",
+            },
+        ]);
+    });
+
     it("closes, deletes, and redispatches a stale release PR", () => {
         const actions = syncPlan({
             pulls: [{ id: "pr1", branch: "release/1.2.3", version: "1.2.3", baseSha: "oldbase" }],

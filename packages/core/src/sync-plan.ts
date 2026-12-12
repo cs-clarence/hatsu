@@ -108,6 +108,12 @@ export function syncPlan(facts: SyncFacts): SyncAction[] {
                 markerName: marker.name,
                 reason: `${marker.version} is already tagged`,
             });
+        } else if (facts.untaggedMergedVersions?.includes(marker.version)) {
+            actions.push({
+                action: "drop-marker",
+                markerName: marker.name,
+                reason: `${marker.version} is already merged`,
+            });
         } else {
             actions.push({
                 action: "redispatch",
