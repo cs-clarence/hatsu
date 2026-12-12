@@ -4,10 +4,37 @@ import { syncPlan } from "./sync-plan.ts";
 const currentBaseSha = "newbase";
 
 describe("syncPlan", () => {
-    it("dispatches a release PR when none is open", () => {
+    it("is a no-op when no release PR is open and autoOpen is false", () => {
         const actions = syncPlan({ pulls: [], markers: [], tags: [], currentBaseSha });
 
+        expect(actions).toEqual([]);
+    });
+
+    it("dispatches a release PR when autoOpen is true and none is open", () => {
+        const actions = syncPlan({
+            pulls: [],
+            markers: [],
+            tags: [],
+            currentBaseSha,
+            autoOpen: true,
+        });
+
         expect(actions).toEqual([{ action: "dispatch", reason: "no open release PR" }]);
+    });
+
+    it("skips autoOpen when a merged release PR is still waiting to be tagged", () => {
+        const actions = syncPlan({
+            pulls: [],
+            markers: [],
+            tags: ["0.2.0-rc.4"],
+            currentBaseSha,
+            autoOpen: true,
+            untaggedMergedVersions: ["0.2.0-rc.5"],
+        });
+
+        expect(actions).toEqual([
+            { action: "skip", reason: "merged release 0.2.0-rc.5 is waiting to be tagged" },
+        ]);
     });
 
     it("closes, deletes, and redispatches a stale release PR", () => {

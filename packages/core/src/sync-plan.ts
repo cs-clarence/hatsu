@@ -17,6 +17,8 @@ export interface SyncFacts {
     readonly markers: readonly ReleaseMarker[];
     readonly tags: readonly string[];
     readonly currentBaseSha: string;
+    /** When true, dispatch a new release PR if none is open; defaults to false (reconcile-only). */
+    readonly autoOpen?: boolean;
     /** Merged release PR versions that have not been tagged yet. */
     readonly untaggedMergedVersions?: readonly string[];
 }
@@ -47,6 +49,7 @@ export function syncPlan(facts: SyncFacts): SyncAction[] {
     const actions: SyncAction[] = [];
 
     if (facts.pulls.length === 0 && facts.markers.length === 0) {
+        if (!facts.autoOpen) return [];
         if (facts.untaggedMergedVersions && facts.untaggedMergedVersions.length > 0) {
             return [
                 {

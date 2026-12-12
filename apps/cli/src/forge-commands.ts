@@ -213,6 +213,7 @@ export async function runPrSyncCommand(program: Command): Promise<void> {
             markers: markerFacts,
             tags,
             currentBaseSha,
+            autoOpen: lock.config.releasePr?.sync?.autoOpen ?? false,
             untaggedMergedVersions,
         });
 

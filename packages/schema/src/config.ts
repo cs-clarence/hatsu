@@ -153,6 +153,7 @@ export const releasePrSchema = z.strictObject({
     sync: z
         .strictObject({
             enabled: z.boolean().default(true),
+            autoOpen: z.boolean().default(false),
             maxAttempts: z.number().int().positive().default(5),
         })
         .optional(),

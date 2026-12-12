@@ -670,6 +670,10 @@
                             "default": true,
                             "type": "boolean"
                         },
+                        "autoOpen": {
+                            "default": false,
+                            "type": "boolean"
+                        },
                         "maxAttempts": {
                             "default": 5,
                             "type": "integer",

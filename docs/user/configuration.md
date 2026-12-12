@@ -173,11 +173,11 @@ releasePr: {
     branchName: "release/{{groupBaseName}}/{{version}}",
     commitMessage: "chore(version): v{{version}}",
     prTitle: "chore(release): v{{version}}",
-    sync: { enabled: true, maxAttempts: 5 },
+    sync: { enabled: true, autoOpen: false, maxAttempts: 5 },
 },
 ```
 
-`defaultChannel` chooses which registered channel automatic release PRs target by default (and sets the default option of the `channel` dropdown in `release-pr.yaml`). When omitted, Hatsu defaults to the stable channel. `branchName` customizes the release PR branch name using `{{version}}`, `{{group}}`, and `{{groupBaseName}}` (defaulting to `release/{{version}}` for one driver and `release/{{groupBaseName}}/{{version}}` for multiple drivers). `commitMessage` and `prTitle` accept `{{version}}`. `sync.enabled` controls the scheduled repair of stale release PRs. `sync.maxAttempts` caps retries on the same base commit; after that `hatsu pr sync` exits `1` for an operator. When a release PR is stale, `hatsu pr sync` closes it, deletes its branch, and dispatches a new release PR from the current base.
+`defaultChannel` chooses which registered channel automatic release PRs target by default (and sets the default option of the `channel` dropdown in `release-pr.yaml`). When omitted, Hatsu defaults to the stable channel. `branchName` customizes the release PR branch name using `{{version}}`, `{{group}}`, and `{{groupBaseName}}` (defaulting to `release/{{version}}` for one driver and `release/{{groupBaseName}}/{{version}}` for multiple drivers). `commitMessage` and `prTitle` accept `{{version}}`. `sync.enabled` controls the repair of stale open release PRs; `sync.autoOpen` defaults to `false` (reconcile-only: open a release PR manually by dispatching `release-pr.yaml`, or set `autoOpen: true` to open one automatically on push). `sync.maxAttempts` caps retries on the same base commit; after that `hatsu pr sync` exits `1` for an operator. When a release PR is stale, `hatsu pr sync` closes it, deletes its branch, and dispatches a new release PR from the current base.
 
 ## Gate the tag on checks
 
