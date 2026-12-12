@@ -26,9 +26,8 @@ export class Git implements GitPort {
     private async git(args: readonly string[]): Promise<string> {
         const result = await this.runner.run(["git", ...args]);
         if (result.code !== 0) {
-            throw new GitError(
-                `git ${args.join(" ")} failed (${result.code}): ${result.stderr.trim()}`,
-            );
+            const detail = result.stderr.trim() || result.stdout.trim();
+            throw new GitError(`git ${args.join(" ")} failed (${result.code}): ${detail}`);
         }
         return result.stdout;
     }
