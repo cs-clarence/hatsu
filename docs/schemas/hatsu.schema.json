@@ -150,7 +150,18 @@
                         "maximum": 9007199254740991
                     },
                     "preRelease": {
-                        "type": ["string", "null"]
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "boolean",
+                                "const": false
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     },
                     "supports": {
                         "minItems": 1,
@@ -198,7 +209,7 @@
                         "enum": ["counter", "snapshot"]
                     }
                 },
-                "required": ["name", "rank", "preRelease", "supports", "targets"],
+                "required": ["name", "rank", "supports", "targets"],
                 "additionalProperties": false
             }
         },

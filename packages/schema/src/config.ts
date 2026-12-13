@@ -31,7 +31,12 @@ export type Ci = z.infer<typeof ciSchema>;
 export const channelSchema = z.strictObject({
     name: z.string().regex(/^[a-z]+$/),
     rank: z.number().int().positive(),
-    preRelease: z.string().nullable(),
+    preRelease: z
+        .union([z.string(), z.literal(false), z.null()])
+        .optional()
+        .transform((value): string | null =>
+            value === false || value === undefined ? null : value,
+        ),
     supports: z.array(releaseKindSchema).min(1),
     targets: z
         .record(z.string(), targetSchema)

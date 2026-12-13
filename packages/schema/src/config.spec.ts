@@ -214,4 +214,19 @@ describe("config schema", () => {
         expect(publish.checks?.retryWindowHours).toBe(48);
         expect(publish.after?.[0]).toEqual(["gh", "workflow", "run", "release-assets.yaml"]);
     });
+
+    it("treats omitted, false, and null preRelease as stable (null)", () => {
+        const base = {
+            name: "stable",
+            rank: 1,
+            supports: ["major", "minor", "patch"] as const,
+            targets: { npm: { tag: "latest" } },
+        };
+        expect(channelSchema.parse(base).preRelease).toBeNull();
+        expect(channelSchema.parse({ ...base, preRelease: false }).preRelease).toBeNull();
+        expect(channelSchema.parse({ ...base, preRelease: null }).preRelease).toBeNull();
+        expect(channelSchema.parse({ ...base, name: "rc", preRelease: "-rc.N" }).preRelease).toBe(
+            "-rc.N",
+        );
+    });
 });

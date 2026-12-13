@@ -25,7 +25,6 @@ export default defineConfig(githubActions(), {
         {
             name: "stable",
             rank: 2,
-            preRelease: null,
             supports: ["major", "minor", "patch"],
             targets: {
                 npm: { tag: "latest" },
