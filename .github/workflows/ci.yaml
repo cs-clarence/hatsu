@@ -55,9 +55,9 @@ jobs:
       - name: Build packages and CLI
         run: bun run build
       - name: Check Hatsu config lock and synced configs
-        run: node "$RUNNER_TEMP/hatsu.mjs" config check
+        run: node apps/cli/dist/bundle/hatsu.mjs config check
       - name: Check generated workflows
-        run: node "$RUNNER_TEMP/hatsu.mjs" ci check
+        run: node apps/cli/dist/bundle/hatsu.mjs ci check
 
   test:
     name: Test
