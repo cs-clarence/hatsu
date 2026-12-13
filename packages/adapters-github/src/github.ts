@@ -91,7 +91,11 @@ export class GitHubForge implements Forge {
         return toPull(JSON.parse(raw) as GhPull);
     }
 
-    async pushRef(commit: string, ref: string, options: EffectOptions = {}): Promise<void> {
+    async pushRef(
+        commit: string,
+        ref: string,
+        options: EffectOptions & { readonly force?: boolean } = {},
+    ): Promise<void> {
         if (options.dryRun) return;
         const remote =
             this.options.remoteUrl ??
@@ -104,7 +108,10 @@ export class GitHubForge implements Forge {
                 `x-access-token:${this.options.token}`,
             ).toString("base64")}`;
         }
-        const result = await this.options.runner.run(["git", "push", remote, `${commit}:${ref}`], {
+        const args = options.force
+            ? ["git", "push", "--force", remote, `${commit}:${ref}`]
+            : ["git", "push", remote, `${commit}:${ref}`];
+        const result = await this.options.runner.run(args, {
             cwd: this.options.cwd,
             env,
         });

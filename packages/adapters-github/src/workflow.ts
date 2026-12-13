@@ -261,6 +261,9 @@ on:
         options: [${channelOptions}]
         default: ${channel}
 permissions: {}
+concurrency:
+  group: hatsu-release-pr-${gh("inputs.line || 'all'")}
+  cancel-in-progress: true
 jobs:
 ${selectJob(lines)}  prepare:
     needs: select

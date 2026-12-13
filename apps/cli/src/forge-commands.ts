@@ -60,7 +60,7 @@ export async function runPushCommand(program: Command, options: PushOptions): Pr
             ]);
             if (unbundle.code !== 0) throw new Error(`cannot unbundle: ${unbundle.stderr}`);
             const forge = githubForge(lock.config, runner, temp);
-            await forge.pushRef(envelope.head, `refs/heads/${branch}`);
+            await forge.pushRef(envelope.head, `refs/heads/${branch}`, { force: true });
         } finally {
             await rm(temp, { recursive: true, force: true });
         }

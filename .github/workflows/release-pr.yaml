@@ -27,6 +27,9 @@ on:
         options: [rc, stable]
         default: rc
 permissions: {}
+concurrency:
+  group: hatsu-release-pr-${{ inputs.line || 'all' }}
+  cancel-in-progress: true
 jobs:
   select:
     runs-on: ubuntu-latest
