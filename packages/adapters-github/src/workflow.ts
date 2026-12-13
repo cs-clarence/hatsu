@@ -366,7 +366,9 @@ ${dynamicMatrix()}    concurrency:
           persist-credentials: false
 ${hatsuStep()}      - name: Validate the release data
         if: steps.plan.outputs.skip == 'false'
-        run: node "$RUNNER_TEMP/hatsu.mjs" validate-bundle --bundle "$RUNNER_TEMP/hatsu/release.bundle" --envelope "$RUNNER_TEMP/hatsu/hatsu.bundle.json" --body "$RUNNER_TEMP/hatsu/pr-body.md"
+        env:
+          EXPECTED_BASE: ${gh("inputs.base || github.sha")}
+        run: node "$RUNNER_TEMP/hatsu.mjs" validate-bundle --bundle "$RUNNER_TEMP/hatsu/release.bundle" --envelope "$RUNNER_TEMP/hatsu/hatsu.bundle.json" --body "$RUNNER_TEMP/hatsu/pr-body.md" --parent "$EXPECTED_BASE"
       - name: Push the release branch
         if: steps.plan.outputs.skip == 'false'
         env:
@@ -405,7 +407,9 @@ ${dynamicMatrix()}    concurrency:
           persist-credentials: false
 ${hatsuStep()}      - name: Validate the release data
         if: steps.plan.outputs.skip == 'false'
-        run: node "$RUNNER_TEMP/hatsu.mjs" validate-bundle --bundle "$RUNNER_TEMP/hatsu/release.bundle" --envelope "$RUNNER_TEMP/hatsu/hatsu.bundle.json" --body "$RUNNER_TEMP/hatsu/pr-body.md"
+        env:
+          EXPECTED_BASE: ${gh("inputs.base || github.sha")}
+        run: node "$RUNNER_TEMP/hatsu.mjs" validate-bundle --bundle "$RUNNER_TEMP/hatsu/release.bundle" --envelope "$RUNNER_TEMP/hatsu/hatsu.bundle.json" --body "$RUNNER_TEMP/hatsu/pr-body.md" --parent "$EXPECTED_BASE"
       - name: Open the pull request
         if: steps.plan.outputs.skip == 'false'
         env:
@@ -689,7 +693,7 @@ ${registries
         : "";
     const stageSteps = oci
         ? `      - name: Stage the release images
-        run: node "$RUNNER_TEMP/hatsu.mjs" stage --version "$VERSION" --line "$LINE" --artifacts "$RUNNER_TEMP/artifacts"
+        run: node "$RUNNER_TEMP/hatsu.mjs" stage --version "$VERSION" --line "$LINE" --artifacts "$RUNNER_TEMP/artifacts" --expected-digest "$ARTIFACTS_DIGEST"
       - name: Smoke the staged images
         run: node "$RUNNER_TEMP/hatsu.mjs" smoke --version "$VERSION" --line "$LINE" --artifacts "$RUNNER_TEMP/artifacts"
 `
@@ -755,6 +759,8 @@ jobs:
     permissions:
       contents: read
       checks: read
+    outputs:
+      digest: ${gh("steps.build.outputs.digest")}
     env:
       TAG: ${gh("needs.guard.outputs.tag")}
       VERSION: ${gh("needs.guard.outputs.version")}
@@ -779,7 +785,11 @@ ${hatsuStep()}${
           GH_TOKEN: ${gh("github.token")}
         run: node "$RUNNER_TEMP/hatsu.mjs" verify --tag "$TAG" --version "$VERSION" --line "$LINE"
       - name: Build the release artifacts
-        run: node "$RUNNER_TEMP/hatsu.mjs" build --version "$VERSION" --line "$LINE" --out "$RUNNER_TEMP/artifacts"
+        id: build
+        run: |
+          node "$RUNNER_TEMP/hatsu.mjs" build --version "$VERSION" --line "$LINE" --out "$RUNNER_TEMP/artifacts"
+          digest=$(MANIFEST="$RUNNER_TEMP/artifacts/hatsu.artifacts.json" node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync(process.env.MANIFEST, "utf8")).digest)')
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
       - name: Hand over the artifacts
         uses: ${pins.uploadArtifact}
         with:
@@ -798,6 +808,7 @@ ${hatsuStep()}${
     env:
       VERSION: ${gh("needs.guard.outputs.version")}
       LINE: ${gh("inputs.line")}
+      ARTIFACTS_DIGEST: ${gh("needs.build.outputs.digest")}
       NODE_AUTH_TOKEN: ${gh("secrets.NPM_TOKEN")}
     steps:
       - name: Check out the tag
@@ -819,7 +830,7 @@ ${stageSteps}      - name: Publish
         env:
           GH_TOKEN: ${gh("github.token")}
           GITHUB_TOKEN: ${gh("github.token")}
-        run: node "$RUNNER_TEMP/hatsu.mjs" publish --version "$VERSION" --line "$LINE" --artifacts "$RUNNER_TEMP/artifacts"
+        run: node "$RUNNER_TEMP/hatsu.mjs" publish --version "$VERSION" --line "$LINE" --artifacts "$RUNNER_TEMP/artifacts" --expected-digest "$ARTIFACTS_DIGEST"
       - name: Verify what was published
         env:
           GH_TOKEN: ${gh("github.token")}
