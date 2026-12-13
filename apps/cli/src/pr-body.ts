@@ -31,6 +31,29 @@ function resolvePrCompareLinks(content: string, tag: string, branch: string): st
     );
 }
 
+const MAX_PR_BODY_LENGTH = 65_000;
+const CHANGELOG_TRUNCATION_NOTICE =
+    "\n\n_Changelog truncated to fit the pull request body size limit. See the full changelog in the changed files._";
+
+function fitChangelog(header: string, changelog: string, footer: string): string {
+    const full = `${header}${changelog}${footer}`;
+    if (full.length <= MAX_PR_BODY_LENGTH) return full;
+
+    const available =
+        MAX_PR_BODY_LENGTH - header.length - footer.length - CHANGELOG_TRUNCATION_NOTICE.length;
+    if (available > 0 && changelog.length > 0) {
+        const slice = changelog.slice(0, available);
+        const lastNewline = slice.lastIndexOf("\n");
+        const trimmed = lastNewline > 0 ? slice.slice(0, lastNewline) : slice;
+        return `${header}${trimmed}${CHANGELOG_TRUNCATION_NOTICE}${footer}`;
+    }
+
+    const fallback = `${header}${footer}`;
+    if (fallback.length <= MAX_PR_BODY_LENGTH) return fallback;
+    const budget = MAX_PR_BODY_LENGTH - CHANGELOG_TRUNCATION_NOTICE.length;
+    return `${fallback.slice(0, Math.max(0, budget))}${CHANGELOG_TRUNCATION_NOTICE}`;
+}
+
 /** Render a Launchpad-style release PR description with summary table, changelog, and files. */
 export function renderReleasePrBody(input: ReleasePrBodyInput): string {
     const { config, line, version, previousVersion, tag, branch, channel, baseSha, changedFiles } =
@@ -49,7 +72,7 @@ export function renderReleasePrBody(input: ReleasePrBodyInput): string {
         : `\`${version}\``;
     const targets = formatTargets(version, channel);
 
-    const lines: string[] = [
+    const headerLines: string[] = [
         `Release **${tag}** (${channel.name} channel), opened by the release PR workflow.`,
         "",
         `Version source: chosen from conventional commits${baseNote}.`,
@@ -65,7 +88,7 @@ export function renderReleasePrBody(input: ReleasePrBodyInput): string {
         `| Base | \`${baseSha.slice(0, 7)}\` |`,
     ];
     if (targets.length > 0) {
-        lines.push(`| Targets | ${targets} |`);
+        headerLines.push(`| Targets | ${targets} |`);
     }
 
     const nonEmptyNotes = (input.notes ?? [])
@@ -75,18 +98,20 @@ export function renderReleasePrBody(input: ReleasePrBodyInput): string {
         }))
         .filter((note) => note.content.length > 0);
 
+    const changelogLines: string[] = [];
     if (nonEmptyNotes.length > 0) {
-        lines.push("", "## Changelog");
+        changelogLines.push("", "## Changelog");
         for (const note of nonEmptyNotes) {
             if (nonEmptyNotes.length > 1 && note.label) {
-                lines.push("", `### ${note.label}`);
+                changelogLines.push("", `### ${note.label}`);
             }
-            lines.push(note.content);
+            changelogLines.push(note.content);
         }
     }
 
+    const footerLines: string[] = [];
     if (changedFiles.length > 0) {
-        lines.push(
+        footerLines.push(
             "",
             "<details>",
             `<summary>Changed files (${changedFiles.length})</summary>`,
@@ -96,7 +121,10 @@ export function renderReleasePrBody(input: ReleasePrBodyInput): string {
             "</details>",
         );
     }
+    footerLines.push("");
 
-    lines.push("");
-    return lines.join("\n");
+    const header = headerLines.join("\n");
+    const changelog = changelogLines.length > 0 ? `\n${changelogLines.join("\n")}` : "";
+    const footer = `\n${footerLines.join("\n")}`;
+    return fitChangelog(header, changelog, footer);
 }

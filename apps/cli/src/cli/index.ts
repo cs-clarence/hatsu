@@ -109,6 +109,7 @@ export function buildProgram(): Command {
         .command("plan")
         .description("Compute the next release version")
         .requiredOption("--channel <name>", "channel to plan")
+        .option("--line <name>", "plan only the given driver line")
         .option("--mode <mode>", "auto or explicit", "auto")
         .option("--base <version>", "explicit version")
         .action(async (options) => {
@@ -117,6 +118,7 @@ export function buildProgram(): Command {
             }
             await runPlanCommand(program, {
                 channel: options.channel,
+                line: options.line,
                 mode: options.mode as "auto" | "explicit",
                 base: options.base,
             });

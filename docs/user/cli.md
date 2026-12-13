@@ -138,12 +138,13 @@ Queries GitHub (`gh api`) for the latest release tag and commit SHA of every pin
 ## `hatsu plan`
 
 ```text
-hatsu plan --channel <name> [--mode auto|explicit] [--base <version>]
+hatsu plan --channel <name> [--line <name>] [--mode auto|explicit] [--base <version>]
 ```
 
 | Option             | Required        | Meaning                                                                           |
 | ------------------ | --------------- | --------------------------------------------------------------------------------- |
 | `--channel <name>` | Yes             | Channel to plan.                                                                  |
+| `--line <name>`    | No              | Plan only the given driver line instead of every driver line.                     |
 | `--mode <mode>`    | No              | `auto` reads the conventional commits. `explicit` uses `--base`. Default: `auto`. |
 | `--base <version>` | With `explicit` | Explicit base version.                                                            |
 

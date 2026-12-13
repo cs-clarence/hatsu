@@ -58,6 +58,7 @@ export interface CommandRunner {
         options?: {
             readonly cwd?: string;
             readonly env?: Record<string, string>;
+            readonly stdin?: string;
         },
     ): Promise<CommandResult>;
 }

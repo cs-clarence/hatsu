@@ -29,4 +29,17 @@ describe("NodeCommandRunner", () => {
         );
         expect(result.stdout).toBe("/tmp");
     });
+
+    it("pipes stdin when provided", async () => {
+        const result = await runner.run(
+            [
+                process.execPath,
+                "-e",
+                "const fs = require('fs'); process.stdout.write(fs.readFileSync(0, 'utf8'));",
+            ],
+            { stdin: "hello from stdin" },
+        );
+        expect(result.code).toBe(0);
+        expect(result.stdout).toBe("hello from stdin");
+    });
 });

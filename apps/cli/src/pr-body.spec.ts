@@ -59,4 +59,53 @@ describe("renderReleasePrBody", () => {
         expect(body).toContain("<summary>Changed files (2)</summary>");
         expect(body).toContain("- `package.json`");
     });
+
+    it("truncates oversized changelogs to stay under GitHub's PR body limit while keeping summary and changed files", () => {
+        const config = configSchema.parse({
+            repository: { forge: "github", owner: "acme", name: "widget" },
+            engine: { adapter: "git-cliff" },
+            channels: [
+                {
+                    name: "rc",
+                    rank: 1,
+                    preRelease: "-rc.N",
+                    supports: ["major", "minor", "patch"],
+                    targets: { npm: { tag: "next" } },
+                },
+            ],
+            versioning: {
+                groups: {
+                    core: {
+                        role: "driver",
+                        tag: "v{{version}}",
+                        versionSource: "package.json",
+                        files: [{ path: "package.json", kind: "manifest" }],
+                    },
+                },
+            },
+        });
+
+        const hugeNotes = Array.from(
+            { length: 2000 },
+            (_, i) => `- feat(pkg): change number ${i} with extra details`,
+        ).join("\n");
+
+        const body = renderReleasePrBody({
+            config,
+            line: "core",
+            version: "0.1.0-rc.1",
+            tag: "v0.1.0-rc.1",
+            branch: "release/core/0.1.0-rc.1",
+            channel: config.channels[0]!,
+            baseSha: "1f3611b1112dc47f6c5b5753cd37dcfb6e695190",
+            changedFiles: ["package.json", "CHANGELOG.md"],
+            notes: [{ content: hugeNotes }],
+        });
+
+        expect(body.length).toBeLessThanOrEqual(65_000);
+        expect(body).toContain("Release **v0.1.0-rc.1** (rc channel)");
+        expect(body).toContain("Changelog truncated to fit the pull request body size limit");
+        expect(body).toContain("<summary>Changed files (2)</summary>");
+        expect(body).toContain("- `CHANGELOG.md`");
+    });
 });

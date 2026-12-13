@@ -50,4 +50,9 @@ describe("cli", () => {
         program.setOptionValue("dryRun", true);
         expect(isDryRun(program)).toBe(true);
     });
+
+    it("declares --line on plan", () => {
+        const plan = buildProgram().commands.find((command) => command.name() === "plan");
+        expect(plan?.options.map((option) => option.long)).toContain("--line");
+    });
 });

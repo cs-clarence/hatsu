@@ -51,6 +51,18 @@ function toPull(pull: GhPull): PullRequest {
 }
 
 const MARKER = /<!--\s*([^:>\s]+):([0-9a-f]{7,40})\s*-->/g;
+const MAX_GITHUB_PR_BODY_LENGTH = 65_536;
+const PR_BODY_TRUNCATION_SUFFIX =
+    "\n\n_(truncated to fit GitHub's 65,536-character pull request body limit)_";
+
+function fitGitHubPrBody(body: string): string {
+    if (body.length <= MAX_GITHUB_PR_BODY_LENGTH) return body;
+    const budget = MAX_GITHUB_PR_BODY_LENGTH - PR_BODY_TRUNCATION_SUFFIX.length;
+    const slice = body.slice(0, budget);
+    const lastNewline = slice.lastIndexOf("\n");
+    const head = lastNewline > 0 ? slice.slice(0, lastNewline) : slice;
+    return `${head}${PR_BODY_TRUNCATION_SUFFIX}`;
+}
 
 export class GitHubForge implements Forge {
     readonly id = "github";
@@ -60,10 +72,11 @@ export class GitHubForge implements Forge {
         this.options = options;
     }
 
-    private async gh(args: readonly string[]): Promise<string> {
+    private async gh(args: readonly string[], stdin?: string): Promise<string> {
         const result = await this.options.runner.run(["gh", ...args], {
             cwd: this.options.cwd,
             env: this.options.token ? { GH_TOKEN: this.options.token } : undefined,
+            stdin,
         });
         if (result.code !== 0) {
             throw new GitHubError(
@@ -189,20 +202,23 @@ export class GitHubForge implements Forge {
             };
         }
         try {
-            await this.gh([
-                "pr",
-                "create",
-                "--repo",
-                `${this.options.owner}/${this.options.repo}`,
-                "--head",
-                input.branch,
-                "--base",
-                input.base,
-                "--title",
-                input.title,
-                "--body",
-                input.body,
-            ]);
+            await this.gh(
+                [
+                    "pr",
+                    "create",
+                    "--repo",
+                    `${this.options.owner}/${this.options.repo}`,
+                    "--head",
+                    input.branch,
+                    "--base",
+                    input.base,
+                    "--title",
+                    input.title,
+                    "--body-file",
+                    "-",
+                ],
+                fitGitHubPrBody(input.body),
+            );
         } catch (error) {
             if (!(error instanceof GitHubError)) throw error;
             const existing = await this.pull(input.branch).catch(() => null);

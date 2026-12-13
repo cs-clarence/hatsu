@@ -3,14 +3,17 @@ import { describe, expect, it } from "vitest";
 import { GitHubForge } from "./github.ts";
 
 class FakeRunner implements CommandRunner {
-    readonly calls: { command: string[]; env?: Record<string, string> }[] = [];
+    readonly calls: { command: string[]; env?: Record<string, string>; stdin?: string }[] = [];
     private readonly handler: (command: readonly string[]) => CommandResult;
 
     constructor(handler: (command: readonly string[]) => CommandResult) {
         this.handler = handler;
     }
-    async run(command: readonly string[], options?: { env?: Record<string, string> }) {
-        this.calls.push({ command: [...command], env: options?.env });
+    async run(
+        command: readonly string[],
+        options?: { env?: Record<string, string>; stdin?: string },
+    ) {
+        this.calls.push({ command: [...command], env: options?.env, stdin: options?.stdin });
         return this.handler(command);
     }
 }
@@ -51,6 +54,53 @@ describe("GitHubForge", () => {
 
         expect(pull.number).toBe(4);
         expect(pull.state).toBe("open");
+    });
+
+    it("passes the PR body through --body-file - over stdin and truncates oversized bodies", async () => {
+        const runner = new FakeRunner((command) => {
+            if (command[2] === "view") {
+                return ok(
+                    JSON.stringify({
+                        number: 7,
+                        headRefName: "release/0.1.0-rc.1",
+                        baseRefName: "main",
+                        title: "chore(release): v0.1.0-rc.1",
+                        state: "OPEN",
+                        headRefOid: "head123",
+                        baseRefOid: "base123",
+                        mergeCommit: null,
+                    }),
+                );
+            }
+            return ok();
+        });
+        const gh = new GitHubForge({ owner: "acme", repo: "widget", runner });
+        const hugeBody = Array.from({ length: 2000 }, (_, i) => `- commit line ${i}`).join("\n");
+
+        const pull = await gh.openPull({
+            branch: "release/0.1.0-rc.1",
+            base: "main",
+            title: "chore(release): v0.1.0-rc.1",
+            body: hugeBody,
+        });
+
+        expect(pull.number).toBe(7);
+        const createCall = runner.calls.find((call) => call.command[2] === "create");
+        expect(createCall?.command).toContain("--body-file");
+        expect(createCall?.command).toContain("-");
+        expect(createCall?.command).not.toContain("--body");
+        expect(createCall?.stdin).toBe(hugeBody);
+
+        const oversizedBody = `${"a".repeat(70_000)}\n`;
+        await gh.openPull({
+            branch: "release/0.1.0-rc.1",
+            base: "main",
+            title: "chore(release): v0.1.0-rc.1",
+            body: oversizedBody,
+        });
+        const oversizedCall = runner.calls.filter((call) => call.command[2] === "create")[1];
+        expect(oversizedCall?.stdin?.length).toBeLessThanOrEqual(65_536);
+        expect(oversizedCall?.stdin).toContain("65,536-character pull request body limit");
     });
 
     it("lists open pull requests", async () => {

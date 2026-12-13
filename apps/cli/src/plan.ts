@@ -14,6 +14,7 @@ const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 
 export interface PlanCommandOptions {
     readonly channel: string;
+    readonly line?: string;
     readonly mode?: "auto" | "explicit";
     readonly base?: string;
 }
@@ -45,6 +46,19 @@ export async function runPlanCommand(
         return;
     }
 
+    const entries = options.line
+        ? (() => {
+              const selected = lock.config.versioning.groups[options.line];
+              if (!selected || selected.role !== "driver") {
+                  console.error(`unknown driver line: ${options.line}`);
+                  process.exitCode = 1;
+                  return null;
+              }
+              return [[options.line, selected] as const];
+          })()
+        : Object.entries(lock.config.versioning.groups);
+    if (!entries) return;
+
     const runner = new NodeCommandRunner();
     const git = new Git(runner);
     let engine: VersionEngine;
@@ -61,7 +75,7 @@ export async function runPlanCommand(
     const plans: LinePlan[] = [];
     const problems: Problems = [];
 
-    for (const [line, group] of Object.entries(lock.config.versioning.groups)) {
+    for (const [line, group] of entries) {
         if (group.role !== "driver") continue;
         if (!group.trigger) {
             problems.push(`${line}: a driver needs a trigger`);
@@ -127,5 +141,8 @@ export async function runPlanCommand(
     }
 
     console.log(JSON.stringify({ plans, problems }, null, 4));
-    if (problems.length > 0) process.exitCode = 1;
+    if (problems.length > 0) {
+        for (const problem of problems) console.error(problem);
+        process.exitCode = 1;
+    }
 }
