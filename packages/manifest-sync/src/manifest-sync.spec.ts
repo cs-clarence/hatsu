@@ -175,4 +175,48 @@ describe("BuiltinManifestSync", () => {
             ]),
         ).rejects.toThrow("invalid manifest field path");
     });
+
+    it("preserves comments and formatting across JSONC, YAML, TOML, and XML round-trips", async () => {
+        const system = await systemAt();
+        const jsonc = `{\n  // keep this comment\n  "name": "widget",\n  "version": "0.1.0",\n}\n`;
+        const yaml = `# keep yaml comment\nname: widget\nversion: "0.1.0" # inline\n`;
+        const toml = `# keep toml comment\n[package]\nname = "widget"\nversion = '0.1.0' # single-quoted\n`;
+        const pom = `<?xml version="1.0" encoding="UTF-8"?>\n<!-- maven header -->\n<project xmlns="http://maven.apache.org/POM/4.0.0">\n  <artifactId>widget</artifactId>\n  <version>0.1.0</version>\n</project>\n`;
+        const csproj = `<Project Sdk="Microsoft.NET.Sdk">\n  <!-- dotnet props -->\n  <PropertyGroup>\n    <TargetFramework>net9.0</TargetFramework>\n    <Version>0.1.0</Version>\n  </PropertyGroup>\n</Project>\n`;
+
+        await system.fs.writeStringToFile("config.jsonc", jsonc);
+        await system.fs.writeStringToFile("Chart.yaml", yaml);
+        await system.fs.writeStringToFile("Cargo.toml", toml);
+        await system.fs.writeStringToFile("pom.xml", pom);
+        await system.fs.writeStringToFile("Widget.csproj", csproj);
+
+        const sync = new BuiltinManifestSync({ system });
+        const group = groupOf([
+            { path: "config.jsonc", kind: "manifest" },
+            { path: "Chart.yaml", kind: "manifest" },
+            { path: "Cargo.toml", kind: "manifest", field: "package.version" },
+            { path: "pom.xml", kind: "manifest", field: "project.version" },
+            { path: "Widget.csproj", kind: "manifest", field: "Project.PropertyGroup.Version" },
+        ]);
+
+        expect(await sync.read([group])).toEqual({
+            "config.jsonc": "0.1.0",
+            "Chart.yaml": "0.1.0",
+            "Cargo.toml": "0.1.0",
+            "pom.xml": "0.1.0",
+            "Widget.csproj": "0.1.0",
+        });
+
+        await sync.write(group, "1.2.3");
+
+        expect(await system.fs.readFileAsString("config.jsonc")).toBe(
+            jsonc.replace("0.1.0", "1.2.3"),
+        );
+        expect(await system.fs.readFileAsString("Chart.yaml")).toBe(yaml.replace("0.1.0", "1.2.3"));
+        expect(await system.fs.readFileAsString("Cargo.toml")).toBe(toml.replace("0.1.0", "1.2.3"));
+        expect(await system.fs.readFileAsString("pom.xml")).toBe(pom.replace("0.1.0", "1.2.3"));
+        expect(await system.fs.readFileAsString("Widget.csproj")).toBe(
+            csproj.replace("0.1.0", "1.2.3"),
+        );
+    });
 });
