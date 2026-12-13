@@ -1,4 +1,4 @@
-## [v0.2.2] - 2026-12-13
+## [v0.2.6] - 2026-12-13
 
 #### Bug Fixes
-- (**release**) write sync marker before close, pin write checkouts, serialize publish per line - (2cbd193) - Clarence Manuel
+- (**release**) pipe PR body via stdin, truncate oversized bodies, and add --line to plan - (625a424) - Clarence Manuel
