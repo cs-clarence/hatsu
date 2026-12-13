@@ -1,4 +1,4 @@
-## [v0.2.1] - 2026-12-13
+## [v0.2.2] - 2026-12-13
 
 #### Bug Fixes
-- (**release**) harden tag binding, checksums, checkouts, and group scoping - (81dba71) - Clarence Manuel
+- (**release**) write sync marker before close, pin write checkouts, serialize publish per line - (2cbd193) - Clarence Manuel
