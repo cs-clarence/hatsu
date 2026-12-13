@@ -1,5 +1,6 @@
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { CiArtifactStore, DirArtifactStore } from "@hatsu-js/artifact-store";
 import { NodeCommandRunner } from "@hatsu-js/command-runner";
 import { LOCK_FILE, readLock } from "@hatsu-js/config";
 import { channelOf, type Problems } from "@hatsu-js/core";
@@ -39,14 +40,20 @@ function resolveLine(
     return { line, channel, tag: options.tag ?? tagName(config, line, options.version) };
 }
 
-async function artifactRef(artifacts: string): Promise<ArtifactRef> {
+async function artifactRef(artifacts: string, storeId: string): Promise<ArtifactRef> {
     const raw = JSON.parse(
         await readFile(path.join(artifacts, "hatsu.artifacts.json"), "utf8"),
     ) as { digest?: unknown; files?: unknown };
     if (typeof raw.digest !== "string" || !Array.isArray(raw.files)) {
         throw new Error("artifact manifest is missing a digest or file list");
     }
-    return { digest: raw.digest, files: raw.files.filter((file) => typeof file === "string") };
+    const ref: ArtifactRef = {
+        digest: raw.digest,
+        files: raw.files.filter((file) => typeof file === "string"),
+    };
+    const store =
+        storeId === "dir" ? new DirArtifactStore(artifacts) : new CiArtifactStore(artifacts);
+    return await store.get(ref);
 }
 
 async function existingStaged(artifacts: string): Promise<Record<string, StagedRef>> {
@@ -80,8 +87,8 @@ export async function runStageCommand(
             artifactsDir: artifacts,
             dryRun: program.getOptionValue("dryRun") === true,
         };
-        const reference = await artifactRef(artifacts);
-        const publishers = publishersFor(config, runner);
+        const reference = await artifactRef(artifacts, config.publish?.artifacts?.store ?? "ci");
+        const publishers = publishersFor(config, runner, line);
         const staged: Record<string, StagedRef> = {};
         const skipped: string[] = [];
         for (const publisher of publishers) {

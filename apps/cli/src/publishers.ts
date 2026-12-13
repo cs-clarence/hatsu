@@ -4,9 +4,15 @@ import { OciPublisher, parseOciOptions } from "@hatsu-js/publisher-oci";
 import type { CommandRunner, Publisher } from "@hatsu-js/plugin-api";
 import type { ReleaseConfig } from "@hatsu-js/schema";
 
-/** Construct the configured publishers in `order`, then by id. */
-export function publishersFor(config: ReleaseConfig, runner: CommandRunner): Publisher[] {
-    const configured = config.publish?.publishers ?? [];
+/** Construct the configured publishers in `order`, then by id, optionally filtered to one driver group. */
+export function publishersFor(
+    config: ReleaseConfig,
+    runner: CommandRunner,
+    line?: string,
+): Publisher[] {
+    const configured = (config.publish?.publishers ?? []).filter(
+        (publisher) => !line || !publisher.groups || publisher.groups.includes(line),
+    );
     return [...configured]
         .sort(
             (left, right) =>

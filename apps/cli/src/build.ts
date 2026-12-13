@@ -31,8 +31,13 @@ function render(value: string, fields: Record<string, string>): string {
     );
 }
 
-function publisherBuilds(config: ReleaseConfig, fields: Record<string, string>): PublisherBuild[] {
+function publisherBuilds(
+    config: ReleaseConfig,
+    line: string,
+    fields: Record<string, string>,
+): PublisherBuild[] {
     return (config.publish?.publishers ?? [])
+        .filter((publisher) => !publisher.groups || publisher.groups.includes(line))
         .flatMap((publisher) => {
             const build = publisher.build;
             if (!Array.isArray(build) || !build.every((arg) => typeof arg === "string")) {
@@ -100,8 +105,9 @@ export async function runBuildCommand(
             groupBaseName: path.posix.basename(line),
             channel: channel.name,
         };
-        const builds = publisherBuilds(config, fields);
+        const builds = publisherBuilds(config, line, fields);
         const adapterBuilds = (config.publish?.publishers ?? [])
+            .filter((publisher) => !publisher.groups || publisher.groups.includes(line))
             .filter((publisher) => !builds.some((build) => build.id === publisher.id))
             .map((publisher) => publisher.id);
 
@@ -152,7 +158,7 @@ export async function runBuildCommand(
             artifactsDir: out,
             dryRun: false,
         };
-        for (const publisher of publishersFor(config, runner)) {
+        for (const publisher of publishersFor(config, runner, line)) {
             if (builds.some((build) => build.id === publisher.id)) continue;
             if (!publisher.build || !publisher.capabilities.build) continue;
             await publisher.build(context);

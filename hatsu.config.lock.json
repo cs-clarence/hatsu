@@ -2,7 +2,7 @@
     "schemaVersion": 1,
     "source": "hatsu.config.ts",
     "env": {},
-    "configHash": "sha256-6fb34c46bea6b4b888a60fd9c7db3c64abdfd17e24c6f57b622cd75a96646016",
+    "configHash": "sha256-a3e6fbce769819f1ee26ae8bd6fce79d0599c41c53c1a45e3fc5ce742f516ba7",
     "config": {
         "schemaVersion": 1,
         "repository": {
@@ -226,6 +226,7 @@
                 {
                     "id": "npm",
                     "adapter": "npm",
+                    "groups": ["core"],
                     "options": {
                         "provenance": true,
                         "packages": [
@@ -292,6 +293,7 @@
                     "id": "github-release",
                     "adapter": "github-release",
                     "order": 2,
+                    "groups": ["core"],
                     "options": {
                         "assets": ["apps/cli/dist/bundle/hatsu.mjs"],
                         "generateNotes": true
@@ -306,7 +308,7 @@
             "cli": {
                 "source": "github-release",
                 "version": "0.1.0",
-                "integrity": "sha256-ihmKswZpSMzmO5s7w3j0lSFXVkhDcO3wKGGhxZoR8Ao="
+                "integrity": "sha256-3DElw8+9xrCWbgdNhW2XYuyC9t8i+h1LFy1/eBz3y4w="
             },
             "workflows": {
                 "releasePr": ".github/workflows/release-pr.yaml",

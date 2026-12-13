@@ -48,7 +48,7 @@ export async function runPostVerifyCommand(
         const config = lock.config;
         const { line, channel, tag } = resolveLine(config, options);
         const runner = new NodeCommandRunner();
-        const publishers = publishersFor(config, runner);
+        const publishers = publishersFor(config, runner, line);
         if (publishers.length === 0) throw new Error("no publishers are configured");
         const context: PublishContext = {
             config,

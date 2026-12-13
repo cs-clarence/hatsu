@@ -327,7 +327,7 @@ ${hatsuStep()}      - name: Configure git identity
           GITHUB_TOKEN: ${gh("github.token")}
         run: |
           args=(--version "$VERSION" --line "$LINE" --out-dir "$RUNNER_TEMP/hatsu")
-          if [ -n "\${INPUT_CHANNEL:-}" ]; then args+=(--channel "$INPUT_CHANNEL"); fi
+          if [ "\${INPUT_MODE:-auto}" != explicit ] && [ -n "\${INPUT_CHANNEL:-}" ]; then args+=(--channel "$INPUT_CHANNEL"); fi
           node "$RUNNER_TEMP/hatsu.mjs" prepare "\${args[@]}"
       - name: Hand over the release data
         uses: ${pins.uploadArtifact}
@@ -763,7 +763,7 @@ jobs:
       - name: Check out the tag
         uses: ${pins.checkout}
         with:
-          ref: ${gh("needs.guard.outputs.tag")}
+          ref: ${gh("github.sha")}
           fetch-depth: 0
           persist-credentials: false
       - name: Set up the workspace
@@ -777,7 +777,7 @@ ${hatsuStep()}${
     }      - name: Verify the tag
         env:
           GH_TOKEN: ${gh("github.token")}
-        run: node "$RUNNER_TEMP/hatsu.mjs" verify --tag "$TAG"
+        run: node "$RUNNER_TEMP/hatsu.mjs" verify --tag "$TAG" --version "$VERSION" --line "$LINE"
       - name: Build the release artifacts
         run: node "$RUNNER_TEMP/hatsu.mjs" build --version "$VERSION" --line "$LINE" --out "$RUNNER_TEMP/artifacts"
       - name: Hand over the artifacts
@@ -803,7 +803,7 @@ ${hatsuStep()}${
       - name: Check out the tag
         uses: ${pins.checkout}
         with:
-          ref: ${gh("needs.guard.outputs.tag")}
+          ref: ${gh("github.sha")}
           fetch-depth: 0
           persist-credentials: false
       - name: Set up the workspace
@@ -989,6 +989,7 @@ function commitsWorkflow(config: ReleaseConfig, pins: ActionPins): string | null
     const node = config.ci?.node ?? "26";
     const titleStep = checkPrTitle
         ? `      - name: Verify pull request title
+        if: github.event_name == 'pull_request'
         env:
           PR_TITLE: ${gh("github.event.pull_request.title")}
         run: node "$RUNNER_TEMP/hatsu.mjs" commit verify --message "$PR_TITLE"
@@ -996,6 +997,7 @@ function commitsWorkflow(config: ReleaseConfig, pins: ActionPins): string | null
         : "";
     const commitsStep = checkCommits
         ? `      - name: Verify pull request commits
+        if: github.event_name == 'pull_request'
         env:
           BASE_SHA: ${gh("github.event.pull_request.base.sha")}
           HEAD_SHA: ${gh("github.event.pull_request.head.sha")}
@@ -1009,12 +1011,13 @@ function commitsWorkflow(config: ReleaseConfig, pins: ActionPins): string | null
 # \`hatsu.config.lock.json\`. Runs with read-only permissions and installs no repository code.
 name: Commits
 on:
+  merge_group:
   pull_request:
     types: [opened, edited, synchronize, reopened]
 permissions: {}
 concurrency:
-  group: hatsu-commits-${gh("github.event.pull_request.number")}
-  cancel-in-progress: true
+  group: hatsu-commits-${gh("github.event.pull_request.number || github.ref")}
+  cancel-in-progress: ${gh("github.event_name != 'merge_group'")}
 jobs:
   verify:
     runs-on: ubuntu-latest

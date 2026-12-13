@@ -119,7 +119,7 @@ export default defineConfig(githubActions(), {
         node: "26",
         cli: {
             version: "0.1.0",
-            integrity: "sha256-ihmKswZpSMzmO5s7w3j0lSFXVkhDcO3wKGGhxZoR8Ao=",
+            integrity: "sha256-3DElw8+9xrCWbgdNhW2XYuyC9t8i+h1LFy1/eBz3y4w=",
         },
     },
     publish: {
@@ -137,6 +137,7 @@ export default defineConfig(githubActions(), {
             {
                 id: "npm",
                 adapter: "npm",
+                groups: ["core"],
                 options: {
                     provenance: true,
                     packages: [
@@ -165,6 +166,7 @@ export default defineConfig(githubActions(), {
                 id: "github-release",
                 adapter: "github-release",
                 order: 2,
+                groups: ["core"],
                 options: {
                     assets: ["apps/cli/dist/bundle/hatsu.mjs"],
                     generateNotes: true,

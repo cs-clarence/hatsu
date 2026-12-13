@@ -184,6 +184,8 @@ export function buildProgram(): Command {
         .description("Verify a release tag, its ancestry, versions, checks, and regressions")
         .requiredOption("--tag <tag>", "release tag")
         .option("--sha <sha>", "commit to verify (defaults to HEAD)")
+        .option("--version <version>", "expected release version")
+        .option("--line <line>", "expected driver line")
         .action(async (options) => {
             await runVerifyCommand(program, options);
         });
@@ -192,8 +194,10 @@ export function buildProgram(): Command {
         .command("guard")
         .description("Verify a release tag before publishing")
         .argument("<tag>", "release tag")
-        .action(async (tag) => {
-            await runVerifyCommand(program, { tag });
+        .option("--version <version>", "expected release version")
+        .option("--line <line>", "expected driver line")
+        .action(async (tag, options) => {
+            await runVerifyCommand(program, { tag, ...options });
         });
 
     program

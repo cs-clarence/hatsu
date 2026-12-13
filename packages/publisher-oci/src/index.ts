@@ -453,6 +453,7 @@ export class OciPublisher implements Publisher {
                     published[image.name] = { digest: current };
                     continue;
                 }
+                const source = `${this.options.registry}/${image.name}@${resource.digest}`;
                 await this.run([
                     "docker",
                     "buildx",
@@ -460,7 +461,7 @@ export class OciPublisher implements Publisher {
                     "create",
                     "--tag",
                     target,
-                    resource.reference,
+                    source,
                 ]);
                 published[image.name] = { digest: resource.digest };
             }

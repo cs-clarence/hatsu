@@ -68,7 +68,7 @@ export async function runSmokeCommand(
             dryRun: true,
         };
         const staged = await readStaged(artifacts);
-        const publishers = publishersFor(config, runner);
+        const publishers = publishersFor(config, runner, line);
         const checked: string[] = [];
         for (const publisher of publishers) {
             if (!publisher.capabilities.smoke || !publisher.smoke) continue;

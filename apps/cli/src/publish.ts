@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { CiArtifactStore, DirArtifactStore } from "@hatsu-js/artifact-store";
 import { Git } from "@hatsu-js/adapters-git";
 import { NodeCommandRunner } from "@hatsu-js/command-runner";
 import { LOCK_FILE, readLock } from "@hatsu-js/config";
@@ -42,6 +43,7 @@ async function manifestProblems(
     artifacts: string,
     version: string,
     line: string,
+    storeId: string,
 ): Promise<Problems> {
     try {
         const raw = JSON.parse(
@@ -51,8 +53,24 @@ async function manifestProblems(
         if (raw.version !== version)
             problems.push(`artifact manifest is for ${String(raw.version)}`);
         if (raw.line !== line) problems.push(`artifact manifest is for line ${String(raw.line)}`);
+        if (typeof raw.digest !== "string" || raw.digest.length === 0) {
+            problems.push("artifact manifest has no digest");
+        }
         if (!Array.isArray(raw.files) || raw.files.length === 0) {
             problems.push("artifact manifest has no files");
+        }
+        if (problems.length > 0) return problems;
+        const store =
+            storeId === "dir" ? new DirArtifactStore(artifacts) : new CiArtifactStore(artifacts);
+        try {
+            await store.get({
+                digest: raw.digest as string,
+                files: (raw.files as unknown[]).filter(
+                    (file): file is string => typeof file === "string",
+                ),
+            });
+        } catch (error) {
+            problems.push(error instanceof Error ? error.message : String(error));
         }
         return problems;
     } catch {
@@ -98,7 +116,7 @@ export async function previousReleaseProblems(
     const driver = config.versioning.groups[line];
     if (!driver) return problems;
     const since = config.publish.checks?.since;
-    const previous = lineTags(driver, await new Git(runner).tags())
+    const previous = lineTags(driver, await new Git(runner).tags(), line)
         .map((entry) => entry.version)
         .filter(isStable)
         .filter((candidate) => !since || compareSemver(candidate, since) >= 0)
@@ -107,7 +125,7 @@ export async function previousReleaseProblems(
         .sort((left, right) => compareSemver(right, left))[0];
     if (!previous) return problems;
 
-    const publishers = publishersFor(config, runner);
+    const publishers = publishersFor(config, runner, line);
     if (publishers.length === 0) return problems;
     const releaseProblems: string[] = [];
     for (const publisher of publishers) {
@@ -201,7 +219,14 @@ export async function runPublishCommand(
         const { line, channel, tag } = resolveLine(config, options);
         const artifacts = path.resolve(root, options.artifacts);
         const runner = new NodeCommandRunner();
-        problems.push(...(await manifestProblems(artifacts, options.version, line)));
+        problems.push(
+            ...(await manifestProblems(
+                artifacts,
+                options.version,
+                line,
+                config.publish?.artifacts?.store ?? "ci",
+            )),
+        );
         problems.push(
             ...(await previousReleaseProblems(config, line, options.version, channel, runner)),
         );
@@ -224,7 +249,7 @@ export async function runPublishCommand(
             return;
         }
 
-        const all = publishersFor(config, runner);
+        const all = publishersFor(config, runner, line);
         const selected = options.publisher
             ? all.filter((publisher) => publisher.id === options.publisher)
             : all;

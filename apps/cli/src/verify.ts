@@ -19,6 +19,8 @@ import { driverNames, groupsForLine, lineTags } from "./lines.ts";
 export interface VerifyCommandOptions {
     readonly tag: string;
     readonly sha?: string;
+    readonly version?: string;
+    readonly line?: string;
 }
 
 interface ReleaseLine {
@@ -31,7 +33,7 @@ function findLine(config: ReleaseConfig, tag: string): ReleaseLine {
     for (const line of driverNames(config)) {
         const group = config.versioning.groups[line];
         if (!group) continue;
-        const matches = lineTags(group, [tag]);
+        const matches = lineTags(group, [tag], line);
         if (matches.length === 0) continue;
         if (found) throw new Error(`tag ${tag} matches more than one driver line`);
         found = { line, version: matches[0]!.version };
@@ -53,6 +55,16 @@ export async function runVerifyCommand(
         const git = new Git(runner);
 
         const { line, version } = findLine(config, options.tag);
+        if (options.version && options.version !== version) {
+            problems.push(
+                `requested version ${options.version} does not match tag ${options.tag} (${version})`,
+            );
+        }
+        if (options.line && options.line !== line) {
+            problems.push(
+                `requested line ${options.line} does not match tag ${options.tag} (${line})`,
+            );
+        }
         const expected = tagName(config, line, version);
         if (expected !== options.tag) {
             problems.push(`tag ${options.tag} is not ${expected} for ${line} ${version}`);

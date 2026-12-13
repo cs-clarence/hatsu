@@ -195,6 +195,7 @@ export const publisherSchema = z.strictObject({
     id: z.string().min(1),
     adapter: z.string().min(1),
     order: z.number().int().positive().optional(),
+    groups: z.array(z.string().min(1)).min(1).optional(),
     build: z.array(z.string().min(1)).min(1).optional(),
     options: z.record(z.string(), z.unknown()).optional(),
 });

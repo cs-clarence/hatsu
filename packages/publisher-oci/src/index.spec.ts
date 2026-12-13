@@ -249,7 +249,7 @@ describe("OciPublisher", () => {
         ]);
         const creates = runner.calls.filter((call) => call.join(" ").includes(" create "));
         expect(creates).toHaveLength(2);
-        expect(creates[0]).toContain("ghcr.io/acme/widget:sha-abc123");
+        expect(creates[0]).toContain("ghcr.io/acme/widget@sha256:aaa");
     });
 
     it("fails when no staged reference exists", async () => {
