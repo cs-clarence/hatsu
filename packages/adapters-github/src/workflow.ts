@@ -358,10 +358,10 @@ ${dynamicMatrix()}    concurrency:
           else
             echo "skip=true" >> "$GITHUB_OUTPUT"
           fi
-      - name: Check out the base commit
+      - name: Check out the workflow commit
         uses: ${pins.checkout}
         with:
-          ref: ${gh("inputs.base || github.sha")}
+          ref: ${gh("github.sha")}
           fetch-depth: 0
           persist-credentials: false
 ${hatsuStep()}      - name: Validate the release data
@@ -397,10 +397,10 @@ ${dynamicMatrix()}    concurrency:
           else
             echo "skip=true" >> "$GITHUB_OUTPUT"
           fi
-      - name: Check out the base commit
+      - name: Check out the workflow commit
         uses: ${pins.checkout}
         with:
-          ref: ${gh("inputs.base || github.sha")}
+          ref: ${gh("github.sha")}
           fetch-depth: 0
           persist-credentials: false
 ${hatsuStep()}      - name: Validate the release data
@@ -717,7 +717,7 @@ on:
         required: true
 permissions: {}
 concurrency:
-  group: hatsu-publish-${gh("inputs.tag")}
+  group: hatsu-publish-${gh("inputs.line")}
   cancel-in-progress: false
 jobs:
   guard:

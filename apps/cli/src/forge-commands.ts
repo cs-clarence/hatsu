@@ -258,6 +258,16 @@ export async function runPrSyncCommand(program: Command): Promise<void> {
                 continue;
             }
             if (action.action === "close") {
+                const pull = pulls.find((entry) => entry.id === action.pullId);
+                const retry = actions.find(
+                    (candidate) =>
+                        candidate.action === "redispatch" &&
+                        candidate.pullId === action.pullId &&
+                        candidate.markerName,
+                );
+                if (pull && retry?.markerName) {
+                    await forge.writeMarker(pull.id, retry.markerName, pull.headSha, { dryRun });
+                }
                 await forge.closePull(action.pullId!, action.reason, { dryRun });
                 continue;
             }
@@ -285,7 +295,11 @@ export async function runPrSyncCommand(program: Command): Promise<void> {
                     process.exitCode = 1;
                     continue;
                 }
-                if (pull && action.markerName) {
+                const alreadyMarked = actions.some(
+                    (candidate) =>
+                        candidate.action === "close" && candidate.pullId === action.pullId,
+                );
+                if (pull && action.markerName && !alreadyMarked) {
                     await forge.writeMarker(pull.id, action.markerName, pull.headSha, { dryRun });
                 }
                 if (!workflow) throw new Error("ci.workflows.releasePr is required for PR sync");
