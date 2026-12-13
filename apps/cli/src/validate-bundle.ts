@@ -53,15 +53,28 @@ export async function runValidateBundleCommand(
             problems.push("body hash does not match the envelope");
         }
         if (options.parent) {
-            const rev = await new NodeCommandRunner().run(
-                ["git", "rev-parse", `${options.parent}^{commit}`],
-                { cwd: root },
-            );
-            const expectedParent = rev.code === 0 ? rev.stdout.trim() : options.parent;
-            if (envelope.parent !== expectedParent) {
-                problems.push(
-                    `envelope parent ${envelope.parent} does not match expected base ${expectedParent}`,
+            const runner = new NodeCommandRunner();
+            const rev = await runner.run(["git", "rev-parse", `${options.parent}^{commit}`], {
+                cwd: root,
+            });
+            if (rev.code !== 0) {
+                problems.push(`expected base ${options.parent} could not be resolved`);
+            } else {
+                const expectedParent = rev.stdout.trim();
+                if (envelope.parent !== expectedParent) {
+                    problems.push(
+                        `envelope parent ${envelope.parent} does not match expected base ${expectedParent}`,
+                    );
+                }
+                const ancestor = await runner.run(
+                    ["git", "merge-base", "--is-ancestor", expectedParent, "HEAD"],
+                    { cwd: root },
                 );
+                if (ancestor.code !== 0) {
+                    problems.push(
+                        `expected base ${expectedParent} is not an ancestor of ${lock.config.repository.baseBranch}`,
+                    );
+                }
             }
         }
 
