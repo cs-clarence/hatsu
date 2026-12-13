@@ -33,7 +33,7 @@ export interface VersionEngine {
         ctx: EngineContext,
         range: ChangelogRange,
         scope?: readonly string[],
-        options?: { readonly bodyTemplate?: string },
+        options?: { readonly bodyTemplate?: string; readonly skipTags?: readonly string[] },
     ): Promise<string>;
     verifyMessage?(ctx: EngineContext, message: string): Promise<string[]>;
     bump?(ctx: EngineContext, version: string): Promise<{ commit: string }>;

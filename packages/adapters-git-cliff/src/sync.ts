@@ -77,17 +77,11 @@ export function renderCliffChangelogBlock(): string {
 export function renderGitHubPrNotesTemplate(config: ReleaseConfig, branch: string): string {
     const repoUrl = `https://github.com/${config.repository.owner}/${config.repository.name}`;
     return [
-        "{% if version %}\\",
-        `## [{{ version }}](${repoUrl}/compare/{% if previous.version %}{{ previous.version }}{% else %}{{ version }}{% endif %}..${branch}) - {{ timestamp | date(format="%Y-%m-%d") }}`,
-        "{% else %}\\",
-        "## [unreleased]",
-        "{% endif %}\\",
+        `{% if version %}## [{{ version }}](${repoUrl}/compare/{% if previous.version %}{{ previous.version }}{% else %}{{ version }}{% endif %}..${branch}) - {{ timestamp | date(format="%Y-%m-%d") }}{% else %}## [unreleased]{% endif %}`,
         '{% for group, commits in commits | group_by(attribute="group") %}',
         "#### {{ group }}",
-        "{% for commit in commits %}\\",
-        `- {% if commit.scope %}(**{{ commit.scope }}**) {% endif %}{% if commit.breaking %}[**breaking**] {% endif %}{{ commit.message }} - ([{{ commit.id | truncate(length=7, end="") }}](${repoUrl}/commit/{{ commit.id }})) - {% if commit.remote.username %}[@{{ commit.remote.username }}](https://github.com/{{ commit.remote.username }}){% else %}{{ commit.author.name }}{% endif %}`,
-        "{% endfor %}\\",
-        "{% endfor %}",
+        `{% for commit in commits %}- {% if commit.scope %}(**{{ commit.scope }}**) {% endif %}{% if commit.breaking %}[**breaking**] {% endif %}{{ commit.message }} - ([{{ commit.id | truncate(length=7, end="") }}](${repoUrl}/commit/{{ commit.id }})) - {% if commit.remote.username %}[@{{ commit.remote.username }}](https://github.com/{{ commit.remote.username }}){% else %}{{ commit.author.name }}{% endif %}`,
+        "{% endfor %}{% endfor %}",
     ].join("\n");
 }
 

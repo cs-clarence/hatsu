@@ -1,6 +1,7 @@
 export * from "./abandonment.ts";
 export * from "./bundle.ts";
 export * from "./bump-shape.ts";
+export * from "./changelog-range.ts";
 export * from "./channels.ts";
 export * from "./ci-verdict.ts";
 export * from "./commits.ts";

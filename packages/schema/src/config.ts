@@ -96,6 +96,7 @@ const versionGroupBase = {
             path: z.string().min(1),
             also: z.array(z.string()).optional(),
             scope: z.array(z.string().min(1)).optional(),
+            rollup: z.boolean().optional(),
         })
         .optional(),
     check: z.array(z.string()).optional(),

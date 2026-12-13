@@ -8,8 +8,8 @@ import { LOCK_FILE, readLock } from "@hatsu-js/config";
 import {
     channelOf,
     channelProblems,
-    changelogRange,
     compareSemver,
+    planChangelogRange,
     type Problems,
 } from "@hatsu-js/core";
 import { BuiltinManifestSync } from "@hatsu-js/manifest-sync";
@@ -105,7 +105,16 @@ export async function runPrepareCommand(
         for (const group of groups) {
             changed.push(...(await manifests.write(group, options.version)));
             if (!group.changelog) continue;
-            const range = changelogRange(options.version, lineTagList);
+            const range = planChangelogRange({
+                version: options.version,
+                channel,
+                channels: lock.config.channels,
+                tags: lineTagList,
+                rollup: group.changelog.rollup,
+            });
+            const skipTags = range.skipVersions.map((version) =>
+                tagName(lock.config, line, version),
+            );
             if (!previousVersion && range.from) previousVersion = range.from;
             let content: string;
             try {
@@ -113,6 +122,7 @@ export async function runPrepareCommand(
                     { config: lock.config, line, cwd: root },
                     range,
                     group.changelog.scope,
+                    { skipTags },
                 );
             } catch (error) {
                 problems.push(
@@ -128,7 +138,10 @@ export async function runPrepareCommand(
                         { config: lock.config, line, cwd: root },
                         range,
                         group.changelog.scope,
-                        { bodyTemplate: renderGitHubPrNotesTemplate(lock.config, branch) },
+                        {
+                            bodyTemplate: renderGitHubPrNotesTemplate(lock.config, branch),
+                            skipTags,
+                        },
                     );
                 } catch {
                     prNotes = content;

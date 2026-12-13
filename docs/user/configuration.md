@@ -157,12 +157,12 @@ The full versioning model is in [design/versioning.md](../design/versioning.md).
 Set `changelog.path` to the file Hatsu writes. `also` lists extra paths that receive the same content. `scope` limits the changelog to paths.
 
 ```ts
-changelog: { path: "CHANGELOG.md", also: ["docs/CHANGELOG.md"], scope: ["packages/**"] },
+changelog: { path: "CHANGELOG.md", also: ["docs/CHANGELOG.md"], scope: ["packages/**"], rollup: true },
 ```
 
 git-cliff filters the changelog by `scope`. When a group has no `scope`, Hatsu derives it from the group's file directories.
 
-The changelog range starts at the last matching tag. Hatsu passes the pending version to git-cliff, so the section carries that version and date. The tag workflow creates the tag after the release PR merges.
+By default (`rollup: true`), the changelog starts at the newest tag with a channel rank `>=` the target channel and rolls up any lower-ranked pre-release tags into one section (for example, a `stable` release rolls up all intermediate `alpha`/`beta`/`rc` tags since the previous stable into one `## [v0.2.0]` section). Set `rollup: false` to start at the immediately preceding tag without rolling up. The tag workflow creates the tag after the release PR merges.
 
 ## Configure the release PR
 

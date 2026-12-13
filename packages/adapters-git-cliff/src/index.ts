@@ -182,7 +182,7 @@ export class GitCliffEngine implements VersionEngine {
         ctx: EngineContext,
         range: ChangelogRange,
         scope?: readonly string[],
-        options?: { readonly bodyTemplate?: string },
+        options?: { readonly bodyTemplate?: string; readonly skipTags?: readonly string[] },
     ): Promise<string> {
         const args = [
             "git-cliff",
@@ -192,6 +192,12 @@ export class GitCliffEngine implements VersionEngine {
             tagPattern(ctx),
             ...configArgs(ctx),
         ];
+        if (options?.skipTags && options.skipTags.length > 0) {
+            args.push(
+                "--skip-tags",
+                `^(?:${options.skipTags.map((tag) => escapeRegex(tag)).join("|")})$`,
+            );
+        }
         if (options?.bodyTemplate) {
             args.push("--body", options.bodyTemplate);
         } else {
