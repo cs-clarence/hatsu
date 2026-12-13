@@ -131,4 +131,48 @@ describe("BuiltinManifestSync", () => {
 
         await expect(sync.write(lock, "1.0.0")).rejects.toThrow("command runner");
     });
+
+    it("reads and writes nested manifest fields via dotted field paths", async () => {
+        const system = await systemAt();
+        await system.fs.writeStringToFile(
+            "Cargo.toml",
+            '[package]\nname = "widget"\nversion = "0.1.0"\n',
+        );
+        await system.fs.writeStringToFile(
+            "pyproject.toml",
+            '[project]\nname = "widget"\nversion = "0.1.0"\n',
+        );
+        const sync = new BuiltinManifestSync({ system });
+        const group = groupOf([
+            { path: "Cargo.toml", kind: "manifest", field: "package.version" },
+            { path: "pyproject.toml", kind: "manifest", field: "project.version" },
+        ]);
+
+        expect(await sync.read([group])).toEqual({
+            "Cargo.toml": "0.1.0",
+            "pyproject.toml": "0.1.0",
+        });
+        expect(await sync.write(group, "0.2.0")).toEqual(["Cargo.toml", "pyproject.toml"]);
+        expect(await sync.read([group])).toEqual({
+            "Cargo.toml": "0.2.0",
+            "pyproject.toml": "0.2.0",
+        });
+    });
+
+    it("rejects invalid or missing nested manifest field paths", async () => {
+        const system = await systemAt();
+        await system.fs.writeStringToFile("Cargo.toml", '[package]\nname = "widget"\n');
+        const sync = new BuiltinManifestSync({ system });
+
+        await expect(
+            sync.read([
+                groupOf([{ path: "Cargo.toml", kind: "manifest", field: "package.version" }]),
+            ]),
+        ).rejects.toThrow("no string package.version");
+        await expect(
+            sync.read([
+                groupOf([{ path: "Cargo.toml", kind: "manifest", field: "__proto__.version" }]),
+            ]),
+        ).rejects.toThrow("invalid manifest field path");
+    });
 });

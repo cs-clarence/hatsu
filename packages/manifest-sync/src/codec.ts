@@ -47,20 +47,52 @@ function serializeManifest(filePath: string, value: Record<string, unknown>): st
     }
 }
 
-export function readManifestVersion(filePath: string, content: string): string {
-    const parsed = parseManifest(filePath, content);
-    if (typeof parsed.version !== "string") {
-        throw new ManifestSyncError(`${filePath} has no string version field`);
+const FORBIDDEN_SEGMENTS = new Set(["__proto__", "constructor", "prototype"]);
+
+function resolveParent(
+    filePath: string,
+    root: Record<string, unknown>,
+    field: string,
+): { parent: Record<string, unknown>; key: string } {
+    const segments = field.split(".");
+    if (segments.some((segment) => segment.length === 0 || FORBIDDEN_SEGMENTS.has(segment))) {
+        throw new ManifestSyncError(`${filePath}: invalid manifest field path "${field}"`);
     }
-    return parsed.version;
+    let current: Record<string, unknown> = root;
+    for (let i = 0; i < segments.length - 1; i += 1) {
+        const segment = segments[i]!;
+        const next = current[segment];
+        if (typeof next !== "object" || next === null || Array.isArray(next)) {
+            throw new ManifestSyncError(
+                `${filePath} has no object at "${segments.slice(0, i + 1).join(".")}"`,
+            );
+        }
+        current = next as Record<string, unknown>;
+    }
+    return { parent: current, key: segments.at(-1)! };
 }
 
-export function writeManifestVersion(filePath: string, content: string, version: string): string {
+export function readManifestVersion(filePath: string, content: string, field = "version"): string {
     const parsed = parseManifest(filePath, content);
-    if (typeof parsed.version !== "string") {
-        throw new ManifestSyncError(`${filePath} has no string version field`);
+    const { parent, key } = resolveParent(filePath, parsed, field);
+    if (typeof parent[key] !== "string") {
+        throw new ManifestSyncError(`${filePath} has no string ${field} field`);
     }
-    parsed.version = version;
+    return parent[key];
+}
+
+export function writeManifestVersion(
+    filePath: string,
+    content: string,
+    version: string,
+    field = "version",
+): string {
+    const parsed = parseManifest(filePath, content);
+    const { parent, key } = resolveParent(filePath, parsed, field);
+    if (typeof parent[key] !== "string") {
+        throw new ManifestSyncError(`${filePath} has no string ${field} field`);
+    }
+    parent[key] = version;
     return serializeManifest(filePath, parsed);
 }
 

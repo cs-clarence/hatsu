@@ -65,7 +65,11 @@ export const engineSchema = z.strictObject({
 });
 
 export const versionFileSchema = z.discriminatedUnion("kind", [
-    z.strictObject({ path: z.string().min(1), kind: z.literal("manifest") }),
+    z.strictObject({
+        path: z.string().min(1),
+        kind: z.literal("manifest"),
+        field: z.string().min(1).optional(),
+    }),
     z.strictObject({
         path: z.string().min(1),
         kind: z.literal("lockfile"),

@@ -26,13 +26,13 @@ async function readIfExists(system: System, path: string): Promise<string | null
 
 function applyNext(file: WritableFile, content: string, version: string): string {
     return file.kind === "manifest"
-        ? writeManifestVersion(file.path, content, version)
+        ? writeManifestVersion(file.path, content, version, file.field)
         : writePatternVersion(file, content, version);
 }
 
 function readCurrent(file: WritableFile, content: string): string {
     return file.kind === "manifest"
-        ? readManifestVersion(file.path, content)
+        ? readManifestVersion(file.path, content, file.field)
         : readPatternVersion(file, content);
 }
 

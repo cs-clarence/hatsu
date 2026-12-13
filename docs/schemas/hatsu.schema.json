@@ -252,6 +252,10 @@
                                                         "kind": {
                                                             "type": "string",
                                                             "const": "manifest"
+                                                        },
+                                                        "field": {
+                                                            "type": "string",
+                                                            "minLength": 1
                                                         }
                                                     },
                                                     "required": ["path", "kind"],
@@ -456,6 +460,10 @@
                                                         "kind": {
                                                             "type": "string",
                                                             "const": "manifest"
+                                                        },
+                                                        "field": {
+                                                            "type": "string",
+                                                            "minLength": 1
                                                         }
                                                     },
                                                     "required": ["path", "kind"],
