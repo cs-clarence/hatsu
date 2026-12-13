@@ -184,7 +184,18 @@
                                     "type": "boolean"
                                 },
                                 "tag": {
-                                    "type": ["string", "null"]
+                                    "anyOf": [
+                                        {
+                                            "type": "string"
+                                        },
+                                        {
+                                            "type": "boolean",
+                                            "const": false
+                                        },
+                                        {
+                                            "type": "null"
+                                        }
+                                    ]
                                 },
                                 "tags": {
                                     "type": "array",
@@ -563,7 +574,15 @@
                                         "not": {}
                                     },
                                     "tag": {
-                                        "type": "null"
+                                        "anyOf": [
+                                            {
+                                                "type": "boolean",
+                                                "const": false
+                                            },
+                                            {
+                                                "type": "null"
+                                            }
+                                        ]
                                     }
                                 },
                                 "required": ["files", "role", "follows"],

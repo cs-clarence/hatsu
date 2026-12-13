@@ -6,7 +6,10 @@ export type ReleaseKind = z.infer<typeof releaseKindSchema>;
 export const targetSchema = z
     .object({
         exact: z.boolean().default(true),
-        tag: z.string().nullable().optional(),
+        tag: z
+            .union([z.string(), z.literal(false), z.null()])
+            .transform((value): string | null => (value === false ? null : value))
+            .optional(),
         tags: z.array(z.string().min(1)).optional(),
     })
     .catchall(z.unknown());
@@ -124,7 +127,10 @@ const followerGroupSchema = z.strictObject({
     follows: z.string().min(1),
     versionSource: z.never().optional(),
     trigger: z.never().optional(),
-    tag: z.null().optional(),
+    tag: z
+        .union([z.literal(false), z.null()])
+        .transform((): null => null)
+        .optional(),
 });
 
 export const versionGroupSchema = z.preprocess(

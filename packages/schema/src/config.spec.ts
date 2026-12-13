@@ -228,5 +228,8 @@ describe("config schema", () => {
         expect(channelSchema.parse({ ...base, name: "rc", preRelease: "-rc.N" }).preRelease).toBe(
             "-rc.N",
         );
+        expect(
+            channelSchema.parse({ ...base, targets: { npm: { tag: false } } }).targets.npm?.tag,
+        ).toBeNull();
     });
 });
