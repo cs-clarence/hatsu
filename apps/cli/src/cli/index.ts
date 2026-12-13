@@ -218,6 +218,7 @@ export function buildProgram(): Command {
         .option("--line <line>", "driver line")
         .option("--tag <tag>", "release tag")
         .requiredOption("--artifacts <dir>", "artifact directory")
+        .option("--expected-digest <digest>", "expected artifact manifest digest from build")
         .action(async (options) => {
             await runStageCommand(program, options);
         });
@@ -241,6 +242,7 @@ export function buildProgram(): Command {
         .option("--tag <tag>", "release tag")
         .requiredOption("--artifacts <dir>", "artifact directory")
         .option("--publisher <id>", "publish only this publisher")
+        .option("--expected-digest <digest>", "expected artifact manifest digest from build")
         .action(async (options) => {
             await runPublishCommand(program, options);
         });
@@ -271,6 +273,7 @@ export function buildProgram(): Command {
         .requiredOption("--bundle <file>", "git bundle")
         .requiredOption("--envelope <file>", "hatsu.bundle.json")
         .option("--body <file>", "PR body")
+        .option("--parent <sha>", "expected base commit SHA or ref")
         .action(async (options) => {
             await runValidateBundleCommand(program, options);
         });

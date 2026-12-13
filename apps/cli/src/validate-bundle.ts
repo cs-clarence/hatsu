@@ -11,6 +11,7 @@ export interface ValidateBundleOptions {
     readonly bundle: string;
     readonly envelope: string;
     readonly body?: string;
+    readonly parent?: string;
 }
 
 function messagePattern(template: string, version: string): RegExp {
@@ -50,6 +51,18 @@ export async function runValidateBundleCommand(
         }
         if (options.body && (await sha256File(options.body)) !== envelope.bodySha256) {
             problems.push("body hash does not match the envelope");
+        }
+        if (options.parent) {
+            const rev = await new NodeCommandRunner().run(
+                ["git", "rev-parse", `${options.parent}^{commit}`],
+                { cwd: root },
+            );
+            const expectedParent = rev.code === 0 ? rev.stdout.trim() : options.parent;
+            if (envelope.parent !== expectedParent) {
+                problems.push(
+                    `envelope parent ${envelope.parent} does not match expected base ${expectedParent}`,
+                );
+            }
         }
 
         const driver = lock.config.versioning.groups[envelope.line];

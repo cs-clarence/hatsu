@@ -28,6 +28,7 @@ export interface PublishCommandOptions {
     readonly tag?: string;
     readonly artifacts: string;
     readonly publisher?: string;
+    readonly expectedDigest?: string;
 }
 
 interface ArtifactManifest {
@@ -44,6 +45,7 @@ async function manifestProblems(
     version: string,
     line: string,
     storeId: string,
+    expectedDigest?: string,
 ): Promise<Problems> {
     try {
         const raw = JSON.parse(
@@ -55,11 +57,18 @@ async function manifestProblems(
         if (raw.line !== line) problems.push(`artifact manifest is for line ${String(raw.line)}`);
         if (typeof raw.digest !== "string" || raw.digest.length === 0) {
             problems.push("artifact manifest has no digest");
+        } else if (expectedDigest && raw.digest !== expectedDigest) {
+            problems.push(
+                `artifact manifest digest ${raw.digest} does not match expected ${expectedDigest}`,
+            );
         }
-        if (!Array.isArray(raw.files) || raw.files.length === 0) {
+        if (!Array.isArray(raw.files)) {
+            problems.push("artifact manifest has no files");
+        } else if (raw.files.length === 0 && raw.digest !== "sha256:empty") {
             problems.push("artifact manifest has no files");
         }
         if (problems.length > 0) return problems;
+        if ((raw.files as unknown[]).length === 0 && raw.digest === "sha256:empty") return [];
         const store =
             storeId === "dir" ? new DirArtifactStore(artifacts) : new CiArtifactStore(artifacts);
         try {
@@ -225,6 +234,7 @@ export async function runPublishCommand(
                 options.version,
                 line,
                 config.publish?.artifacts?.store ?? "ci",
+                options.expectedDigest,
             )),
         );
         problems.push(

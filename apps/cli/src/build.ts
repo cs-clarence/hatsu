@@ -167,9 +167,26 @@ export async function runBuildCommand(
         const files = (await filesIn(out)).filter(
             (file) => file !== "SHA256SUMS" && file !== "hatsu.artifacts.json",
         );
-        if (files.length === 0) throw new Error(`no artifacts were produced in ${out}`);
+        const linePublishers = (config.publish?.publishers ?? []).filter(
+            (publisher) => !publisher.groups || publisher.groups.includes(line),
+        );
+        const allowEmpty =
+            linePublishers.length > 0 &&
+            linePublishers.every((publisher) => {
+                const isGh =
+                    publisher.adapter === "github-release" ||
+                    publisher.adapter === "builtin/github-release";
+                const assets = publisher.options?.assets;
+                return isGh && (!Array.isArray(assets) || assets.length === 0);
+            });
+        if (files.length === 0 && !allowEmpty) {
+            throw new Error(`no artifacts were produced in ${out}`);
+        }
         const store = storeId === "ci" ? new CiArtifactStore(out) : new DirArtifactStore(out);
-        const ref = await store.put(files);
+        const ref =
+            files.length === 0
+                ? { digest: "sha256:empty", files: [] as string[] }
+                : await store.put(files);
         const manifest = {
             version: options.version,
             line,

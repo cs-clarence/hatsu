@@ -16,6 +16,7 @@ export interface StageCommandOptions {
     readonly line?: string;
     readonly tag?: string;
     readonly artifacts: string;
+    readonly expectedDigest?: string;
 }
 
 function resolveLine(
@@ -40,17 +41,27 @@ function resolveLine(
     return { line, channel, tag: options.tag ?? tagName(config, line, options.version) };
 }
 
-async function artifactRef(artifacts: string, storeId: string): Promise<ArtifactRef> {
+async function artifactRef(
+    artifacts: string,
+    storeId: string,
+    expectedDigest?: string,
+): Promise<ArtifactRef> {
     const raw = JSON.parse(
         await readFile(path.join(artifacts, "hatsu.artifacts.json"), "utf8"),
     ) as { digest?: unknown; files?: unknown };
     if (typeof raw.digest !== "string" || !Array.isArray(raw.files)) {
         throw new Error("artifact manifest is missing a digest or file list");
     }
+    if (expectedDigest && raw.digest !== expectedDigest) {
+        throw new Error(
+            `artifact manifest digest ${raw.digest} does not match expected ${expectedDigest}`,
+        );
+    }
     const ref: ArtifactRef = {
         digest: raw.digest,
         files: raw.files.filter((file) => typeof file === "string"),
     };
+    if (ref.files.length === 0 && ref.digest === "sha256:empty") return ref;
     const store =
         storeId === "dir" ? new DirArtifactStore(artifacts) : new CiArtifactStore(artifacts);
     return await store.get(ref);
@@ -87,7 +98,11 @@ export async function runStageCommand(
             artifactsDir: artifacts,
             dryRun: program.getOptionValue("dryRun") === true,
         };
-        const reference = await artifactRef(artifacts, config.publish?.artifacts?.store ?? "ci");
+        const reference = await artifactRef(
+            artifacts,
+            config.publish?.artifacts?.store ?? "ci",
+            options.expectedDigest,
+        );
         const publishers = publishersFor(config, runner, line);
         const staged: Record<string, StagedRef> = {};
         const skipped: string[] = [];
