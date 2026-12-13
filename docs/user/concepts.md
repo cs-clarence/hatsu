@@ -98,7 +98,8 @@ v0 is pre-release. v0 supports:
 - git-cliff as the version and changelog engine
 - Node and Bun repositories
 - the local plan, prepare, validate, guard, verify, build, stage, smoke, publish, post-verify, push, PR, tag, commit verify, and hooks commands
-- the npm and OCI publishers
+- the npm (OIDC Trusted Publishing), OCI, and `github-release` publishers
+- lossless manifest sync across JSON, JSONC, YAML, TOML, and XML (`.xml`, `.csproj`, `.props`, `.targets`, `.nuspec`) with dotted `field` paths
 - generated GitHub Actions workflows (including `commits.yaml`), composite actions, environment setup (`ci setup`), and action SHA pin resolution (`ci update-pins`)
 - the config lock, `cliff.toml` managed-block sync, and drift checks
 
@@ -111,4 +112,4 @@ Not implemented yet:
 - Windows
 - resource limits for files, PR bodies, tags, and artifacts
 
-The release PR, tag, and publish path works today with the built-in npm and OCI publishers. Real-credential rehearsals are still pending.
+The release PR, tag, and publish pipeline is live and self-hosting on `cs-clarence/hatsu` with npm OIDC Trusted Publishing and GitHub Releases; live GHCR OCI rehearsals are still pending.

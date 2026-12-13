@@ -140,11 +140,11 @@ versioning: {
 
 Each group lists the files that carry its version. A file has one of three kinds:
 
-| Kind       | Meaning                                                                   |
-| ---------- | ------------------------------------------------------------------------- |
-| `manifest` | A JSON, JSONC, YAML, or TOML file with a version field.                   |
-| `lockfile` | A generated lockfile. `refresh` is the argv command that regenerates it.  |
-| `pattern`  | A regular expression and replacement for a version line in any text file. |
+| Kind       | Meaning                                                                                                                                                                                              |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `manifest` | A JSON, JSONC, YAML, TOML, or XML (`.xml`, `.csproj`, `.props`, `.targets`, `.nuspec`) file with a version field (optional dotted `field`, default `"version"`, preserving comments and formatting). |
+| `lockfile` | A generated lockfile. `refresh` is the argv command that regenerates it.                                                                                                                             |
+| `pattern`  | A regular expression and replacement for a version line in any text file.                                                                                                                            |
 
 `trigger.from` selects what triggers a release. `paths` releases when a changed path matches `include` and not `exclude`. `manual` releases only when you dispatch an explicit version. The schema also accepts `deps` and `changesets`, but v0 does not implement their trigger logic; use `paths` or `manual`.
 
