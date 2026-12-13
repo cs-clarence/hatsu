@@ -194,7 +194,7 @@ export class GitCliffEngine implements VersionEngine {
         ];
         if (options?.skipTags && options.skipTags.length > 0) {
             args.push(
-                "--skip-tags",
+                "--ignore-tags",
                 `^(?:${options.skipTags.map((tag) => escapeRegex(tag)).join("|")})$`,
             );
         }

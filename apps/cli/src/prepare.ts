@@ -132,6 +132,7 @@ export async function runPrepareCommand(
             }
             const branch = branchName(lock.config, line, options.version);
             let prNotes = content;
+            const previousTag = range.from ? tagName(lock.config, line, range.from) : null;
             if (lock.config.repository.forge === "github") {
                 try {
                     prNotes = await engine.changelog(
@@ -139,7 +140,11 @@ export async function runPrepareCommand(
                         range,
                         group.changelog.scope,
                         {
-                            bodyTemplate: renderGitHubPrNotesTemplate(lock.config, branch),
+                            bodyTemplate: renderGitHubPrNotesTemplate(
+                                lock.config,
+                                branch,
+                                previousTag,
+                            ),
                             skipTags,
                         },
                     );
