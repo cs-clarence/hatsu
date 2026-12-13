@@ -184,7 +184,7 @@
         "@hatsu-js/plugin-api": "workspace:^",
         "@hatsu-js/schema": "workspace:^",
         "@omni-oss/system-interface": "catalog:",
-        "comment-json": "catalog:",
+        "jsonc-parser": "catalog:",
         "smol-toml": "catalog:",
         "yaml": "catalog:",
       },
@@ -318,6 +318,7 @@
     "@typescript/typescript6": "6.0.2",
     "commander": "15.1.0",
     "comment-json": "5.0.0",
+    "jsonc-parser": "3.3.1",
     "oxfmt": "0.82.0",
     "oxlint": "1.97.0",
     "picomatch": "4.0.7",
@@ -625,6 +626,8 @@
     "glob-to-regexp": ["glob-to-regexp@0.4.1", "", {}, "sha512-lkX1HJXwyMcprw/5YUZc2s7DrpAiHB21/V+E1rHUrVNokkvB6bqMzT0VfV6/86ZNabt1k14YOIaT7nDvOX3Iiw=="],
 
     "hyperdyperid": ["hyperdyperid@1.2.0", "", {}, "sha512-Y93lCzHYgGWdrJ66yIktxiaGULYc6oGiABxhcO5AufBeOyoIdZF7bIfLaOrbM0iGIOXQQgxxRrFEnb+Y6w1n4A=="],
+
+    "jsonc-parser": ["jsonc-parser@3.3.1", "", {}, "sha512-HUgH65KyejrUFPvHFPbqOY0rsFip3Bo5wb4ngvdi1EpCYWUQDC5V+Y7mZws+DLkr4M//zQJoanu1SP+87Dv1oQ=="],
 
     "kolorist": ["kolorist@1.8.0", "", {}, "sha512-Y+60/zizpJ3HRH8DCss+q95yr6145JXZo46OTpFvDZWLfRCE4qChOyk1b26nMaNpfHHgxagk9dXT5OP0Tfe+dQ=="],
 

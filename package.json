@@ -55,6 +55,7 @@
         "zod": "4.6.7",
         "@omni-oss/system-interface": "0.2.0",
         "comment-json": "5.0.0",
+        "jsonc-parser": "3.3.1",
         "yaml": "2.9.1",
         "smol-toml": "1.9.1",
         "picomatch": "4.0.7",

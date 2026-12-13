@@ -31,7 +31,7 @@
         "@hatsu-js/plugin-api": "workspace:^",
         "@hatsu-js/schema": "workspace:^",
         "@omni-oss/system-interface": "catalog:",
-        "comment-json": "catalog:",
+        "jsonc-parser": "catalog:",
         "smol-toml": "catalog:",
         "yaml": "catalog:"
     },
