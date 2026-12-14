@@ -113,7 +113,7 @@ export async function runVerifyCommand(
         );
 
         const tags = await git.tags();
-        const lineVersions = lineTags(groups[0]!, tags).map((entry) => `v${entry.version}`);
+        const lineVersions = lineTags(groups[0]!, tags, line).map((entry) => `v${entry.version}`);
         problems.push(...regressionProblems(version, lineVersions, config.channels));
 
         const depCheck = await dependencyGitProblems(config, line, commit, git, manifests);

@@ -83,7 +83,7 @@ export async function runPlanCommand(
         }
         if (group.channels && !group.channels.includes(channel.name)) continue;
 
-        const lineTagList = lineTags(group, tags).sort((left, right) =>
+        const lineTagList = lineTags(group, tags, line).sort((left, right) =>
             compareSemver(left.version, right.version),
         );
         const last = lineTagList.at(-1);
