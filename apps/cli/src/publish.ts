@@ -6,8 +6,11 @@ import { NodeCommandRunner } from "@hatsu-js/command-runner";
 import { LOCK_FILE, readLock } from "@hatsu-js/config";
 import {
     channelOf,
+    ciVerdict,
     compareSemver,
     completeness,
+    isScheduledChannel,
+    isSnapshotChannel,
     isStable,
     ledgerProblems,
     planPublish,
@@ -21,7 +24,7 @@ import type { Channel, ReleaseConfig } from "@hatsu-js/schema";
 import { OptimizedSystem } from "@omni-oss/system-interface";
 import type { Command } from "@commander-js/extra-typings";
 import { dependencyGitProblems, dependencyPublishProblems } from "./dependencies.ts";
-import { tagName } from "./github.ts";
+import { githubForge, tagName } from "./github.ts";
 import { driverNames, lineTags } from "./lines.ts";
 import { publishersFor } from "./publishers.ts";
 
@@ -29,6 +32,7 @@ export interface PublishCommandOptions {
     readonly version: string;
     readonly line?: string;
     readonly tag?: string;
+    readonly channel?: string;
     readonly artifacts: string;
     readonly publisher?: string;
     readonly expectedDigest?: string;
@@ -38,18 +42,30 @@ interface ArtifactManifest {
     readonly version?: unknown;
     readonly line?: unknown;
     readonly tag?: unknown;
+    readonly channel?: unknown;
+    readonly configHash?: unknown;
+    readonly commitSha?: unknown;
+    readonly ephemeral?: unknown;
     readonly store?: unknown;
     readonly digest?: unknown;
     readonly files?: unknown;
 }
 
-async function manifestProblems(
+export interface ManifestCheckResult {
+    readonly problems: Problems;
+    readonly commitSha?: string;
+    readonly ephemeral: boolean;
+}
+
+export async function checkArtifactManifest(
     artifacts: string,
     version: string,
     line: string,
+    channel: Channel,
+    configHash: string,
     storeId: string,
     expectedDigest?: string,
-): Promise<Problems> {
+): Promise<ManifestCheckResult> {
     try {
         const raw = JSON.parse(
             await readFile(path.join(artifacts, "hatsu.artifacts.json"), "utf8"),
@@ -58,6 +74,41 @@ async function manifestProblems(
         if (raw.version !== version)
             problems.push(`artifact manifest is for ${String(raw.version)}`);
         if (raw.line !== line) problems.push(`artifact manifest is for line ${String(raw.line)}`);
+        const scheduled = isScheduledChannel(channel);
+        if (scheduled) {
+            if (raw.channel !== channel.name) {
+                problems.push(
+                    `scheduled artifact manifest must declare channel "${channel.name}" (got ${String(raw.channel)})`,
+                );
+            }
+            if (raw.configHash !== configHash) {
+                problems.push(
+                    "scheduled artifact manifest configHash is missing or does not match hatsu.config.lock.json",
+                );
+            }
+            if (raw.ephemeral !== true) {
+                problems.push("scheduled artifact manifest must set ephemeral: true");
+            }
+        } else {
+            if (raw.channel !== undefined && raw.channel !== channel.name) {
+                problems.push(`artifact manifest is for channel ${String(raw.channel)}`);
+            }
+            if (raw.configHash !== undefined && raw.configHash !== configHash) {
+                problems.push("artifact manifest configHash does not match hatsu.config.lock.json");
+            }
+            if (raw.ephemeral === true) {
+                problems.push(
+                    `ephemeral artifact manifest is not allowed for non-scheduled channel ${channel.name}`,
+                );
+            }
+        }
+        const ephemeral = raw.ephemeral === true;
+        if (
+            (scheduled || ephemeral) &&
+            (typeof raw.commitSha !== "string" || raw.commitSha.length === 0)
+        ) {
+            problems.push("ephemeral artifact manifest is missing commitSha");
+        }
         if (typeof raw.digest !== "string" || raw.digest.length === 0) {
             problems.push("artifact manifest has no digest");
         } else if (expectedDigest && raw.digest !== expectedDigest) {
@@ -70,8 +121,11 @@ async function manifestProblems(
         } else if (raw.files.length === 0 && raw.digest !== "sha256:empty") {
             problems.push("artifact manifest has no files");
         }
-        if (problems.length > 0) return problems;
-        if ((raw.files as unknown[]).length === 0 && raw.digest === "sha256:empty") return [];
+        const commitSha = typeof raw.commitSha === "string" ? raw.commitSha : undefined;
+        if (problems.length > 0) return { problems, commitSha, ephemeral };
+        if ((raw.files as unknown[]).length === 0 && raw.digest === "sha256:empty") {
+            return { problems: [], commitSha, ephemeral };
+        }
         const store =
             storeId === "dir" ? new DirArtifactStore(artifacts) : new CiArtifactStore(artifacts);
         try {
@@ -84,9 +138,12 @@ async function manifestProblems(
         } catch (error) {
             problems.push(error instanceof Error ? error.message : String(error));
         }
-        return problems;
+        return { problems, commitSha, ephemeral };
     } catch {
-        return ["artifact manifest hatsu.artifacts.json is missing or invalid"];
+        return {
+            problems: ["artifact manifest hatsu.artifacts.json is missing or invalid"],
+            ephemeral: false,
+        };
     }
 }
 
@@ -107,6 +164,7 @@ export async function previousReleaseProblems(
     now = new Date(),
 ): Promise<Problems> {
     if (!config.publish?.enabled) return [];
+    if (isSnapshotChannel(channel)) return [];
     if (!isStable(version)) return [];
     if (!(config.publish.checks?.previousRelease ?? true)) return [];
     const problems: Problems = [];
@@ -216,6 +274,11 @@ function resolveLine(
     if (!group || group.role !== "driver") throw new Error(`${line} is not a driver group`);
     const channel = channelOf(options.version, config.channels);
     if (!channel) throw new Error(`${options.version} is not on a registered channel`);
+    if (options.channel && channel.name !== options.channel) {
+        throw new Error(
+            `${options.version} belongs to channel "${channel.name}", not requested --channel "${options.channel}"`,
+        );
+    }
     return { line, channel, tag: options.tag ?? tagName(config, line, options.version) };
 }
 
@@ -231,18 +294,69 @@ export async function runPublishCommand(
         const { line, channel, tag } = resolveLine(config, options);
         const artifacts = path.resolve(root, options.artifacts);
         const runner = new NodeCommandRunner();
-        problems.push(
-            ...(await manifestProblems(
-                artifacts,
-                options.version,
-                line,
-                config.publish?.artifacts?.store ?? "ci",
-                options.expectedDigest,
-            )),
+        const manifestCheck = await checkArtifactManifest(
+            artifacts,
+            options.version,
+            line,
+            channel,
+            lock.configHash,
+            config.publish?.artifacts?.store ?? "ci",
+            options.expectedDigest,
         );
+        problems.push(...manifestCheck.problems);
         problems.push(
             ...(await previousReleaseProblems(config, line, options.version, channel, runner)),
         );
+        if (isScheduledChannel(channel)) {
+            const git = new Git(runner);
+            const head = await git.head();
+            const commitSha = manifestCheck.commitSha;
+            if (commitSha && commitSha !== head) {
+                problems.push(
+                    `artifact manifest commitSha ${commitSha} does not match checked-out HEAD ${head}`,
+                );
+            }
+            if (commitSha) {
+                const base = config.repository.baseBranch;
+                let onBase = false;
+                try {
+                    onBase = await git.isAncestor(commitSha, `origin/${base}`);
+                } catch {
+                    try {
+                        onBase = await git.isAncestor(commitSha, base);
+                    } catch {
+                        onBase = false;
+                    }
+                }
+                if (!onBase) problems.push(`${commitSha} is not on ${base}`);
+                const required = config.tagging?.requiredChecks ?? [];
+                if (required.length > 0) {
+                    const verdict = ciVerdict(
+                        await githubForge(config, runner).checks(commitSha),
+                        required,
+                    );
+                    if (verdict !== "passed") {
+                        problems.push(`required checks are ${verdict} on ${commitSha}`);
+                    }
+                }
+            }
+            if (channel.tag !== true) {
+                const ghTargets = (config.publish?.publishers ?? [])
+                    .filter((publisher) => !publisher.groups || publisher.groups.includes(line))
+                    .filter((publisher) => !options.publisher || publisher.id === options.publisher)
+                    .filter(
+                        (publisher) =>
+                            (publisher.adapter === "github-release" ||
+                                publisher.adapter === "builtin/github-release") &&
+                            Boolean(channel.targets[publisher.id]),
+                    );
+                for (const publisher of ghTargets) {
+                    problems.push(
+                        `tagless scheduled channel "${channel.name}" cannot publish to GitHub Release publisher "${publisher.id}"; set tag: true on the channel`,
+                    );
+                }
+            }
+        }
         const driver = config.versioning.groups[line];
         if (driver?.role === "driver" && (driver.dependsOn?.length ?? 0) > 0) {
             const git = new Git(runner);
@@ -295,6 +409,14 @@ export async function runPublishCommand(
         }
 
         const dryRun = program.getOptionValue("dryRun") === true;
+        if (
+            isScheduledChannel(channel) &&
+            channel.tag === true &&
+            manifestCheck.commitSha &&
+            !dryRun
+        ) {
+            await githubForge(config, runner).createTag(tag, manifestCheck.commitSha);
+        }
         const context: PublishContext = {
             config,
             line,

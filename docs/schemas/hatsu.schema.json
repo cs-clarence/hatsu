@@ -218,6 +218,12 @@
                         "default": "counter",
                         "type": "string",
                         "enum": ["counter", "snapshot"]
+                    },
+                    "tag": {
+                        "type": "boolean"
+                    },
+                    "skipIfUnchanged": {
+                        "type": "boolean"
                     }
                 },
                 "required": ["name", "rank", "supports", "targets"],
@@ -958,6 +964,17 @@
                         "tagReconcile": {
                             "type": "string",
                             "minLength": 1
+                        },
+                        "channels": {
+                            "type": "object",
+                            "propertyNames": {
+                                "type": "string",
+                                "minLength": 1
+                            },
+                            "additionalProperties": {
+                                "type": "string",
+                                "minLength": 1
+                            }
                         }
                     },
                     "additionalProperties": false
@@ -984,6 +1001,17 @@
                         "commits": {
                             "type": "string",
                             "minLength": 1
+                        },
+                        "scheduled": {
+                            "type": "object",
+                            "propertyNames": {
+                                "type": "string",
+                                "minLength": 1
+                            },
+                            "additionalProperties": {
+                                "type": "string",
+                                "minLength": 1
+                            }
                         }
                     },
                     "required": ["releasePr", "sync", "tag", "publish"],
@@ -1003,6 +1031,17 @@
                         "publish": {
                             "type": "string",
                             "minLength": 1
+                        },
+                        "publishByChannel": {
+                            "type": "object",
+                            "propertyNames": {
+                                "type": "string",
+                                "minLength": 1
+                            },
+                            "additionalProperties": {
+                                "type": "string",
+                                "minLength": 1
+                            }
                         }
                     },
                     "required": ["releasePr", "tag", "publish"],

@@ -251,4 +251,92 @@ describe("configProblems", () => {
         const config = base({ plugins: ["@acme/a", "@acme/a"] });
         expect(configProblems(config).join(" ")).toContain("plugin package ids must be unique");
     });
+
+    it("validates scheduled channel cron entries and defaultChannel restrictions", () => {
+        const nightlyChannel = {
+            name: "nightly",
+            rank: 1,
+            preRelease: "-nightly.{{timestamp}}",
+            supports: ["major", "minor", "patch"] as ("major" | "minor" | "patch")[],
+            targets: { npm: { exact: true, tag: "nightly" } },
+            trigger: "schedule" as const,
+            versionScheme: "snapshot" as const,
+        };
+        const stableChannel = {
+            name: "stable",
+            rank: 2,
+            preRelease: null,
+            supports: ["major", "minor", "patch"] as ("major" | "minor" | "patch")[],
+            targets: { npm: { exact: true, tag: "latest" } },
+            trigger: "tag" as const,
+            versionScheme: "counter" as const,
+        };
+
+        const missingCron = base({
+            channels: [nightlyChannel, stableChannel],
+            releasePr: { defaultChannel: "nightly" },
+            ci: { adapter: "github-actions", pin: "sha" },
+        });
+        const problems = configProblems(missingCron).join(" ");
+        expect(problems).toContain("cannot be a scheduled channel");
+        expect(problems).toContain("requires ci.schedules.channels.nightly");
+
+        const valid = base({
+            channels: [nightlyChannel, stableChannel],
+            ci: {
+                adapter: "github-actions",
+                pin: "sha",
+                schedules: { channels: { nightly: "0 2 * * *" } },
+                environments: {
+                    releasePr: "release-pr",
+                    tag: "release-tag",
+                    publish: "release",
+                    publishByChannel: { nightly: "release-nightly" },
+                },
+            },
+        });
+        expect(configProblems(valid)).toEqual([]);
+
+        const invalidScheduled = base({
+            channels: [
+                {
+                    ...nightlyChannel,
+                    targets: {
+                        npm: { exact: true, tag: "nightly" },
+                        gh: { exact: true },
+                    },
+                },
+                stableChannel,
+            ],
+            publish: {
+                enabled: true,
+                publishers: [
+                    { id: "npm", adapter: "npm" },
+                    { id: "gh", adapter: "github-release" },
+                ],
+            },
+            ci: {
+                adapter: "github-actions",
+                pin: "sha",
+                schedules: { channels: { nightly: "0 2 * * *" } },
+                workflows: {
+                    releasePr: ".github/workflows/release-pr.yaml",
+                    sync: ".github/workflows/release-pr-sync.yaml",
+                    tag: ".github/workflows/release-tag.yaml",
+                    publish: ".github/workflows/release.yaml",
+                    scheduled: { nightly: "workflows/nightly.yaml" },
+                },
+                environments: {
+                    releasePr: "release-pr",
+                    tag: "release-tag",
+                    publish: "release",
+                    publishByChannel: { nightly: "release" },
+                },
+            },
+        });
+        const badProblems = configProblems(invalidScheduled).join(" ");
+        expect(badProblems).toContain("tagless scheduled channel cannot target GitHub Release");
+        expect(badProblems).toContain("must be a .yml or .yaml path under .github/workflows/");
+        expect(badProblems).toContain("collides with a standard release environment");
+    });
 });

@@ -78,4 +78,90 @@ describe("registryProblems", () => {
         expect(problems).toContain("ranks must be unique");
         expect(problems).toContain("stable must have the highest rank");
     });
+
+    it("accepts a snapshot channel alongside alpha, beta, rc, and stable", () => {
+        const nightly = channel({
+            name: "nightly",
+            rank: 1,
+            preRelease: "-nightly.{{timestamp}}",
+            trigger: "schedule",
+            versionScheme: "snapshot",
+            targets: { npm: { exact: true, tag: "nightly" } },
+        });
+        const registry = [
+            nightly,
+            channel({ name: "alpha", rank: 2 }),
+            channel({ name: "beta", rank: 3 }),
+            channel({ name: "rc", rank: 4 }),
+            channel({ name: "stable", rank: 5, preRelease: null }),
+        ];
+
+        expect(registryProblems(registry)).toEqual([]);
+        expect(channelOf("0.3.0-nightly.20261214020000", registry)?.name).toBe("nightly");
+        expect(channelOf("0.3.0-nightly.1", registry)).toBeNull();
+    });
+
+    it("rejects snapshot channels with reserved stable targets or wrong preRelease form", () => {
+        const bad = [
+            channel({
+                name: "nightly",
+                rank: 1,
+                preRelease: "-nightly.N",
+                trigger: "schedule",
+                versionScheme: "snapshot",
+                targets: { npm: { exact: true, tag: "latest" } },
+            }),
+            channel({ name: "stable", rank: 2, preRelease: null }),
+        ];
+
+        const problems = registryProblems(bad).join(" ");
+        expect(problems).toContain("snapshot channel pre-release form");
+        expect(problems).toContain("reserved for stable");
+
+        const renderedReserved = [
+            channel({
+                name: "latest",
+                rank: 1,
+                preRelease: "-latest.{{timestamp}}",
+                trigger: "schedule",
+                versionScheme: "snapshot",
+                targets: { npm: { exact: true, tag: "{{channel}}" } },
+            }),
+            channel({ name: "stable", rank: 2, preRelease: null }),
+        ];
+        expect(registryProblems(renderedReserved).join(" ")).toContain("reserved for stable");
+    });
+
+    it("isolates snapshot regression from rc while still blocking after stable", () => {
+        const nightly = channel({
+            name: "nightly",
+            rank: 1,
+            preRelease: "-nightly.{{timestamp}}",
+            trigger: "schedule",
+            versionScheme: "snapshot",
+            targets: { npm: { exact: true, tag: "nightly" } },
+        });
+        const registry = [
+            nightly,
+            channel({ name: "rc", rank: 2 }),
+            channel({ name: "stable", rank: 3, preRelease: null }),
+        ];
+
+        expect(
+            regressionProblems("0.3.0-nightly.20261215020000", ["v0.3.0-rc.1"], registry),
+        ).toEqual([]);
+        expect(
+            regressionProblems("0.3.0-rc.1", ["v0.3.0-nightly.20261214020000"], registry),
+        ).toEqual([]);
+        expect(
+            regressionProblems("0.3.0-nightly.20261215020000", ["v0.3.0"], registry),
+        ).toHaveLength(1);
+        expect(
+            regressionProblems(
+                "0.3.0-nightly.20261214020000",
+                ["v0.3.0-nightly.20261215020000"],
+                registry,
+            ),
+        ).toHaveLength(1);
+    });
 });

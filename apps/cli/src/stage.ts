@@ -9,12 +9,14 @@ import type { Channel, ReleaseConfig } from "@hatsu-js/schema";
 import type { Command } from "@commander-js/extra-typings";
 import { tagName } from "./github.ts";
 import { driverNames } from "./lines.ts";
+import { checkArtifactManifest } from "./publish.ts";
 import { publishersFor } from "./publishers.ts";
 
 export interface StageCommandOptions {
     readonly version: string;
     readonly line?: string;
     readonly tag?: string;
+    readonly channel?: string;
     readonly artifacts: string;
     readonly expectedDigest?: string;
 }
@@ -38,6 +40,11 @@ function resolveLine(
     if (!group || group.role !== "driver") throw new Error(`${line} is not a driver group`);
     const channel = channelOf(options.version, config.channels);
     if (!channel) throw new Error(`${options.version} is not on a registered channel`);
+    if (options.channel && channel.name !== options.channel) {
+        throw new Error(
+            `${options.version} belongs to channel "${channel.name}", not requested --channel "${options.channel}"`,
+        );
+    }
     return { line, channel, tag: options.tag ?? tagName(config, line, options.version) };
 }
 
@@ -88,6 +95,19 @@ export async function runStageCommand(
         const config = lock.config;
         const { line, channel, tag } = resolveLine(config, options);
         const artifacts = path.resolve(root, options.artifacts);
+        const storeId = config.publish?.artifacts?.store ?? "ci";
+        const manifestCheck = await checkArtifactManifest(
+            artifacts,
+            options.version,
+            line,
+            channel,
+            lock.configHash,
+            storeId,
+            options.expectedDigest,
+        );
+        if (manifestCheck.problems.length > 0) {
+            throw new Error(manifestCheck.problems.join("; "));
+        }
         const runner = new NodeCommandRunner();
         const context: PublishContext = {
             config,

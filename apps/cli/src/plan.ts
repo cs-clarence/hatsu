@@ -3,7 +3,15 @@ import { BuiltinManifestSync } from "@hatsu-js/manifest-sync";
 import { NodeCommandRunner } from "@hatsu-js/command-runner";
 import { Git } from "@hatsu-js/adapters-git";
 import { LOCK_FILE, readLock } from "@hatsu-js/config";
-import { compareSemver, planVersion, triggerMatches, type Problems } from "@hatsu-js/core";
+import {
+    channelOf,
+    compareSemver,
+    isScheduledChannel,
+    isSnapshotChannel,
+    planVersion,
+    triggerMatches,
+    type Problems,
+} from "@hatsu-js/core";
 import type { VersionEngine } from "@hatsu-js/plugin-api";
 import { OptimizedSystem } from "@omni-oss/system-interface";
 import type { Command } from "@commander-js/extra-typings";
@@ -17,6 +25,20 @@ export interface PlanCommandOptions {
     readonly line?: string;
     readonly mode?: "auto" | "explicit";
     readonly base?: string;
+    readonly timestamp?: string;
+    readonly since?: string;
+}
+
+export function formatUtcTimestamp(date = new Date()): string {
+    const pad = (value: number) => String(value).padStart(2, "0");
+    return (
+        String(date.getUTCFullYear()) +
+        pad(date.getUTCMonth() + 1) +
+        pad(date.getUTCDate()) +
+        pad(date.getUTCHours()) +
+        pad(date.getUTCMinutes()) +
+        pad(date.getUTCSeconds())
+    );
 }
 
 interface LinePlan {
@@ -26,6 +48,7 @@ interface LinePlan {
     readonly kind: string;
     readonly channel: string;
     readonly counter: string | null;
+    readonly commitSha?: string;
 }
 
 export async function runPlanCommand(
@@ -72,6 +95,19 @@ export async function runPlanCommand(
     const system = await OptimizedSystem.create();
     const manifests = new BuiltinManifestSync({ system });
     const tags = await git.tags();
+    const head =
+        isSnapshotChannel(channel) || isScheduledChannel(channel) ? await git.head() : undefined;
+    const timestamp = isSnapshotChannel(channel)
+        ? (options.timestamp ?? formatUtcTimestamp())
+        : undefined;
+    let sinceSha: string | undefined;
+    if (options.since) {
+        try {
+            sinceSha = await git.revParse(`${options.since}^{commit}`);
+        } catch {
+            sinceSha = options.since;
+        }
+    }
     const plans: LinePlan[] = [];
     const problems: Problems = [];
 
@@ -87,15 +123,45 @@ export async function runPlanCommand(
             compareSemver(left.version, right.version),
         );
         const last = lineTagList.at(-1);
+        const lastChannelTag = isScheduledChannel(channel)
+            ? lineTagList
+                  .filter(
+                      (entry) =>
+                          channelOf(entry.version, lock.config.channels)?.name === channel.name,
+                  )
+                  .at(-1)
+            : undefined;
+        let baselineSha = sinceSha;
+        if (!baselineSha && lastChannelTag) {
+            try {
+                baselineSha = await git.revParse(`${lastChannelTag.tag}^{commit}`);
+            } catch {
+                baselineSha = undefined;
+            }
+        }
+        const skipIfUnchanged = channel.skipIfUnchanged !== false;
+        if (
+            (options.mode ?? "auto") === "auto" &&
+            isScheduledChannel(channel) &&
+            skipIfUnchanged &&
+            baselineSha &&
+            head &&
+            baselineSha === head
+        ) {
+            continue;
+        }
         if ((options.mode ?? "auto") === "auto" && group.trigger.from === "paths") {
-            const changed = await git.changes(last?.tag ?? EMPTY_TREE, "HEAD");
-            if (
-                !triggerMatches(
-                    group.trigger,
-                    changed.map((file) => file.path),
+            if (!isScheduledChannel(channel) || skipIfUnchanged) {
+                const baseRef = baselineSha ?? last?.tag ?? EMPTY_TREE;
+                const changed = await git.changes(baseRef, "HEAD");
+                if (
+                    !triggerMatches(
+                        group.trigger,
+                        changed.map((file) => file.path),
+                    )
                 )
-            )
-                continue;
+                    continue;
+            }
         }
         if ((options.mode ?? "auto") === "auto" && group.trigger.from === "manual") continue;
 
@@ -125,6 +191,8 @@ export async function runPlanCommand(
             detected,
             explicit: options.mode === "explicit" ? options.base : null,
             current,
+            snapshot:
+                isSnapshotChannel(channel) && timestamp ? { timestamp, sha: head } : undefined,
         });
         if (!result.plan) {
             problems.push(...result.problems.map((problem) => `${line}: ${problem}`));
@@ -137,6 +205,7 @@ export async function runPlanCommand(
             kind: result.plan.kind,
             channel: channel.name,
             counter: result.plan.counter?.toString() ?? null,
+            ...(isSnapshotChannel(channel) && head ? { commitSha: head } : {}),
         });
     }
 

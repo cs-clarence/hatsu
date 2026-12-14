@@ -1,5 +1,5 @@
 import type { ReleaseConfig, VersionGroup } from "@hatsu-js/schema";
-import { registryProblems } from "./channels.ts";
+import { isScheduledChannel, registryProblems } from "./channels.ts";
 import type { Problems } from "./problems.ts";
 
 function drivers(groups: Record<string, VersionGroup>): string[] {
@@ -147,11 +147,24 @@ export function configProblems(config: ReleaseConfig): Problems {
             orders.add(publisher.order);
         }
     }
+    const publishersById = new Map(publishers.map((publisher) => [publisher.id, publisher]));
     for (const channel of config.channels) {
         for (const target of Object.keys(channel.targets)) {
-            if (!publisherIds.has(target)) {
+            const publisher = publishersById.get(target);
+            if (!publisher) {
                 problems.push(
                     `${channel.name}: target ${target} has no configured publisher with that id`,
+                );
+                continue;
+            }
+            if (
+                isScheduledChannel(channel) &&
+                channel.tag !== true &&
+                (publisher.adapter === "github-release" ||
+                    publisher.adapter === "builtin/github-release")
+            ) {
+                problems.push(
+                    `${channel.name}: tagless scheduled channel cannot target GitHub Release publisher "${target}"; set tag: true on the channel`,
                 );
             }
         }
@@ -176,13 +189,79 @@ export function configProblems(config: ReleaseConfig): Problems {
         commitTypes.add(entry.type);
     }
 
-    if (
-        config.releasePr?.defaultChannel &&
-        !config.channels.some((channel) => channel.name === config.releasePr?.defaultChannel)
-    ) {
-        problems.push(
-            `releasePr.defaultChannel "${config.releasePr.defaultChannel}" is not a registered channel`,
+    if (config.releasePr?.defaultChannel) {
+        const defaultChannelRow = config.channels.find(
+            (channel) => channel.name === config.releasePr?.defaultChannel,
         );
+        if (!defaultChannelRow) {
+            problems.push(
+                `releasePr.defaultChannel "${config.releasePr.defaultChannel}" is not a registered channel`,
+            );
+        } else if (isScheduledChannel(defaultChannelRow)) {
+            problems.push(
+                `releasePr.defaultChannel "${defaultChannelRow.name}" cannot be a scheduled channel`,
+            );
+        }
+    }
+
+    const channelByName = new Map(config.channels.map((channel) => [channel.name, channel]));
+    if (config.ci) {
+        for (const channel of config.channels) {
+            if (isScheduledChannel(channel) && !config.ci.schedules?.channels?.[channel.name]) {
+                problems.push(
+                    `scheduled channel "${channel.name}" requires ci.schedules.channels.${channel.name}`,
+                );
+            }
+        }
+        for (const name of Object.keys(config.ci.schedules?.channels ?? {})) {
+            const channel = channelByName.get(name);
+            if (!channel) {
+                problems.push(`ci.schedules.channels.${name} is not a registered channel`);
+            } else if (!isScheduledChannel(channel)) {
+                problems.push(
+                    `ci.schedules.channels.${name} targets non-scheduled channel "${name}"`,
+                );
+            }
+        }
+        const workflowPathPattern = /^\.github\/workflows\/[^/]+\.ya?ml$/;
+        for (const [name, workflowPath] of Object.entries(config.ci.workflows?.scheduled ?? {})) {
+            const channel = channelByName.get(name);
+            if (!channel) {
+                problems.push(`ci.workflows.scheduled.${name} is not a registered channel`);
+            } else if (!isScheduledChannel(channel)) {
+                problems.push(
+                    `ci.workflows.scheduled.${name} targets non-scheduled channel "${name}"`,
+                );
+            }
+            if (!workflowPathPattern.test(workflowPath)) {
+                problems.push(
+                    `ci.workflows.scheduled.${name} must be a .yml or .yaml path under .github/workflows/`,
+                );
+            }
+        }
+        const standardEnvs = new Set([
+            config.ci.environments?.releasePr ?? "release-pr",
+            config.ci.environments?.tag ?? "release-tag",
+            config.ci.environments?.publish ?? "release",
+        ]);
+        for (const channel of config.channels) {
+            if (!isScheduledChannel(channel)) continue;
+            const envName =
+                config.ci.environments?.publishByChannel?.[channel.name] ??
+                `release-${channel.name}`;
+            if (standardEnvs.has(envName)) {
+                problems.push(
+                    `scheduled channel "${channel.name}" publish environment "${envName}" collides with a standard release environment`,
+                );
+            }
+        }
+        for (const name of Object.keys(config.ci.environments?.publishByChannel ?? {})) {
+            if (!channelByName.has(name)) {
+                problems.push(
+                    `ci.environments.publishByChannel.${name} is not a registered channel`,
+                );
+            }
+        }
     }
 
     const branchTemplate = config.releasePr?.branchName;

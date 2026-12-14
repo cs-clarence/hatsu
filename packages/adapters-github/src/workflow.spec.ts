@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import type { WorkflowFileSystem } from "@hatsu-js/plugin-api";
 import { configSchema, type ReleaseConfig } from "@hatsu-js/schema";
 import { parse as parseYaml } from "yaml";
@@ -397,6 +398,115 @@ describe("GitHubActionsWorkflow", () => {
             path: workflowFile.path,
             message: "missing top-level permissions: {}",
         });
+    });
+
+    it("generates a privilege-split scheduled workflow for snapshot channels", async () => {
+        const config = makeConfig();
+        config.channels.unshift({
+            name: "nightly",
+            rank: 1,
+            preRelease: "-nightly.{{timestamp}}",
+            supports: ["major", "minor", "patch"],
+            targets: { npm: { exact: true, tag: "nightly" } },
+            trigger: "schedule",
+            versionScheme: "snapshot",
+        });
+        config.ci!.schedules = { channels: { nightly: "0 2 * * *" } };
+
+        const { byPath } = await generate(config);
+        const nightly = byPath[".github/workflows/release-nightly.yaml"];
+        expect(nightly).toBeDefined();
+        expect(() => parseYaml(nightly!)).not.toThrow();
+        expect(workflowProblems(".github/workflows/release-nightly.yaml", nightly!)).toEqual([]);
+        expect(nightly).toContain('cron: "0 2 * * *"');
+        expect(nightly).toContain('environment: "release-nightly"');
+        expect(nightly).toContain("--ephemeral");
+        expect(nightly).toContain("verify --channel");
+        expect(nightly).toContain("hatsu-snapshot-");
+        expect(nightly).toContain("repos/$REPO/deployments");
+        expect(nightly).toContain("Record published snapshot");
+        expect(nightly).toContain('install-dependencies: "false"');
+        expect(byPath[".github/workflows/release-pr.yaml"]).not.toContain("nightly");
+
+        const selectorMatch = /deployments"[^\n]*\|\s*node -e '([\s\S]*?)' \|\| true/.exec(
+            nightly!,
+        );
+        expect(selectorMatch).not.toBeNull();
+        const selectedSha = execFileSync(process.execPath, ["-e", selectorMatch![1]!], {
+            input: JSON.stringify([
+                [
+                    { id: 10, sha: "older-sha-1111", created_at: "2026-12-13T02:00:00Z" },
+                    { id: 12, sha: "newest-sha-3333", created_at: "2026-12-14T02:00:00Z" },
+                ],
+                [{ id: 11, sha: "middle-sha-2222", created_at: "2026-12-14T02:00:00Z" }],
+            ]),
+            encoding: "utf8",
+        });
+        expect(selectedSha).toBe("newest-sha-3333");
+    });
+
+    it("grants contents: write to scheduled publish when channel.tag is true", async () => {
+        const config = makeConfig();
+        config.channels.unshift({
+            name: "nightly",
+            rank: 1,
+            preRelease: "-nightly.{{timestamp}}",
+            supports: ["major", "minor", "patch"],
+            targets: { npm: { exact: true, tag: "nightly" } },
+            trigger: "schedule",
+            versionScheme: "snapshot",
+            tag: true,
+        });
+        config.ci!.schedules = { channels: { nightly: "0 2 * * *" } };
+
+        const { byPath } = await generate(config);
+        const nightly = byPath[".github/workflows/release-nightly.yaml"]!;
+        expect(nightly).toMatch(/publish:[\s\S]*contents: write/);
+    });
+
+    it("rejects colliding scheduled workflow paths and invalid workflow locations", async () => {
+        const colliding = makeConfig();
+        colliding.channels.unshift({
+            name: "tag",
+            rank: 1,
+            preRelease: "-tag.{{timestamp}}",
+            supports: ["major", "minor", "patch"],
+            targets: { npm: { exact: true, tag: "nightly" } },
+            trigger: "schedule",
+            versionScheme: "snapshot",
+        });
+        colliding.ci!.schedules = { channels: { tag: "0 2 * * *" } };
+        colliding.ci!.environments = {
+            releasePr: "release-pr",
+            tag: "release-tag",
+            publish: "release",
+            publishByChannel: { tag: "release-scheduled-tag" },
+        };
+        await expect(new GitHubActionsWorkflow().generate(colliding)).rejects.toThrow(
+            /duplicate generated workflow path/,
+        );
+
+        const badPath = makeConfig();
+        badPath.channels.unshift({
+            name: "nightly",
+            rank: 1,
+            preRelease: "-nightly.{{timestamp}}",
+            supports: ["major", "minor", "patch"],
+            targets: { npm: { exact: true, tag: "nightly" } },
+            trigger: "schedule",
+            versionScheme: "snapshot",
+        });
+        badPath.ci!.schedules = { channels: { nightly: "0 2 * * *" } };
+        badPath.ci!.workflows = {
+            releasePr: ".github/workflows/release-pr.yaml",
+            sync: ".github/workflows/release-pr-sync.yaml",
+            tag: ".github/workflows/release-tag.yaml",
+            publish: ".github/workflows/release.yaml",
+            scheduled: { nightly: "workflows/nightly.yaml" },
+        };
+        await expect(new GitHubActionsWorkflow().generate(badPath)).rejects.toThrow(
+            /\.github\/workflows\//,
+        );
     });
 });
 
