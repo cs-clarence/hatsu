@@ -1,14 +1,17 @@
 import { mkdir, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { Git } from "@hatsu-js/adapters-git";
 import { CiArtifactStore, DirArtifactStore } from "@hatsu-js/artifact-store";
 import { NodeCommandRunner } from "@hatsu-js/command-runner";
 import { LOCK_FILE, readLock } from "@hatsu-js/config";
-import { channelOf } from "@hatsu-js/core";
+import { channelOf, isScheduledChannel } from "@hatsu-js/core";
+import { BuiltinManifestSync } from "@hatsu-js/manifest-sync";
 import type { PublishContext } from "@hatsu-js/plugin-api";
 import type { ReleaseConfig } from "@hatsu-js/schema";
+import { OptimizedSystem } from "@omni-oss/system-interface";
 import type { Command } from "@commander-js/extra-typings";
 import { tagName } from "./github.ts";
-import { driverNames } from "./lines.ts";
+import { driverNames, groupsForLine } from "./lines.ts";
 import { publishersFor } from "./publishers.ts";
 
 export interface BuildCommandOptions {
@@ -16,6 +19,7 @@ export interface BuildCommandOptions {
     readonly line?: string;
     readonly tag?: string;
     readonly out: string;
+    readonly ephemeral?: boolean;
 }
 
 interface PublisherBuild {
@@ -89,6 +93,12 @@ export async function runBuildCommand(
         }
         const channel = channelOf(options.version, config.channels);
         if (!channel) throw new Error(`${options.version} is not on a registered channel`);
+        const ephemeral = options.ephemeral === true;
+        if (ephemeral && !isScheduledChannel(channel)) {
+            throw new Error(
+                `--ephemeral is only allowed for scheduled channels (${channel.name} uses trigger "${channel.trigger}")`,
+            );
+        }
 
         const out = path.resolve(root, options.out);
         const tag = options.tag ?? tagName(config, line, options.version);
@@ -134,6 +144,29 @@ export async function runBuildCommand(
 
         await mkdir(out, { recursive: true });
         const runner = new NodeCommandRunner();
+        const git = new Git(runner);
+        const commitSha = await git.head();
+        let rewrittenFiles: string[] = [];
+
+        if (ephemeral) {
+            const status = await runner.run(["git", "status", "--porcelain"], { cwd: root });
+            if (status.code !== 0) {
+                throw new Error(`git status failed (${status.code}): ${status.stderr.trim()}`);
+            }
+            if (status.stdout.trim().length > 0) {
+                throw new Error(
+                    "--ephemeral requires a clean git working tree so rewritten manifests can be restored safely",
+                );
+            }
+            const groups = groupsForLine(config, line);
+            if (!groups) throw new Error(`${line} is not a driver group`);
+            const system = await OptimizedSystem.create();
+            const manifests = new BuiltinManifestSync({ system, runner });
+            for (const member of groups) {
+                rewrittenFiles.push(...(await manifests.write(member, options.version)));
+            }
+        }
+
         const env = {
             RELEASE_ARTIFACTS_DIR: out,
             RELEASE_VERSION: options.version,
@@ -141,27 +174,33 @@ export async function runBuildCommand(
             RELEASE_LINE: line,
             RELEASE_CHANNEL: channel.name,
         };
-        for (const build of builds) {
-            const result = await runner.run(build.argv, { cwd: root, env });
-            if (result.code !== 0) {
-                throw new Error(
-                    `build for ${build.id} failed (${result.code}): ${result.stderr.trim()}`,
-                );
+        try {
+            for (const build of builds) {
+                const result = await runner.run(build.argv, { cwd: root, env });
+                if (result.code !== 0) {
+                    throw new Error(
+                        `build for ${build.id} failed (${result.code}): ${result.stderr.trim()}`,
+                    );
+                }
             }
-        }
-        const context: PublishContext = {
-            config,
-            line,
-            tag,
-            version: options.version,
-            channel,
-            artifactsDir: out,
-            dryRun: false,
-        };
-        for (const publisher of publishersFor(config, runner, line)) {
-            if (builds.some((build) => build.id === publisher.id)) continue;
-            if (!publisher.build || !publisher.capabilities.build) continue;
-            await publisher.build(context);
+            const context: PublishContext = {
+                config,
+                line,
+                tag,
+                version: options.version,
+                channel,
+                artifactsDir: out,
+                dryRun: false,
+            };
+            for (const publisher of publishersFor(config, runner, line)) {
+                if (builds.some((build) => build.id === publisher.id)) continue;
+                if (!publisher.build || !publisher.capabilities.build) continue;
+                await publisher.build(context);
+            }
+        } finally {
+            if (rewrittenFiles.length > 0) {
+                await runner.run(["git", "checkout", "--", ...rewrittenFiles], { cwd: root });
+            }
         }
 
         const files = (await filesIn(out)).filter(
@@ -192,6 +231,9 @@ export async function runBuildCommand(
             line,
             tag,
             channel: channel.name,
+            configHash: lock.configHash,
+            commitSha,
+            ephemeral,
             store: store.id,
             digest: ref.digest,
             files: ref.files,

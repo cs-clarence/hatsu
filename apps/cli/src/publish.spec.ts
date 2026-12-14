@@ -4,7 +4,7 @@ import path from "node:path";
 import type { CommandResult, CommandRunner } from "@hatsu-js/plugin-api";
 import { configSchema, type ReleaseConfig } from "@hatsu-js/schema";
 import { afterEach, describe, expect, it } from "vitest";
-import { previousReleaseProblems } from "./publish.ts";
+import { checkArtifactManifest, previousReleaseProblems } from "./publish.ts";
 
 class FakeRunner implements CommandRunner {
     readonly calls: string[][] = [];
@@ -205,5 +205,77 @@ describe("previousReleaseProblems", () => {
         );
 
         expect(problems.join(" ")).toContain("cannot determine when it was tagged");
+    });
+});
+
+describe("checkArtifactManifest", () => {
+    it("accepts a valid ephemeral manifest for a scheduled snapshot channel", async () => {
+        const dir = await tempDir();
+        await writeFile(
+            path.join(dir, "hatsu.artifacts.json"),
+            JSON.stringify({
+                version: "0.3.0-nightly.20261214020000",
+                line: "core",
+                channel: "nightly",
+                configHash: "sha256:abc",
+                commitSha: "deadbeef1234",
+                ephemeral: true,
+                digest: "sha256:empty",
+                files: [],
+            }),
+        );
+        const nightly = {
+            name: "nightly",
+            rank: 1,
+            preRelease: "-nightly.{{timestamp}}",
+            supports: ["major", "minor", "patch"] as ("major" | "minor" | "patch")[],
+            targets: { npm: { exact: true, tag: "nightly" } },
+            trigger: "schedule" as const,
+            versionScheme: "snapshot" as const,
+        };
+
+        const result = await checkArtifactManifest(
+            dir,
+            "0.3.0-nightly.20261214020000",
+            "core",
+            nightly,
+            "sha256:abc",
+            "ci",
+        );
+
+        expect(result.problems).toEqual([]);
+        expect(result.ephemeral).toBe(true);
+        expect(result.commitSha).toBe("deadbeef1234");
+    });
+
+    it("refuses an ephemeral manifest for a non-scheduled channel or mismatched configHash", async () => {
+        const dir = await tempDir();
+        await writeFile(
+            path.join(dir, "hatsu.artifacts.json"),
+            JSON.stringify({
+                version: "1.2.3",
+                line: "core",
+                channel: "stable",
+                configHash: "sha256:tampered",
+                ephemeral: true,
+                digest: "sha256:empty",
+                files: [],
+            }),
+        );
+        const stable = config().channels[0]!;
+
+        const result = await checkArtifactManifest(
+            dir,
+            "1.2.3",
+            "core",
+            stable,
+            "sha256:expected",
+            "ci",
+        );
+
+        const joined = result.problems.join(" ");
+        expect(joined).toContain("configHash does not match");
+        expect(joined).toContain("not allowed for non-scheduled channel");
+        expect(joined).toContain("missing commitSha");
     });
 });

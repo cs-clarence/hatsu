@@ -105,7 +105,7 @@ channels: [
 ],
 ```
 
-A stable channel has `preRelease: null`. A channel that accepts pre-releases sets a pre-release template, such as `-rc.N`. The counter and the version shape come from the core policy, not from the adapter.
+A stable channel has `preRelease: null`. A counter pre-release channel sets `-<name>.N`, such as `-rc.N`. A scheduled snapshot channel (such as `nightly`) sets `trigger: "schedule"`, `versionScheme: "snapshot"`, and `preRelease: "-<name>.{{timestamp}}"` (emitting `<base>-<name>.<YYYYMMDDHHmmss>` UTC versions). Scheduled channels are tagless by default (`tag: false`; set `tag: true` to create a create-only git tag) and skip publishing when no trigger-matching commits landed (`skipIfUnchanged: true` by default). Configure each scheduled channel's cron expression under `ci.schedules.channels.<name>` and optional publish environment override under `ci.environments.publishByChannel.<name>` (defaults to `release-<name>`). The counter and version shape come from the core policy, not from the adapter.
 
 ## Define version groups
 

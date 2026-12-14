@@ -97,6 +97,29 @@ describe("planGitHubEnvironments", () => {
             },
         ]);
     });
+
+    it("adds an unattended branch-scoped publish environment for scheduled channels", () => {
+        const config = makeConfig();
+        config.channels.unshift({
+            name: "nightly",
+            rank: 1,
+            preRelease: "-nightly.{{timestamp}}",
+            supports: ["major", "minor", "patch"],
+            targets: { npm: { exact: true, tag: "nightly" } },
+            trigger: "schedule",
+            versionScheme: "snapshot",
+        });
+
+        const plans = planGitHubEnvironments(config);
+        expect(plans.find((plan) => plan.name === "release-nightly")).toEqual({
+            role: "publish",
+            name: "release-nightly",
+            policies: [{ name: "main", type: "branch" }],
+            requiresApproval: false,
+            preventSelfReview: false,
+            expectedSecrets: ["NPM_TOKEN"],
+        });
+    });
 });
 
 describe("setupGitHubEnvironments", () => {

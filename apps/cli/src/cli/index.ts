@@ -113,6 +113,8 @@ export function buildProgram(): Command {
         .option("--line <name>", "plan only the given driver line")
         .option("--mode <mode>", "auto or explicit", "auto")
         .option("--base <version>", "explicit version")
+        .option("--timestamp <YYYYMMDDHHmmss>", "UTC timestamp override for snapshot channels")
+        .option("--since <ref>", "baseline commit or tag for skipIfUnchanged checks")
         .action(async (options) => {
             if (options.mode !== "auto" && options.mode !== "explicit") {
                 program.error(`unknown plan mode: ${options.mode}`);
@@ -122,6 +124,8 @@ export function buildProgram(): Command {
                 line: options.line,
                 mode: options.mode as "auto" | "explicit",
                 base: options.base,
+                timestamp: options.timestamp,
+                since: options.since,
             });
         });
 
@@ -191,8 +195,11 @@ export function buildProgram(): Command {
 
     program
         .command("verify")
-        .description("Verify a release tag, its ancestry, versions, checks, and regressions")
-        .requiredOption("--tag <tag>", "release tag")
+        .description(
+            "Verify a release tag or scheduled commit, its ancestry, versions, checks, and regressions",
+        )
+        .option("--tag <tag>", "release tag")
+        .option("--channel <name>", "scheduled channel name for commit-mode verification")
         .option("--sha <sha>", "commit to verify (defaults to HEAD)")
         .option("--version <version>", "expected release version")
         .option("--line <line>", "expected driver line")
@@ -202,8 +209,10 @@ export function buildProgram(): Command {
 
     program
         .command("guard")
-        .description("Verify a release tag before publishing")
-        .argument("<tag>", "release tag")
+        .description("Verify a release tag or scheduled commit before publishing")
+        .argument("[tag]", "release tag")
+        .option("--channel <name>", "scheduled channel name for commit-mode verification")
+        .option("--sha <sha>", "commit to verify (defaults to HEAD)")
         .option("--version <version>", "expected release version")
         .option("--line <line>", "expected driver line")
         .action(async (tag, options) => {
@@ -217,6 +226,10 @@ export function buildProgram(): Command {
         .option("--line <line>", "driver line")
         .option("--tag <tag>", "release tag")
         .requiredOption("--out <dir>", "artifact output directory")
+        .option(
+            "--ephemeral",
+            "rewrite manifests temporarily for a scheduled channel without committing",
+        )
         .action(async (options) => {
             await runBuildCommand(program, options);
         });

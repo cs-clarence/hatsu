@@ -2,9 +2,19 @@
 // Pure channel policy: no I/O and no repository code. The `Channel` type is imported
 // type-only, so this module runs with only local files at runtime.
 import type { Channel, ReleaseKind } from "@hatsu-js/schema";
+import { compareSemver } from "./semver-compare.ts";
 
 export const ALL_KINDS: readonly ReleaseKind[] = ["major", "minor", "patch"];
 export const COUNTER = "(?:0|[1-9][0-9]*)";
+export const SNAPSHOT_TIMESTAMP = "[1-9][0-9]{13}";
+
+export function isSnapshotChannel(channel: Channel): boolean {
+    return channel.versionScheme === "snapshot";
+}
+
+export function isScheduledChannel(channel: Channel): boolean {
+    return channel.trigger === "schedule";
+}
 
 // Patch if Z > 0; minor if Z is 0 and Y > 0; major if the version is X.0.0.
 export function releaseKind(version: string): ReleaseKind {
@@ -13,13 +23,16 @@ export function releaseKind(version: string): ReleaseKind {
     return y !== "0" ? "minor" : "major";
 }
 
-// The expression a pre-release part must match, from a row's form: `-rc.N` gives /^rc\.COUNTER$/.
+// The expression a pre-release part must match, from a row's form:
+// `-rc.N` gives /^rc\.COUNTER$/, `-nightly.T` or `-nightly.{{timestamp}}` gives /^nightly\.SNAPSHOT_TIMESTAMP$/.
 export function preReleasePattern(form: string): RegExp {
     const body = form
         .replace(/^-/, "")
+        .replace(/\{\{timestamp\}\}$/, "\u0001")
+        .replace(/T$/, "\u0001")
         .replace(/N$/, "\u0000")
         .replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    return new RegExp(`^${body.replace("\u0000", COUNTER)}$`);
+    return new RegExp(`^${body.replace("\u0000", COUNTER).replace("\u0001", SNAPSHOT_TIMESTAMP)}$`);
 }
 
 // The channel a version belongs to: stable without a pre-release part, else the row whose form the
@@ -69,10 +82,44 @@ export function regressionProblems(
         const other = tag.slice(1);
         if (other === version || other.split("-")[0] !== core) continue;
         const existing = channelOf(other, channels);
-        if (existing && existing.rank > channel.rank) {
+        if (!existing) continue;
+        if (isSnapshotChannel(channel)) {
+            if (existing.preRelease === null) {
+                problems.push(
+                    `${tag} (${existing.name}) exists, so ${version} (${channel.name}) would go backwards`,
+                );
+            } else if (existing.name === channel.name && compareSemver(other, version) > 0) {
+                problems.push(
+                    `${tag} (${existing.name}) exists, so ${version} (${channel.name}) would go backwards`,
+                );
+            }
+            continue;
+        }
+        if (isSnapshotChannel(existing)) continue;
+        if (existing.rank > channel.rank) {
             problems.push(
                 `${tag} (${existing.name}) exists, so ${version} (${channel.name}) would go backwards`,
             );
+        }
+    }
+    return problems;
+}
+
+const RESERVED_STABLE_TARGETS = new Set(["latest", "{{X.Y}}", "{{X}}"]);
+
+function snapshotTargetProblems(channel: Channel): string[] {
+    const problems: string[] = [];
+    for (const [publisherId, spec] of Object.entries(channel.targets)) {
+        const floating = [
+            ...(typeof spec.tag === "string" ? [spec.tag] : []),
+            ...(spec.tags ?? []),
+        ];
+        for (const target of floating) {
+            if (RESERVED_STABLE_TARGETS.has(target)) {
+                problems.push(
+                    `${channel.name}: snapshot channel target "${target}" on ${publisherId} is reserved for stable`,
+                );
+            }
         }
     }
     return problems;
@@ -86,6 +133,8 @@ export function registryProblems(channels: readonly Channel[]): string[] {
         problems.push(
             "there must be exactly one stable channel, named stable, without a pre-release form",
         );
+    } else if (stable[0]!.trigger !== "tag" || stable[0]!.versionScheme !== "counter") {
+        problems.push('the stable channel must use trigger "tag" and versionScheme "counter"');
     }
     const unique = (values: (string | number)[], what: string) => {
         if (new Set(values).size !== values.length) problems.push(`${what} must be unique`);
@@ -99,7 +148,15 @@ export function registryProblems(channels: readonly Channel[]): string[] {
         "ranks",
     );
     for (const channel of channels) {
-        if (channel.preRelease !== null && channel.preRelease !== `-${channel.name}.N`) {
+        if (isSnapshotChannel(channel)) {
+            const validForms = [`-${channel.name}.T`, `-${channel.name}.{{timestamp}}`];
+            if (channel.preRelease === null || !validForms.includes(channel.preRelease)) {
+                problems.push(
+                    `${channel.name}: snapshot channel pre-release form must be -${channel.name}.{{timestamp}} or -${channel.name}.T`,
+                );
+            }
+            problems.push(...snapshotTargetProblems(channel));
+        } else if (channel.preRelease !== null && channel.preRelease !== `-${channel.name}.N`) {
             problems.push(`${channel.name}: the pre-release form must be -${channel.name}.N`);
         }
         if (channel.supports.length === 0) {
@@ -110,7 +167,9 @@ export function registryProblems(channels: readonly Channel[]): string[] {
     if (stable[0] && byRank.at(-1) !== stable[0]) {
         problems.push("stable must have the highest rank");
     }
-    const names = byRank.filter((c) => c.preRelease !== null).map((c) => c.name);
+    const names = byRank
+        .filter((c) => c.preRelease !== null && !isSnapshotChannel(c))
+        .map((c) => c.name);
     if (names.some((name, index) => index > 0 && !(names[index - 1]! < name))) {
         problems.push("ranks must follow the SemVer order of the names (alpha < beta < rc)");
     }

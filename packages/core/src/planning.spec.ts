@@ -135,6 +135,80 @@ describe("planVersion", () => {
         expect(result.plan).toBeNull();
         expect(result.problems.join(" ")).toContain("not newer");
     });
+
+    it("plans a snapshot version using caller-supplied timestamp facts", () => {
+        const nightly: Channel = {
+            name: "nightly",
+            rank: 1,
+            preRelease: "-nightly.{{timestamp}}",
+            supports: ["major", "minor", "patch"],
+            targets: { npm: { exact: true, tag: "nightly" } },
+            trigger: "schedule",
+            versionScheme: "snapshot",
+        };
+        const all = [nightly, rc, stable];
+
+        const result = planVersion({
+            channel: nightly,
+            channels: all,
+            tags: ["v0.2.0", "v0.3.0-rc.1"],
+            detected: "0.3.0",
+            current: "0.3.0-rc.1",
+            snapshot: { timestamp: "20261214020000", sha: "abc1234" },
+        });
+
+        expect(result.problems).toEqual([]);
+        expect(result.plan?.version).toBe("0.3.0-nightly.20261214020000");
+        expect(result.plan?.counter).toBeNull();
+    });
+
+    it("fails closed when a snapshot channel is planned without a valid timestamp", () => {
+        const nightly: Channel = {
+            name: "nightly",
+            rank: 1,
+            preRelease: "-nightly.{{timestamp}}",
+            supports: ["major", "minor", "patch"],
+            targets: { npm: { exact: true, tag: "nightly" } },
+            trigger: "schedule",
+            versionScheme: "snapshot",
+        };
+
+        const result = planVersion({
+            channel: nightly,
+            channels: [nightly, stable],
+            tags: ["v0.2.0"],
+            detected: "0.3.0",
+            current: "0.2.0",
+        });
+
+        expect(result.plan).toBeNull();
+        expect(result.problems.join(" ")).toContain("14-digit UTC timestamp");
+    });
+
+    it("falls back to next patch base when skipIfUnchanged is false and engine detects nothing", () => {
+        const nightly: Channel = {
+            name: "nightly",
+            rank: 1,
+            preRelease: "-nightly.{{timestamp}}",
+            supports: ["major", "minor", "patch"],
+            targets: { npm: { exact: true, tag: "nightly" } },
+            trigger: "schedule",
+            versionScheme: "snapshot",
+            skipIfUnchanged: false,
+        };
+
+        const result = planVersion({
+            channel: nightly,
+            channels: [nightly, stable],
+            tags: ["v0.2.0"],
+            detected: null,
+            current: "0.2.0",
+            snapshot: { timestamp: "20261214020000" },
+        });
+
+        expect(result.problems).toEqual([]);
+        expect(result.plan?.version).toBe("0.2.1-nightly.20261214020000");
+    });
 });
 
 describe("changelogRange", () => {

@@ -81,7 +81,7 @@ export function planGitHubEnvironments(config: ReleaseConfig): EnvironmentPlan[]
     }
     if (tagPatterns.size === 0) tagPatterns.add(`${config.repository.tagPrefix}*`);
 
-    return [
+    const plans: EnvironmentPlan[] = [
         {
             role: "releasePr",
             name: names.releasePr,
@@ -107,6 +107,25 @@ export function planGitHubEnvironments(config: ReleaseConfig): EnvironmentPlan[]
             expectedSecrets: hasNpmPublisher(config) ? ["NPM_TOKEN"] : [],
         },
     ];
+
+    const seen = new Set(plans.map((entry) => entry.name));
+    for (const channel of config.channels) {
+        if (channel.trigger !== "schedule") continue;
+        const envName =
+            config.ci?.environments?.publishByChannel?.[channel.name] ?? `release-${channel.name}`;
+        if (seen.has(envName)) continue;
+        seen.add(envName);
+        plans.push({
+            role: "publish",
+            name: envName,
+            policies: [{ name: baseBranch, type: "branch" }],
+            requiresApproval: false,
+            preventSelfReview: false,
+            expectedSecrets: hasNpmPublisher(config) ? ["NPM_TOKEN"] : [],
+        });
+    }
+
+    return plans;
 }
 
 async function ghApi(

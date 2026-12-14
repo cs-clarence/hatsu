@@ -1,5 +1,5 @@
 import type { Channel } from "@hatsu-js/schema";
-import { channelOf } from "./channels.ts";
+import { channelOf, isSnapshotChannel } from "./channels.ts";
 import { compareSemver } from "./semver-compare.ts";
 
 export interface PlanChangelogRangeInput {
@@ -26,6 +26,10 @@ export interface ChangelogRangePlan {
 export function planChangelogRange(input: PlanChangelogRangeInput): ChangelogRangePlan {
     const rollup = input.rollup ?? true;
     const older = input.tags
+        .filter((candidate) => {
+            const candidateChannel = channelOf(candidate, input.channels);
+            return candidateChannel === null || !isSnapshotChannel(candidateChannel);
+        })
         .filter((candidate) => compareSemver(candidate, input.version) < 0)
         .sort((left, right) => compareSemver(left, right));
 

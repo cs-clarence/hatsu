@@ -251,4 +251,50 @@ describe("configProblems", () => {
         const config = base({ plugins: ["@acme/a", "@acme/a"] });
         expect(configProblems(config).join(" ")).toContain("plugin package ids must be unique");
     });
+
+    it("validates scheduled channel cron entries and defaultChannel restrictions", () => {
+        const nightlyChannel = {
+            name: "nightly",
+            rank: 1,
+            preRelease: "-nightly.{{timestamp}}",
+            supports: ["major", "minor", "patch"] as ("major" | "minor" | "patch")[],
+            targets: { npm: { exact: true, tag: "nightly" } },
+            trigger: "schedule" as const,
+            versionScheme: "snapshot" as const,
+        };
+        const stableChannel = {
+            name: "stable",
+            rank: 2,
+            preRelease: null,
+            supports: ["major", "minor", "patch"] as ("major" | "minor" | "patch")[],
+            targets: { npm: { exact: true, tag: "latest" } },
+            trigger: "tag" as const,
+            versionScheme: "counter" as const,
+        };
+
+        const missingCron = base({
+            channels: [nightlyChannel, stableChannel],
+            releasePr: { defaultChannel: "nightly" },
+            ci: { adapter: "github-actions", pin: "sha" },
+        });
+        const problems = configProblems(missingCron).join(" ");
+        expect(problems).toContain("cannot be a scheduled channel");
+        expect(problems).toContain("requires ci.schedules.channels.nightly");
+
+        const valid = base({
+            channels: [nightlyChannel, stableChannel],
+            ci: {
+                adapter: "github-actions",
+                pin: "sha",
+                schedules: { channels: { nightly: "0 2 * * *" } },
+                environments: {
+                    releasePr: "release-pr",
+                    tag: "release-tag",
+                    publish: "release",
+                    publishByChannel: { nightly: "release-nightly" },
+                },
+            },
+        });
+        expect(configProblems(valid)).toEqual([]);
+    });
 });

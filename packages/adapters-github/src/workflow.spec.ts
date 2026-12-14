@@ -398,6 +398,51 @@ describe("GitHubActionsWorkflow", () => {
             message: "missing top-level permissions: {}",
         });
     });
+
+    it("generates a privilege-split scheduled workflow for snapshot channels", async () => {
+        const config = makeConfig();
+        config.channels.unshift({
+            name: "nightly",
+            rank: 1,
+            preRelease: "-nightly.{{timestamp}}",
+            supports: ["major", "minor", "patch"],
+            targets: { npm: { exact: true, tag: "nightly" } },
+            trigger: "schedule",
+            versionScheme: "snapshot",
+        });
+        config.ci!.schedules = { channels: { nightly: "0 2 * * *" } };
+
+        const { byPath } = await generate(config);
+        const nightly = byPath[".github/workflows/release-nightly.yaml"];
+        expect(nightly).toBeDefined();
+        expect(() => parseYaml(nightly!)).not.toThrow();
+        expect(workflowProblems(".github/workflows/release-nightly.yaml", nightly!)).toEqual([]);
+        expect(nightly).toContain('cron: "0 2 * * *"');
+        expect(nightly).toContain('environment: "release-nightly"');
+        expect(nightly).toContain("--ephemeral");
+        expect(nightly).toContain("verify --channel");
+        expect(nightly).toContain('install-dependencies: "false"');
+        expect(byPath[".github/workflows/release-pr.yaml"]).not.toContain("nightly");
+    });
+
+    it("grants contents: write to scheduled publish when channel.tag is true", async () => {
+        const config = makeConfig();
+        config.channels.unshift({
+            name: "nightly",
+            rank: 1,
+            preRelease: "-nightly.{{timestamp}}",
+            supports: ["major", "minor", "patch"],
+            targets: { npm: { exact: true, tag: "nightly" } },
+            trigger: "schedule",
+            versionScheme: "snapshot",
+            tag: true,
+        });
+        config.ci!.schedules = { channels: { nightly: "0 2 * * *" } };
+
+        const { byPath } = await generate(config);
+        const nightly = byPath[".github/workflows/release-nightly.yaml"]!;
+        expect(nightly).toMatch(/publish:[\s\S]*contents: write/);
+    });
 });
 
 describe("workflowProblems", () => {

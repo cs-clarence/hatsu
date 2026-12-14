@@ -1,5 +1,5 @@
 import type { ReleaseConfig, VersionGroup } from "@hatsu-js/schema";
-import { registryProblems } from "./channels.ts";
+import { isScheduledChannel, registryProblems } from "./channels.ts";
 import type { Problems } from "./problems.ts";
 
 function drivers(groups: Record<string, VersionGroup>): string[] {
@@ -176,13 +176,57 @@ export function configProblems(config: ReleaseConfig): Problems {
         commitTypes.add(entry.type);
     }
 
-    if (
-        config.releasePr?.defaultChannel &&
-        !config.channels.some((channel) => channel.name === config.releasePr?.defaultChannel)
-    ) {
-        problems.push(
-            `releasePr.defaultChannel "${config.releasePr.defaultChannel}" is not a registered channel`,
+    if (config.releasePr?.defaultChannel) {
+        const defaultChannelRow = config.channels.find(
+            (channel) => channel.name === config.releasePr?.defaultChannel,
         );
+        if (!defaultChannelRow) {
+            problems.push(
+                `releasePr.defaultChannel "${config.releasePr.defaultChannel}" is not a registered channel`,
+            );
+        } else if (isScheduledChannel(defaultChannelRow)) {
+            problems.push(
+                `releasePr.defaultChannel "${defaultChannelRow.name}" cannot be a scheduled channel`,
+            );
+        }
+    }
+
+    const channelByName = new Map(config.channels.map((channel) => [channel.name, channel]));
+    if (config.ci) {
+        for (const channel of config.channels) {
+            if (isScheduledChannel(channel) && !config.ci.schedules?.channels?.[channel.name]) {
+                problems.push(
+                    `scheduled channel "${channel.name}" requires ci.schedules.channels.${channel.name}`,
+                );
+            }
+        }
+        for (const name of Object.keys(config.ci.schedules?.channels ?? {})) {
+            const channel = channelByName.get(name);
+            if (!channel) {
+                problems.push(`ci.schedules.channels.${name} is not a registered channel`);
+            } else if (!isScheduledChannel(channel)) {
+                problems.push(
+                    `ci.schedules.channels.${name} targets non-scheduled channel "${name}"`,
+                );
+            }
+        }
+        for (const name of Object.keys(config.ci.workflows?.scheduled ?? {})) {
+            const channel = channelByName.get(name);
+            if (!channel) {
+                problems.push(`ci.workflows.scheduled.${name} is not a registered channel`);
+            } else if (!isScheduledChannel(channel)) {
+                problems.push(
+                    `ci.workflows.scheduled.${name} targets non-scheduled channel "${name}"`,
+                );
+            }
+        }
+        for (const name of Object.keys(config.ci.environments?.publishByChannel ?? {})) {
+            if (!channelByName.has(name)) {
+                problems.push(
+                    `ci.environments.publishByChannel.${name} is not a registered channel`,
+                );
+            }
+        }
     }
 
     const branchTemplate = config.releasePr?.branchName;

@@ -103,4 +103,30 @@ describe("planChangelogRange", () => {
             skipVersions: [],
         });
     });
+
+    it("ignores snapshot channel tags when computing changelog ranges", () => {
+        const nightly: Channel = {
+            name: "nightly",
+            rank: 1,
+            preRelease: "-nightly.{{timestamp}}",
+            supports: ["major", "minor", "patch"],
+            targets: { npm: { exact: true, tag: "nightly" } },
+            trigger: "schedule",
+            versionScheme: "snapshot",
+        };
+        const withNightly = [nightly, rc, stable];
+
+        expect(
+            planChangelogRange({
+                version: "0.2.0",
+                channel: stable,
+                channels: withNightly,
+                tags: ["0.1.0", "0.2.0-nightly.20261214020000", "0.2.0-rc.1"],
+            }),
+        ).toEqual({
+            from: "0.1.0",
+            to: "0.2.0",
+            skipVersions: ["0.2.0-rc.1"],
+        });
+    });
 });

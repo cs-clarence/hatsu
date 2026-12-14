@@ -47,6 +47,8 @@ export const channelSchema = z.strictObject({
         .meta({ minProperties: 1 }),
     trigger: z.enum(["tag", "schedule"]).default("tag"),
     versionScheme: z.enum(["counter", "snapshot"]).default("counter"),
+    tag: z.boolean().optional(),
+    skipIfUnchanged: z.boolean().optional(),
 });
 export type Channel = z.infer<typeof channelSchema>;
 
@@ -262,6 +264,7 @@ export const ciSchema = z.strictObject({
         .strictObject({
             releasePrSync: z.string().min(1).optional(),
             tagReconcile: z.string().min(1).optional(),
+            channels: z.record(z.string().min(1), z.string().min(1)).optional(),
         })
         .optional(),
     workflows: z
@@ -271,6 +274,7 @@ export const ciSchema = z.strictObject({
             tag: z.string().min(1),
             publish: z.string().min(1),
             commits: z.string().min(1).optional(),
+            scheduled: z.record(z.string().min(1), z.string().min(1)).optional(),
         })
         .optional(),
     environments: z
@@ -278,6 +282,7 @@ export const ciSchema = z.strictObject({
             releasePr: z.string().min(1),
             tag: z.string().min(1),
             publish: z.string().min(1),
+            publishByChannel: z.record(z.string().min(1), z.string().min(1)).optional(),
         })
         .optional(),
     tools: z

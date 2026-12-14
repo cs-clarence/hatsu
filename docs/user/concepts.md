@@ -108,7 +108,7 @@ Not implemented yet:
 - plugin loading at runtime
 - other forges and engines
 - per-line required checks and follower chains
-- scheduled channels, snapshots, and release trains
+- multi-line coordinated release trains
 - Windows
 - resource limits for files, PR bodies, tags, and artifacts
 
