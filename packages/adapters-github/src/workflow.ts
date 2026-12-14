@@ -846,7 +846,6 @@ ${afterStep(config)}`;
 function scheduledWorkflow(
     config: ReleaseConfig,
     channel: ReleaseConfig["channels"][number],
-    workflowFilename: string,
     pins: ActionPins,
 ): string {
     const cron = config.ci?.schedules?.channels?.[channel.name];
@@ -942,7 +941,6 @@ ${dynamicMatrix()}    runs-on: ubuntu-latest
       CHANNEL: ${yaml(channel.name)}
       BASE_BRANCH: ${yaml(config.repository.baseBranch)}
       REF_NAME: ${gh("github.ref_name")}
-      WORKFLOW_FILE: ${yaml(workflowFilename)}
       REPO: ${gh("github.repository")}
       LINE: ${gh("matrix.line")}
     steps:
@@ -980,7 +978,15 @@ ${hatsuStep()}${
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/artifacts"
-          last_sha=$(gh api "repos/$REPO/actions/workflows/$WORKFLOW_FILE/runs?branch=$BASE_BRANCH&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // ""' 2>/dev/null || true)
+          artifact_name=$(CHANNEL="$CHANNEL" LINE="$LINE" node -e 'process.stdout.write("hatsu-published-" + process.env.CHANNEL + "-" + process.env.LINE.replace(/[^A-Za-z0-9._-]+/g, "_"))')
+          last_sha=$(gh api "repos/$REPO/actions/artifacts?name=$artifact_name&per_page=20" 2>/dev/null | BASE_BRANCH="$BASE_BRANCH" node -e '
+            const fs = require("fs");
+            try {
+              const data = JSON.parse(fs.readFileSync(0, "utf8"));
+              const match = (data.artifacts || []).find((entry) => entry.workflow_run && entry.workflow_run.head_branch === process.env.BASE_BRANCH && entry.workflow_run.head_sha);
+              if (match) process.stdout.write(match.workflow_run.head_sha);
+            } catch {}
+          ' || true)
           plan_args=(plan --channel "$CHANNEL" --line "$LINE")
           if [ -n "$last_sha" ]; then plan_args+=(--since "$last_sha"); fi
           node "$RUNNER_TEMP/hatsu.mjs" "\${plan_args[@]}" > "$RUNNER_TEMP/plan.json"
@@ -1068,6 +1074,24 @@ ${dockerSetup}${stageSteps}      - name: Publish
           VERSION: ${gh("steps.plan.outputs.version")}
           GH_TOKEN: ${gh("github.token")}
         run: node "$RUNNER_TEMP/hatsu.mjs" post-verify --version "$VERSION" --line "$LINE"
+      - name: Prepare published snapshot marker
+        if: ${skipGuard}
+        id: marker
+        env:
+          COMMIT_SHA: ${gh("github.sha")}
+        run: |
+          mkdir -p "$RUNNER_TEMP/published"
+          printf '%s\\n' "$COMMIT_SHA" > "$RUNNER_TEMP/published/commit"
+          artifact_name=$(CHANNEL="$CHANNEL" LINE="$LINE" node -e 'process.stdout.write("hatsu-published-" + process.env.CHANNEL + "-" + process.env.LINE.replace(/[^A-Za-z0-9._-]+/g, "_"))')
+          echo "name=$artifact_name" >> "$GITHUB_OUTPUT"
+      - name: Record published snapshot
+        if: ${skipGuard}
+        uses: ${pins.uploadArtifact}
+        with:
+          name: ${gh("steps.marker.outputs.name")}
+          path: ${gh("runner.temp")}/published/commit
+          retention-days: 90
+          if-no-files-found: error
 ${afterStep(config, skipGuard)}`;
 }
 
@@ -1368,10 +1392,9 @@ export class GitHubActionsWorkflow implements CiWorkflow {
                     `ci.workflows.scheduled.${channel.name} ("${scheduledPath}") must be a .yml or .yaml file under .github/workflows/`,
                 );
             }
-            const workflowFilename = scheduledPath.slice(".github/workflows/".length);
             files.push({
                 path: scheduledPath,
-                content: scheduledWorkflow(config, channel, workflowFilename, pins),
+                content: scheduledWorkflow(config, channel, pins),
             });
         }
         const seenPaths = new Set<string>();
