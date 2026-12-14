@@ -65,6 +65,36 @@ export function tagName(config: ReleaseConfig, line: string, version: string): s
         .replaceAll("{{channel}}", "");
 }
 
+function renderReleaseTemplate(
+    config: ReleaseConfig,
+    template: string,
+    line: string,
+    version: string,
+): string {
+    const baseName = path.posix.basename(line);
+    const rendered = template
+        .replaceAll("{{version}}", version)
+        .replaceAll("{{group}}", line)
+        .replaceAll("{{groupBaseName}}", baseName);
+    return rendered.includes("{{tag}}")
+        ? rendered.replaceAll("{{tag}}", tagName(config, line, version))
+        : rendered;
+}
+
+export function prTitle(config: ReleaseConfig, line: string, version: string): string {
+    const template =
+        config.releasePr?.prTitle ??
+        (driverCount(config) === 1
+            ? "chore(release): v{{version}}"
+            : "chore(release): {{group}} v{{version}}");
+    return renderReleaseTemplate(config, template, line, version);
+}
+
+export function commitMessage(config: ReleaseConfig, line: string, version: string): string {
+    const template = config.releasePr?.commitMessage ?? "chore(version): v{{version}}";
+    return renderReleaseTemplate(config, template, line, version);
+}
+
 export function releaseInfo(
     config: ReleaseConfig,
     branch: string,

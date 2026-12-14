@@ -7,7 +7,7 @@ import { LOCK_FILE, readLock } from "@hatsu-js/config";
 import { ciVerdict, syncPlan, versionOfTag } from "@hatsu-js/core";
 import type { Command } from "@commander-js/extra-typings";
 import { readEnvelope } from "./envelope.ts";
-import { branchName, githubForge, releaseInfo, tagName } from "./github.ts";
+import { branchName, githubForge, prTitle, releaseInfo, tagName } from "./github.ts";
 import { driverNames, lineTags } from "./lines.ts";
 
 export interface PushOptions {
@@ -77,10 +77,7 @@ export async function runPrOpenCommand(program: Command, options: PrOpenOptions)
         const envelope = await readEnvelope(options.envelope);
         const forge = githubForge(lock.config, new NodeCommandRunner());
         const branch = branchName(lock.config, envelope.line, envelope.version);
-        const title = (lock.config.releasePr?.prTitle ?? "chore(release): v{{version}}").replaceAll(
-            "{{version}}",
-            envelope.version,
-        );
+        const title = prTitle(lock.config, envelope.line, envelope.version);
         const body = await readFile(options.body, "utf8");
         const pull = await forge.openPull(
             { branch, base: lock.config.repository.baseBranch, title, body },

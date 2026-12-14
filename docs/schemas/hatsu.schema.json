@@ -713,7 +713,6 @@
                     "minLength": 1
                 },
                 "prTitle": {
-                    "default": "chore(release): v{{version}}",
                     "type": "string",
                     "minLength": 1
                 },
