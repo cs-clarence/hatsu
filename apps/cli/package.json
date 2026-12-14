@@ -1,6 +1,6 @@
 {
     "name": "@hatsu-js/cli",
-    "version": "0.3.0",
+    "version": "0.4.0",
     "description": "Hatsu command line interface",
     "license": "Apache-2.0",
     "repository": {
