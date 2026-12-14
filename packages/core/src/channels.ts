@@ -115,7 +115,8 @@ function snapshotTargetProblems(channel: Channel): string[] {
             ...(spec.tags ?? []),
         ];
         for (const target of floating) {
-            if (RESERVED_STABLE_TARGETS.has(target)) {
+            const rendered = target.replaceAll("{{channel}}", channel.name);
+            if (RESERVED_STABLE_TARGETS.has(target) || RESERVED_STABLE_TARGETS.has(rendered)) {
                 problems.push(
                     `${channel.name}: snapshot channel target "${target}" on ${publisherId} is reserved for stable`,
                 );

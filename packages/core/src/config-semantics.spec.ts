@@ -296,5 +296,47 @@ describe("configProblems", () => {
             },
         });
         expect(configProblems(valid)).toEqual([]);
+
+        const invalidScheduled = base({
+            channels: [
+                {
+                    ...nightlyChannel,
+                    targets: {
+                        npm: { exact: true, tag: "nightly" },
+                        gh: { exact: true },
+                    },
+                },
+                stableChannel,
+            ],
+            publish: {
+                enabled: true,
+                publishers: [
+                    { id: "npm", adapter: "npm" },
+                    { id: "gh", adapter: "github-release" },
+                ],
+            },
+            ci: {
+                adapter: "github-actions",
+                pin: "sha",
+                schedules: { channels: { nightly: "0 2 * * *" } },
+                workflows: {
+                    releasePr: ".github/workflows/release-pr.yaml",
+                    sync: ".github/workflows/release-pr-sync.yaml",
+                    tag: ".github/workflows/release-tag.yaml",
+                    publish: ".github/workflows/release.yaml",
+                    scheduled: { nightly: "workflows/nightly.yaml" },
+                },
+                environments: {
+                    releasePr: "release-pr",
+                    tag: "release-tag",
+                    publish: "release",
+                    publishByChannel: { nightly: "release" },
+                },
+            },
+        });
+        const badProblems = configProblems(invalidScheduled).join(" ");
+        expect(badProblems).toContain("tagless scheduled channel cannot target GitHub Release");
+        expect(badProblems).toContain("must be a .yml or .yaml path under .github/workflows/");
+        expect(badProblems).toContain("collides with a standard release environment");
     });
 });

@@ -4,6 +4,7 @@ import { NodeCommandRunner } from "@hatsu-js/command-runner";
 import { Git } from "@hatsu-js/adapters-git";
 import { LOCK_FILE, readLock } from "@hatsu-js/config";
 import {
+    channelOf,
     compareSemver,
     isScheduledChannel,
     isSnapshotChannel,
@@ -122,20 +123,36 @@ export async function runPlanCommand(
             compareSemver(left.version, right.version),
         );
         const last = lineTagList.at(-1);
+        const lastChannelTag = isScheduledChannel(channel)
+            ? lineTagList
+                  .filter(
+                      (entry) =>
+                          channelOf(entry.version, lock.config.channels)?.name === channel.name,
+                  )
+                  .at(-1)
+            : undefined;
+        let baselineSha = sinceSha;
+        if (!baselineSha && lastChannelTag) {
+            try {
+                baselineSha = await git.revParse(`${lastChannelTag.tag}^{commit}`);
+            } catch {
+                baselineSha = undefined;
+            }
+        }
         const skipIfUnchanged = channel.skipIfUnchanged !== false;
         if (
             (options.mode ?? "auto") === "auto" &&
             isScheduledChannel(channel) &&
             skipIfUnchanged &&
-            sinceSha &&
+            baselineSha &&
             head &&
-            sinceSha === head
+            baselineSha === head
         ) {
             continue;
         }
         if ((options.mode ?? "auto") === "auto" && group.trigger.from === "paths") {
             if (!isScheduledChannel(channel) || skipIfUnchanged) {
-                const baseRef = sinceSha ?? last?.tag ?? EMPTY_TREE;
+                const baseRef = baselineSha ?? last?.tag ?? EMPTY_TREE;
                 const changed = await git.changes(baseRef, "HEAD");
                 if (
                     !triggerMatches(

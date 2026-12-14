@@ -108,11 +108,17 @@ export function planGitHubEnvironments(config: ReleaseConfig): EnvironmentPlan[]
         },
     ];
 
-    const seen = new Set(plans.map((entry) => entry.name));
+    const standardNames = new Set(plans.map((entry) => entry.name));
+    const seen = new Set(standardNames);
     for (const channel of config.channels) {
         if (channel.trigger !== "schedule") continue;
         const envName =
             config.ci?.environments?.publishByChannel?.[channel.name] ?? `release-${channel.name}`;
+        if (standardNames.has(envName)) {
+            throw new Error(
+                `scheduled channel "${channel.name}" publish environment "${envName}" collides with a standard release environment`,
+            );
+        }
         if (seen.has(envName)) continue;
         seen.add(envName);
         plans.push({

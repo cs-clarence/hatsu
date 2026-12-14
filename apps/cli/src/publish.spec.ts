@@ -278,4 +278,41 @@ describe("checkArtifactManifest", () => {
         expect(joined).toContain("not allowed for non-scheduled channel");
         expect(joined).toContain("missing commitSha");
     });
+
+    it("requires channel, configHash, ephemeral: true, and commitSha for scheduled channels", async () => {
+        const dir = await tempDir();
+        await writeFile(
+            path.join(dir, "hatsu.artifacts.json"),
+            JSON.stringify({
+                version: "0.3.0-nightly.20261214020000",
+                line: "core",
+                digest: "sha256:empty",
+                files: [],
+            }),
+        );
+        const nightly = {
+            name: "nightly",
+            rank: 1,
+            preRelease: "-nightly.{{timestamp}}",
+            supports: ["major", "minor", "patch"] as ("major" | "minor" | "patch")[],
+            targets: { npm: { exact: true, tag: "nightly" } },
+            trigger: "schedule" as const,
+            versionScheme: "snapshot" as const,
+        };
+
+        const result = await checkArtifactManifest(
+            dir,
+            "0.3.0-nightly.20261214020000",
+            "core",
+            nightly,
+            "sha256:expected",
+            "ci",
+        );
+
+        const joined = result.problems.join(" ");
+        expect(joined).toContain('must declare channel "nightly"');
+        expect(joined).toContain("configHash is missing or does not match");
+        expect(joined).toContain("must set ephemeral: true");
+        expect(joined).toContain("missing commitSha");
+    });
 });

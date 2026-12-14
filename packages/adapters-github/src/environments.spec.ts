@@ -119,6 +119,18 @@ describe("planGitHubEnvironments", () => {
             preventSelfReview: false,
             expectedSecrets: ["NPM_TOKEN"],
         });
+
+        config.ci = {
+            adapter: "github-actions",
+            pin: "sha",
+            environments: {
+                releasePr: "release-pr",
+                tag: "release-tag",
+                publish: "release",
+                publishByChannel: { nightly: "release" },
+            },
+        };
+        expect(() => planGitHubEnvironments(config)).toThrow(/collides with a standard/);
     });
 });
 

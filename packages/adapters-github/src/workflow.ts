@@ -186,9 +186,10 @@ runs:
 `;
 }
 
-function hatsuStep(): string {
+function hatsuStep(condition?: string): string {
+    const guard = condition ? `        if: ${condition}\n` : "";
     return `      - name: Fetch Hatsu
-        uses: ./.github/actions/hatsu-fetch
+${guard}        uses: ./.github/actions/hatsu-fetch
 `;
 }
 
@@ -629,7 +630,7 @@ ${hatsuStep()}      - name: Tag merged release pull requests
 ${eventJob}${reconcileJob}`;
 }
 
-function afterStep(config: ReleaseConfig): string {
+function afterStep(config: ReleaseConfig, condition?: string): string {
     const after = config.publish?.after ?? [];
     if (after.length === 0) return "";
     for (const argv of after) {
@@ -647,8 +648,9 @@ function afterStep(config: ReleaseConfig): string {
     const commands = after
         .map((argv) => argv.map((arg) => shell(arg)).join(" "))
         .join("\n          ");
+    const guard = condition ? `        if: ${condition}\n` : "";
     return `      - name: Run post-publish hooks
-        env:
+${guard}        env:
           GH_TOKEN: ${gh("github.token")}
         run: |
           ${commands}
@@ -844,6 +846,7 @@ ${afterStep(config)}`;
 function scheduledWorkflow(
     config: ReleaseConfig,
     channel: ReleaseConfig["channels"][number],
+    workflowFilename: string,
     pins: ActionPins,
 ): string {
     const cron = config.ci?.schedules?.channels?.[channel.name];
@@ -864,14 +867,27 @@ function scheduledWorkflow(
     const oci = registries.length > 0;
     const contentsPermission =
         channel.tag === true || hasGitHubReleasePublisher(config) ? "write" : "read";
+    const standardEnvs = new Set([
+        config.ci?.environments?.releasePr ?? "release-pr",
+        config.ci?.environments?.tag ?? "release-tag",
+        config.ci?.environments?.publish ?? "release",
+    ]);
     const publishEnv =
         config.ci?.environments?.publishByChannel?.[channel.name] ?? `release-${channel.name}`;
+    if (standardEnvs.has(publishEnv)) {
+        throw new Error(
+            `scheduled channel "${channel.name}" publish environment "${publishEnv}" collides with a standard release environment`,
+        );
+    }
+    const skipGuard = "steps.plan.outputs.skip == 'false'";
     const dockerSetup = oci
         ? `      - name: Set up Docker buildx
+        if: ${skipGuard}
         uses: ${pins.setupBuildx}
 ${registries
     .map(
         (registry) => `      - name: Log in to ${registry}
+        if: ${skipGuard}
         uses: ${pins.dockerLogin}
         with:
           registry: ${registry}
@@ -883,10 +899,15 @@ ${registries
         : "";
     const stageSteps = oci
         ? `      - name: Stage the release images
-        if: steps.plan.outputs.skip == 'false'
-        run: node "$RUNNER_TEMP/hatsu.mjs" stage --version "$VERSION" --line "$LINE" --artifacts "$RUNNER_TEMP/artifacts" --expected-digest "$ARTIFACTS_DIGEST"
+        if: ${skipGuard}
+        env:
+          VERSION: ${gh("steps.plan.outputs.version")}
+          ARTIFACTS_DIGEST: ${gh("steps.plan.outputs.digest")}
+        run: node "$RUNNER_TEMP/hatsu.mjs" stage --version "$VERSION" --line "$LINE" --channel "$CHANNEL" --artifacts "$RUNNER_TEMP/artifacts" --expected-digest "$ARTIFACTS_DIGEST"
       - name: Smoke the staged images
-        if: steps.plan.outputs.skip == 'false'
+        if: ${skipGuard}
+        env:
+          VERSION: ${gh("steps.plan.outputs.version")}
         run: node "$RUNNER_TEMP/hatsu.mjs" smoke --version "$VERSION" --line "$LINE" --artifacts "$RUNNER_TEMP/artifacts"
 `
         : "";
@@ -916,10 +937,21 @@ ${dynamicMatrix()}    runs-on: ubuntu-latest
     permissions:
       contents: read
       checks: read
+      actions: read
     env:
       CHANNEL: ${yaml(channel.name)}
+      BASE_BRANCH: ${yaml(config.repository.baseBranch)}
+      REF_NAME: ${gh("github.ref_name")}
+      WORKFLOW_FILE: ${yaml(workflowFilename)}
+      REPO: ${gh("github.repository")}
       LINE: ${gh("matrix.line")}
     steps:
+      - name: Verify the trigger branch
+        run: |
+          if [ "$REF_NAME" != "$BASE_BRANCH" ]; then
+            echo "::error::scheduled workflow ran on $REF_NAME, expected $BASE_BRANCH (GitHub Actions schedule requires the default branch to match repository.baseBranch)"
+            exit 1
+          fi
       - name: Check out the base commit
         uses: ${pins.checkout}
         with:
@@ -943,10 +975,15 @@ ${hatsuStep()}${
         run: node "$RUNNER_TEMP/hatsu.mjs" verify --channel "$CHANNEL" --line "$LINE"
       - name: Plan the snapshot release
         id: plan
+        env:
+          GH_TOKEN: ${gh("github.token")}
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/artifacts"
-          node "$RUNNER_TEMP/hatsu.mjs" plan --channel "$CHANNEL" --line "$LINE" > "$RUNNER_TEMP/plan.json"
+          last_sha=$(gh api "repos/$REPO/actions/workflows/$WORKFLOW_FILE/runs?branch=$BASE_BRANCH&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // ""' 2>/dev/null || true)
+          plan_args=(plan --channel "$CHANNEL" --line "$LINE")
+          if [ -n "$last_sha" ]; then plan_args+=(--since "$last_sha"); fi
+          node "$RUNNER_TEMP/hatsu.mjs" "\${plan_args[@]}" > "$RUNNER_TEMP/plan.json"
           version=$(PLAN="$RUNNER_TEMP/plan.json" LINE="$LINE" node -e '
             const fs = require("fs");
             const plans = JSON.parse(fs.readFileSync(process.env.PLAN, "utf8")).plans;
@@ -975,7 +1012,9 @@ ${dynamicMatrix()}    runs-on: ubuntu-latest
       packages: write
       id-token: write
       actions: write
+      checks: read
     env:
+      CHANNEL: ${yaml(channel.name)}
       LINE: ${gh("matrix.line")}
       NODE_AUTH_TOKEN: ${gh("secrets.NPM_TOKEN")}
     steps:
@@ -997,32 +1036,39 @@ ${dynamicMatrix()}    runs-on: ubuntu-latest
             echo "skip=true" >> "$GITHUB_OUTPUT"
           fi
       - name: Check out the workflow commit
-        if: steps.plan.outputs.skip == 'false'
+        if: ${skipGuard}
         uses: ${pins.checkout}
         with:
           ref: ${gh("github.sha")}
           fetch-depth: 0
           persist-credentials: false
       - name: Set up the workspace
-        if: steps.plan.outputs.skip == 'false'
+        if: ${skipGuard}
         uses: ./.github/actions/hatsu-setup
         with:
           install-dependencies: "false"
-${hatsuStep()}${dockerSetup}${stageSteps}      - name: Publish
-        if: steps.plan.outputs.skip == 'false'
+${hatsuStep(skipGuard)}      - name: Verify the scheduled release commit
+        if: ${skipGuard}
+        env:
+          VERSION: ${gh("steps.plan.outputs.version")}
+          COMMIT_SHA: ${gh("github.sha")}
+          GH_TOKEN: ${gh("github.token")}
+        run: node "$RUNNER_TEMP/hatsu.mjs" verify --channel "$CHANNEL" --version "$VERSION" --line "$LINE" --sha "$COMMIT_SHA"
+${dockerSetup}${stageSteps}      - name: Publish
+        if: ${skipGuard}
         env:
           VERSION: ${gh("steps.plan.outputs.version")}
           ARTIFACTS_DIGEST: ${gh("steps.plan.outputs.digest")}
           GH_TOKEN: ${gh("github.token")}
           GITHUB_TOKEN: ${gh("github.token")}
-        run: node "$RUNNER_TEMP/hatsu.mjs" publish --version "$VERSION" --line "$LINE" --artifacts "$RUNNER_TEMP/artifacts" --expected-digest "$ARTIFACTS_DIGEST"
+        run: node "$RUNNER_TEMP/hatsu.mjs" publish --version "$VERSION" --line "$LINE" --channel "$CHANNEL" --artifacts "$RUNNER_TEMP/artifacts" --expected-digest "$ARTIFACTS_DIGEST"
       - name: Verify what was published
-        if: steps.plan.outputs.skip == 'false'
+        if: ${skipGuard}
         env:
           VERSION: ${gh("steps.plan.outputs.version")}
           GH_TOKEN: ${gh("github.token")}
         run: node "$RUNNER_TEMP/hatsu.mjs" post-verify --version "$VERSION" --line "$LINE"
-${afterStep(config)}`;
+${afterStep(config, skipGuard)}`;
 }
 
 export function workflowProblems(path: string, content: string): WorkflowProblem[] {
@@ -1311,15 +1357,31 @@ export class GitHubActionsWorkflow implements CiWorkflow {
         if (commits !== null) {
             files.push({ path: paths.commits, content: commits });
         }
+        const workflowPathPattern = /^\.github\/workflows\/[^/]+\.ya?ml$/;
         for (const channel of config.channels) {
             if (channel.trigger !== "schedule") continue;
             const scheduledPath =
                 config.ci?.workflows?.scheduled?.[channel.name] ??
                 `.github/workflows/release-${channel.name}.yaml`;
+            if (!workflowPathPattern.test(scheduledPath)) {
+                throw new Error(
+                    `ci.workflows.scheduled.${channel.name} ("${scheduledPath}") must be a .yml or .yaml file under .github/workflows/`,
+                );
+            }
+            const workflowFilename = scheduledPath.slice(".github/workflows/".length);
             files.push({
                 path: scheduledPath,
-                content: scheduledWorkflow(config, channel, pins),
+                content: scheduledWorkflow(config, channel, workflowFilename, pins),
             });
+        }
+        const seenPaths = new Set<string>();
+        for (const file of files) {
+            if (seenPaths.has(file.path)) {
+                throw new Error(
+                    `duplicate generated workflow path "${file.path}"; override ci.workflows or ci.workflows.scheduled to resolve the collision`,
+                );
+            }
+            seenPaths.add(file.path);
         }
         return files;
     }

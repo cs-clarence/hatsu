@@ -240,6 +240,7 @@ export function buildProgram(): Command {
         .requiredOption("--version <version>", "version to stage")
         .option("--line <line>", "driver line")
         .option("--tag <tag>", "release tag")
+        .option("--channel <name>", "expected release channel")
         .requiredOption("--artifacts <dir>", "artifact directory")
         .option("--expected-digest <digest>", "expected artifact manifest digest from build")
         .action(async (options) => {
@@ -263,6 +264,7 @@ export function buildProgram(): Command {
         .requiredOption("--version <version>", "version to publish")
         .option("--line <line>", "driver line")
         .option("--tag <tag>", "release tag")
+        .option("--channel <name>", "expected release channel")
         .requiredOption("--artifacts <dir>", "artifact directory")
         .option("--publisher <id>", "publish only this publisher")
         .option("--expected-digest <digest>", "expected artifact manifest digest from build")

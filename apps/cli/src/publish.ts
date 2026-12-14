@@ -6,6 +6,7 @@ import { NodeCommandRunner } from "@hatsu-js/command-runner";
 import { LOCK_FILE, readLock } from "@hatsu-js/config";
 import {
     channelOf,
+    ciVerdict,
     compareSemver,
     completeness,
     isScheduledChannel,
@@ -31,6 +32,7 @@ export interface PublishCommandOptions {
     readonly version: string;
     readonly line?: string;
     readonly tag?: string;
+    readonly channel?: string;
     readonly artifacts: string;
     readonly publisher?: string;
     readonly expectedDigest?: string;
@@ -72,19 +74,39 @@ export async function checkArtifactManifest(
         if (raw.version !== version)
             problems.push(`artifact manifest is for ${String(raw.version)}`);
         if (raw.line !== line) problems.push(`artifact manifest is for line ${String(raw.line)}`);
-        if (raw.channel !== undefined && raw.channel !== channel.name) {
-            problems.push(`artifact manifest is for channel ${String(raw.channel)}`);
-        }
-        if (raw.configHash !== undefined && raw.configHash !== configHash) {
-            problems.push("artifact manifest configHash does not match hatsu.config.lock.json");
+        const scheduled = isScheduledChannel(channel);
+        if (scheduled) {
+            if (raw.channel !== channel.name) {
+                problems.push(
+                    `scheduled artifact manifest must declare channel "${channel.name}" (got ${String(raw.channel)})`,
+                );
+            }
+            if (raw.configHash !== configHash) {
+                problems.push(
+                    "scheduled artifact manifest configHash is missing or does not match hatsu.config.lock.json",
+                );
+            }
+            if (raw.ephemeral !== true) {
+                problems.push("scheduled artifact manifest must set ephemeral: true");
+            }
+        } else {
+            if (raw.channel !== undefined && raw.channel !== channel.name) {
+                problems.push(`artifact manifest is for channel ${String(raw.channel)}`);
+            }
+            if (raw.configHash !== undefined && raw.configHash !== configHash) {
+                problems.push("artifact manifest configHash does not match hatsu.config.lock.json");
+            }
+            if (raw.ephemeral === true) {
+                problems.push(
+                    `ephemeral artifact manifest is not allowed for non-scheduled channel ${channel.name}`,
+                );
+            }
         }
         const ephemeral = raw.ephemeral === true;
-        if (ephemeral && !isScheduledChannel(channel)) {
-            problems.push(
-                `ephemeral artifact manifest is not allowed for non-scheduled channel ${channel.name}`,
-            );
-        }
-        if (ephemeral && (typeof raw.commitSha !== "string" || raw.commitSha.length === 0)) {
+        if (
+            (scheduled || ephemeral) &&
+            (typeof raw.commitSha !== "string" || raw.commitSha.length === 0)
+        ) {
             problems.push("ephemeral artifact manifest is missing commitSha");
         }
         if (typeof raw.digest !== "string" || raw.digest.length === 0) {
@@ -252,6 +274,11 @@ function resolveLine(
     if (!group || group.role !== "driver") throw new Error(`${line} is not a driver group`);
     const channel = channelOf(options.version, config.channels);
     if (!channel) throw new Error(`${options.version} is not on a registered channel`);
+    if (options.channel && channel.name !== options.channel) {
+        throw new Error(
+            `${options.version} belongs to channel "${channel.name}", not requested --channel "${options.channel}"`,
+        );
+    }
     return { line, channel, tag: options.tag ?? tagName(config, line, options.version) };
 }
 
@@ -280,6 +307,56 @@ export async function runPublishCommand(
         problems.push(
             ...(await previousReleaseProblems(config, line, options.version, channel, runner)),
         );
+        if (isScheduledChannel(channel)) {
+            const git = new Git(runner);
+            const head = await git.head();
+            const commitSha = manifestCheck.commitSha;
+            if (commitSha && commitSha !== head) {
+                problems.push(
+                    `artifact manifest commitSha ${commitSha} does not match checked-out HEAD ${head}`,
+                );
+            }
+            if (commitSha) {
+                const base = config.repository.baseBranch;
+                let onBase = false;
+                try {
+                    onBase = await git.isAncestor(commitSha, `origin/${base}`);
+                } catch {
+                    try {
+                        onBase = await git.isAncestor(commitSha, base);
+                    } catch {
+                        onBase = false;
+                    }
+                }
+                if (!onBase) problems.push(`${commitSha} is not on ${base}`);
+                const required = config.tagging?.requiredChecks ?? [];
+                if (required.length > 0) {
+                    const verdict = ciVerdict(
+                        await githubForge(config, runner).checks(commitSha),
+                        required,
+                    );
+                    if (verdict !== "passed") {
+                        problems.push(`required checks are ${verdict} on ${commitSha}`);
+                    }
+                }
+            }
+            if (channel.tag !== true) {
+                const ghTargets = (config.publish?.publishers ?? [])
+                    .filter((publisher) => !publisher.groups || publisher.groups.includes(line))
+                    .filter((publisher) => !options.publisher || publisher.id === options.publisher)
+                    .filter(
+                        (publisher) =>
+                            (publisher.adapter === "github-release" ||
+                                publisher.adapter === "builtin/github-release") &&
+                            Boolean(channel.targets[publisher.id]),
+                    );
+                for (const publisher of ghTargets) {
+                    problems.push(
+                        `tagless scheduled channel "${channel.name}" cannot publish to GitHub Release publisher "${publisher.id}"; set tag: true on the channel`,
+                    );
+                }
+            }
+        }
         const driver = config.versioning.groups[line];
         if (driver?.role === "driver" && (driver.dependsOn?.length ?? 0) > 0) {
             const git = new Git(runner);

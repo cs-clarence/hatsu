@@ -19,7 +19,7 @@ Nightly (and other scheduled snapshot) releases have different requirements:
 
 ### 1. Channel model (`trigger: "schedule"`, `versionScheme: "snapshot"`)
 
-The schema already reserves `trigger: "tag" | "schedule"` and `versionScheme: "counter" | "snapshot"` on `Channel` ([packages/schema/src/config.ts](/home/rencedm112/Repositories/hatsu/packages/schema/src/config.ts)). This design gives them concrete semantics:
+The schema already reserves `trigger: "tag" | "schedule"` and `versionScheme: "counter" | "snapshot"` on `Channel` ([packages/schema/src/config.ts](../../packages/schema/src/config.ts)). This design gives them concrete semantics:
 
 | Field                  | `counter` (existing)            | `snapshot` (new)                                                                                         |
 | ---------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------- |
@@ -120,7 +120,7 @@ export const channelSchema = z.strictObject({
 });
 ```
 
-And in `ciSchema` (keeping runner-specific cron & environments in `ci`, per [config-schema.md](/home/rencedm112/Repositories/hatsu/docs/config-schema.md)):
+And in `ciSchema` (keeping runner-specific cron & environments in `ci`, per [config-schema.md](../config-schema.md)):
 
 ```ts
 schedules: z

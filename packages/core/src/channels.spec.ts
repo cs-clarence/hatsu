@@ -117,6 +117,19 @@ describe("registryProblems", () => {
         const problems = registryProblems(bad).join(" ");
         expect(problems).toContain("snapshot channel pre-release form");
         expect(problems).toContain("reserved for stable");
+
+        const renderedReserved = [
+            channel({
+                name: "latest",
+                rank: 1,
+                preRelease: "-latest.{{timestamp}}",
+                trigger: "schedule",
+                versionScheme: "snapshot",
+                targets: { npm: { exact: true, tag: "{{channel}}" } },
+            }),
+            channel({ name: "stable", rank: 2, preRelease: null }),
+        ];
+        expect(registryProblems(renderedReserved).join(" ")).toContain("reserved for stable");
     });
 
     it("isolates snapshot regression from rc while still blocking after stable", () => {

@@ -443,6 +443,51 @@ describe("GitHubActionsWorkflow", () => {
         const nightly = byPath[".github/workflows/release-nightly.yaml"]!;
         expect(nightly).toMatch(/publish:[\s\S]*contents: write/);
     });
+
+    it("rejects colliding scheduled workflow paths and invalid workflow locations", async () => {
+        const colliding = makeConfig();
+        colliding.channels.unshift({
+            name: "tag",
+            rank: 1,
+            preRelease: "-tag.{{timestamp}}",
+            supports: ["major", "minor", "patch"],
+            targets: { npm: { exact: true, tag: "nightly" } },
+            trigger: "schedule",
+            versionScheme: "snapshot",
+        });
+        colliding.ci!.schedules = { channels: { tag: "0 2 * * *" } };
+        colliding.ci!.environments = {
+            releasePr: "release-pr",
+            tag: "release-tag",
+            publish: "release",
+            publishByChannel: { tag: "release-scheduled-tag" },
+        };
+        await expect(new GitHubActionsWorkflow().generate(colliding)).rejects.toThrow(
+            /duplicate generated workflow path/,
+        );
+
+        const badPath = makeConfig();
+        badPath.channels.unshift({
+            name: "nightly",
+            rank: 1,
+            preRelease: "-nightly.{{timestamp}}",
+            supports: ["major", "minor", "patch"],
+            targets: { npm: { exact: true, tag: "nightly" } },
+            trigger: "schedule",
+            versionScheme: "snapshot",
+        });
+        badPath.ci!.schedules = { channels: { nightly: "0 2 * * *" } };
+        badPath.ci!.workflows = {
+            releasePr: ".github/workflows/release-pr.yaml",
+            sync: ".github/workflows/release-pr-sync.yaml",
+            tag: ".github/workflows/release-tag.yaml",
+            publish: ".github/workflows/release.yaml",
+            scheduled: { nightly: "workflows/nightly.yaml" },
+        };
+        await expect(new GitHubActionsWorkflow().generate(badPath)).rejects.toThrow(
+            /\.github\/workflows\//,
+        );
+    });
 });
 
 describe("workflowProblems", () => {
