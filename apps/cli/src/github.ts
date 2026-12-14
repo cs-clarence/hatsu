@@ -72,13 +72,21 @@ function renderReleaseTemplate(
     version: string,
 ): string {
     const baseName = path.posix.basename(line);
-    const rendered = template
-        .replaceAll("{{version}}", version)
-        .replaceAll("{{group}}", line)
-        .replaceAll("{{groupBaseName}}", baseName);
-    return rendered.includes("{{tag}}")
-        ? rendered.replaceAll("{{tag}}", tagName(config, line, version))
-        : rendered;
+    let cachedTag: string | undefined;
+    return template.replace(/\{\{(version|group|groupBaseName|tag)\}\}/g, (_match, token) => {
+        switch (token) {
+            case "version":
+                return version;
+            case "group":
+                return line;
+            case "groupBaseName":
+                return baseName;
+            case "tag":
+                return (cachedTag ??= tagName(config, line, version));
+            default:
+                return _match;
+        }
+    });
 }
 
 export function prTitle(config: ReleaseConfig, line: string, version: string): string {

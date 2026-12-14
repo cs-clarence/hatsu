@@ -116,4 +116,35 @@ describe("prTitle and commitMessage", () => {
             "chore(version): @acme/tsconfig tsconfig-v1.2.3",
         );
     });
+
+    it("renders templates in a single literal pass without rescanning replacement values", () => {
+        const config = configSchema.parse({
+            repository: { forge: "github", owner: "acme", name: "widget" },
+            engine: { adapter: "git-cliff" },
+            channels: [
+                {
+                    name: "stable",
+                    rank: 1,
+                    preRelease: null,
+                    supports: ["major", "minor", "patch"],
+                    targets: { npm: { tag: "latest" } },
+                },
+            ],
+            versioning: {
+                groups: {
+                    "@acme/{{tag}}": {
+                        role: "driver",
+                        tag: "$&-v{{version}}",
+                        versionSource: "package.json",
+                        files: [{ path: "package.json", kind: "manifest" }],
+                    },
+                },
+            },
+            releasePr: {
+                prTitle: "release {{group}} {{tag}}",
+            },
+        });
+
+        expect(prTitle(config, "@acme/{{tag}}", "1.2.3")).toBe("release @acme/{{tag}} $&-v1.2.3");
+    });
 });
