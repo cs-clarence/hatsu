@@ -279,7 +279,7 @@ It uses `GITHUB_TOKEN` or `GH_TOKEN`. With `--dry-run`, it prints `{ branch, hea
 ## `hatsu pr`
 
 ```text
-hatsu pr <open|sync>
+hatsu pr <open|sync|check>
 ```
 
 ### `hatsu pr open`
@@ -306,6 +306,15 @@ This command reads the lock, open pull requests, comment markers, tags, and the 
 A stale PR stops after `releasePr.sync.maxAttempts` closed attempts for its branch; the command exits `1` and leaves the decision to an operator.
 
 It prints the actions as JSON. With `--dry-run`, it prints the plan and makes no changes.
+
+### `hatsu pr check`
+
+| Option            | Required | Meaning                                                                  |
+| ----------------- | -------- | ------------------------------------------------------------------------ |
+| `--branch <name>` | Yes      | Pull request head branch name (matched against `releasePr.branchName`).  |
+| `--inspect`       | No       | Also inspect dependency lines' publishers to confirm they are published. |
+
+This command checks release PR preconditions for lines that declare `dependsOn`. Non-release branches (or release branches without `dependsOn`) exit `0` immediately. For dependent release branches, it verifies each dependency driver's current manifest version is tagged and an ancestor of `HEAD`, and with `--inspect`, verifies each dependency's publishers report that version as complete.
 
 ## `hatsu tag`
 

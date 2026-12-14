@@ -120,6 +120,7 @@ const driverGroupSchema = z.strictObject({
     ...versionGroupBase,
     role: z.literal("driver"),
     follows: z.never().optional(),
+    dependsOn: z.array(z.string().min(1)).optional(),
     versionSource: z.string().min(1).optional(),
     trigger: triggerSchema.optional(),
     tag: z.string().min(1).optional(),
@@ -129,6 +130,7 @@ const followerGroupSchema = z.strictObject({
     ...versionGroupBase,
     role: z.literal("follower"),
     follows: z.string().min(1),
+    dependsOn: z.never().optional(),
     versionSource: z.never().optional(),
     trigger: z.never().optional(),
     tag: z

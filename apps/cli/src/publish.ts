@@ -15,9 +15,12 @@ import {
     type AbandonedRelease,
     type Problems,
 } from "@hatsu-js/core";
+import { BuiltinManifestSync } from "@hatsu-js/manifest-sync";
 import type { CommandRunner, PublishContext } from "@hatsu-js/plugin-api";
 import type { Channel, ReleaseConfig } from "@hatsu-js/schema";
+import { OptimizedSystem } from "@omni-oss/system-interface";
 import type { Command } from "@commander-js/extra-typings";
+import { dependencyGitProblems, dependencyPublishProblems } from "./dependencies.ts";
 import { tagName } from "./github.ts";
 import { driverNames, lineTags } from "./lines.ts";
 import { publishersFor } from "./publishers.ts";
@@ -240,6 +243,25 @@ export async function runPublishCommand(
         problems.push(
             ...(await previousReleaseProblems(config, line, options.version, channel, runner)),
         );
+        const driver = config.versioning.groups[line];
+        if (driver?.role === "driver" && (driver.dependsOn?.length ?? 0) > 0) {
+            const git = new Git(runner);
+            const system = await OptimizedSystem.create();
+            const manifests = new BuiltinManifestSync({ system });
+            const depGit = await dependencyGitProblems(
+                config,
+                line,
+                await git.head(),
+                git,
+                manifests,
+            );
+            problems.push(...depGit.problems);
+            if (depGit.resolved.length > 0) {
+                problems.push(
+                    ...(await dependencyPublishProblems(config, line, depGit.resolved, runner)),
+                );
+            }
+        }
         if (problems.length > 0) {
             console.log(
                 JSON.stringify(
@@ -255,6 +277,7 @@ export async function runPublishCommand(
                     4,
                 ),
             );
+            for (const problem of problems) console.error(problem);
             process.exitCode = 1;
             return;
         }

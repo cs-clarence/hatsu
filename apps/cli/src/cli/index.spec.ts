@@ -55,4 +55,10 @@ describe("cli", () => {
         const plan = buildProgram().commands.find((command) => command.name() === "plan");
         expect(plan?.options.map((option) => option.long)).toContain("--line");
     });
+
+    it("declares pr check with --branch and --inspect", () => {
+        const pr = buildProgram().commands.find((command) => command.name() === "pr");
+        const check = pr?.commands.find((command) => command.name() === "check");
+        expect(check?.options.map((option) => option.long)).toEqual(["--branch", "--inspect"]);
+    });
 });

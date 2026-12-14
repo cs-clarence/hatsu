@@ -47,6 +47,38 @@ function cycleProblems(groups: Record<string, VersionGroup>): Problems {
     return problems;
 }
 
+function dependsOnProblems(groups: Record<string, VersionGroup>): Problems {
+    const state = new Map<string, "visiting" | "done">();
+    const problems: Problems = [];
+
+    const visit = (name: string, trail: string[]) => {
+        if (state.get(name) === "done") return;
+        if (state.get(name) === "visiting") {
+            problems.push(`dependsOn cycles through ${[...trail, name].join(" -> ")}`);
+            return;
+        }
+        state.set(name, "visiting");
+        const group = groups[name];
+        const deps = group?.role === "driver" ? (group.dependsOn ?? []) : [];
+        for (const dependency of deps) {
+            if (dependency === name) {
+                problems.push(`${name}: dependsOn must not name itself`);
+                continue;
+            }
+            const target = groups[dependency];
+            if (!target || target.role !== "driver") {
+                problems.push(`${name}: dependsOn must name a driver (${dependency})`);
+                continue;
+            }
+            visit(dependency, [...trail, name]);
+        }
+        state.set(name, "done");
+    };
+
+    for (const name of Object.keys(groups)) visit(name, []);
+    return problems;
+}
+
 /** Semantic checks for a resolved config; returns every problem rather than the first. */
 export function configProblems(config: ReleaseConfig): Problems {
     const problems: Problems = [...registryProblems(config.channels)];
@@ -98,6 +130,7 @@ export function configProblems(config: ReleaseConfig): Problems {
         }
     }
     problems.push(...cycleProblems(groups));
+    problems.push(...dependsOnProblems(groups));
 
     const publishers = config.publish?.publishers ?? [];
     const publisherIds = new Set<string>();

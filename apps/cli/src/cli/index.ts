@@ -5,6 +5,7 @@ import { runBuildCommand } from "../build.ts";
 import { runCiCommand } from "../ci.ts";
 import { runCommitVerifyCommand } from "../commit.ts";
 import { runConfigCommand } from "../config.ts";
+import { runPrCheckCommand } from "../dependencies.ts";
 import { runHooksInstallCommand, runHooksUninstallCommand } from "../hooks.ts";
 import {
     runPrOpenCommand,
@@ -156,6 +157,13 @@ export function buildProgram(): Command {
         .description("Reconcile stale release PRs")
         .action(async () => {
             await runPrSyncCommand(program);
+        });
+    pr.command("check")
+        .description("Verify release PR preconditions such as dependsOn lines")
+        .requiredOption("--branch <name>", "pull request head branch name")
+        .option("--inspect", "also verify dependency lines are published on their registries")
+        .action(async (options) => {
+            await runPrCheckCommand(program, options);
         });
 
     const tag = program.command("tag").description("Tagging operations");

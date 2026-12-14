@@ -13,6 +13,7 @@ import {
 import { OptimizedSystem } from "@omni-oss/system-interface";
 import type { ReleaseConfig } from "@hatsu-js/schema";
 import type { Command } from "@commander-js/extra-typings";
+import { dependencyGitProblems } from "./dependencies.ts";
 import { githubForge, tagName } from "./github.ts";
 import { driverNames, groupsForLine, lineTags } from "./lines.ts";
 
@@ -110,6 +111,9 @@ export async function runVerifyCommand(
         const tags = await git.tags();
         const lineVersions = lineTags(groups[0]!, tags).map((entry) => `v${entry.version}`);
         problems.push(...regressionProblems(version, lineVersions, config.channels));
+
+        const depCheck = await dependencyGitProblems(config, line, commit, git, manifests);
+        problems.push(...depCheck.problems);
 
         const required = config.tagging?.requiredChecks ?? [];
         if (required.length > 0) {
