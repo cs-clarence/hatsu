@@ -2,7 +2,7 @@ import path from "node:path";
 import { Git } from "@hatsu-js/adapters-git";
 import { NodeCommandRunner } from "@hatsu-js/command-runner";
 import { LOCK_FILE, readLock } from "@hatsu-js/config";
-import { channelOf, type Problems } from "@hatsu-js/core";
+import { channelOf, publishTargets, type Problems } from "@hatsu-js/core";
 import { BuiltinManifestSync } from "@hatsu-js/manifest-sync";
 import type { CommandRunner, Git as GitPort, ManifestSync } from "@hatsu-js/plugin-api";
 import type { ReleaseConfig } from "@hatsu-js/schema";
@@ -114,24 +114,37 @@ export async function dependencyPublishProblems(
         }
         const publishers = publishersFor(config, runner, dep.line);
         for (const publisher of publishers) {
-            if (!publisher.capabilities.inspect || !publisher.inspect) continue;
+            const targets = publishTargets(dep.version, depChannel, publisher.id);
+            if (targets.length === 0) continue;
+            const ctx = {
+                config,
+                line: dep.line,
+                tag: dep.tag,
+                version: dep.version,
+                channel: depChannel,
+                dryRun: true,
+            };
             try {
-                const result = await publisher.inspect(
-                    {
-                        config,
-                        line: dep.line,
-                        tag: dep.tag,
-                        version: dep.version,
-                        channel: depChannel,
-                        dryRun: true,
-                    },
-                    dep.version,
-                );
-                if (!result.complete) {
-                    const detail = result.problems.join("; ");
-                    problems.push(
-                        `${line}: dependency ${dep.line}@${dep.version} is not published (${publisher.id}: ${detail})`,
-                    );
+                if (targets.includes(dep.version)) {
+                    if (!publisher.capabilities.inspect || !publisher.inspect) continue;
+                    const result = await publisher.inspect(ctx, dep.version);
+                    if (!result.complete) {
+                        const detail = result.problems.join("; ");
+                        problems.push(
+                            `${line}: dependency ${dep.line}@${dep.version} is not published (${publisher.id}: ${detail})`,
+                        );
+                    }
+                } else {
+                    const states = await publisher.snapshot(ctx, targets);
+                    const missing = targets.filter((target) => {
+                        const state = states[target];
+                        return !state?.exists || state.version !== dep.version;
+                    });
+                    if (missing.length > 0) {
+                        problems.push(
+                            `${line}: dependency ${dep.line}@${dep.version} is not published (${publisher.id}: targets not at ${dep.version}: ${missing.join(", ")})`,
+                        );
+                    }
                 }
             } catch (error) {
                 problems.push(

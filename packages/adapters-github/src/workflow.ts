@@ -1023,8 +1023,7 @@ function commitsWorkflow(config: ReleaseConfig, pins: ActionPins): string | null
         if: github.event_name == 'pull_request'
         env:
           HEAD_REF: ${gh("github.head_ref")}
-          GH_TOKEN: ${gh("github.token")}
-        run: node "$RUNNER_TEMP/hatsu.mjs" pr check --branch "$HEAD_REF" --inspect
+        run: node "$RUNNER_TEMP/hatsu.mjs" pr check --branch "$HEAD_REF"
 `
         : "";
     const fetchTags = checkDependencies

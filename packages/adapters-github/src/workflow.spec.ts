@@ -184,7 +184,8 @@ describe("GitHubActionsWorkflow", () => {
         };
         const withDeps = await generate(depConfig);
         const commits = withDeps.byPath[".github/workflows/commits.yaml"]!;
-        expect(commits).toContain('pr check --branch "$HEAD_REF" --inspect');
+        expect(commits).toContain('pr check --branch "$HEAD_REF"');
+        expect(commits).not.toContain("--inspect");
         expect(commits).toContain("fetch-tags: true");
     });
 

@@ -74,7 +74,11 @@ export async function runVerifyCommand(
         const channel = channelOf(version, config.channels);
         if (!channel) problems.push(`${version} is not on a registered channel`);
 
-        const commit = options.sha ?? (await git.head());
+        const head = await git.head();
+        const commit = options.sha ?? head;
+        if (options.sha && head !== commit) {
+            problems.push(`checked-out HEAD ${head} does not match requested --sha ${commit}`);
+        }
         const tagCommit = await git.revParse(`${options.tag}^{commit}`);
         if (tagCommit !== commit) {
             problems.push(`tag ${options.tag} points at ${tagCommit}, not ${commit}`);

@@ -197,4 +197,92 @@ describe("dependencyPublishProblems", () => {
         );
         expect(problems).toEqual([]);
     });
+
+    it("honors non-exact OCI targets via snapshot instead of requiring an exact version tag", async () => {
+        const config = configSchema.parse({
+            repository: { forge: "github", owner: "acme", name: "widget" },
+            engine: { adapter: "git-cliff" },
+            channels: [
+                {
+                    name: "stable",
+                    rank: 1,
+                    supports: ["major", "minor", "patch"],
+                    targets: {
+                        ghcr: { exact: false, tag: "latest" },
+                        "npm-solid": { tag: "latest" },
+                    },
+                },
+            ],
+            versioning: {
+                groups: {
+                    core: {
+                        role: "driver",
+                        versionSource: "package.json",
+                        trigger: { from: "paths", include: ["packages/core/**"] },
+                        tag: "v{{version}}",
+                        files: [{ path: "package.json", kind: "manifest" }],
+                    },
+                    "@acme/solid": {
+                        role: "driver",
+                        dependsOn: ["core"],
+                        versionSource: "packages/solid/package.json",
+                        trigger: { from: "paths", include: ["packages/solid/**"] },
+                        tag: "{{groupBaseName}}-v{{version}}",
+                        files: [{ path: "packages/solid/package.json", kind: "manifest" }],
+                    },
+                },
+            },
+            publish: {
+                enabled: true,
+                publishers: [
+                    {
+                        id: "ghcr",
+                        adapter: "oci",
+                        groups: ["core"],
+                        options: {
+                            registry: "ghcr.io/acme",
+                            images: [{ name: "app", dockerfile: "Dockerfile", context: "." }],
+                        },
+                    },
+                    {
+                        id: "npm-solid",
+                        adapter: "npm",
+                        groups: ["@acme/solid"],
+                        options: { packages: [{ name: "@acme/solid", dir: "packages/solid" }] },
+                    },
+                ],
+            },
+        });
+
+        const calls: string[][] = [];
+        const runner: CommandRunner = {
+            async run(command): Promise<CommandResult> {
+                calls.push([...command]);
+                if (command.includes("{{json .Image}}")) {
+                    return {
+                        code: 0,
+                        stdout: JSON.stringify({
+                            config: { Labels: { "org.opencontainers.image.version": "1.0.0" } },
+                        }),
+                        stderr: "",
+                    };
+                }
+                return {
+                    code: 0,
+                    stdout: JSON.stringify({ Manifest: { digest: "sha256:abc123" } }),
+                    stderr: "",
+                };
+            },
+        };
+
+        const problems = await dependencyPublishProblems(
+            config,
+            "@acme/solid",
+            [{ line: "core", version: "1.0.0", tag: "v1.0.0" }],
+            runner,
+        );
+        expect(problems).toEqual([]);
+        expect(calls.some((cmd) => cmd.includes("ghcr.io/acme/app:latest"))).toBe(true);
+        expect(calls.some((cmd) => cmd.includes("ghcr.io/acme/app:1.0.0"))).toBe(false);
+    });
 });
