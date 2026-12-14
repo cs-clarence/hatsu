@@ -349,7 +349,8 @@ export async function runTagReconcileCommand(
             if (!info) continue;
             const driver = lock.config.versioning.groups[info.line];
             if (!driver || driver.role !== "driver") continue;
-            if (lineTags(driver, tags).some((entry) => entry.version === info.version)) continue;
+            if (lineTags(driver, tags, info.line).some((entry) => entry.version === info.version))
+                continue;
             const sha = pull.mergeSha ?? pull.headSha;
             if (!sha) {
                 console.error(`${pull.branch}: merged PR has no commit SHA`);

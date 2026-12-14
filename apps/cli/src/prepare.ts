@@ -68,7 +68,7 @@ export async function runPrepareCommand(
         const system = await OptimizedSystem.create();
         const manifests = new BuiltinManifestSync({ system, runner });
         const tags = await git.tags();
-        const lineTagList = lineTags(groups[0]!, tags)
+        const lineTagList = lineTags(groups[0]!, tags, line)
             .sort((left, right) => compareSemver(left.version, right.version))
             .map((entry) => entry.version);
 
