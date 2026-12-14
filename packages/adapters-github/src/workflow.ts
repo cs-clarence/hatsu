@@ -995,7 +995,10 @@ function commitsWorkflow(config: ReleaseConfig, pins: ActionPins): string | null
     if (ci?.enabled === false) return null;
     const checkPrTitle = ci?.checkPrTitle ?? true;
     const checkCommits = ci?.checkCommits ?? true;
-    if (!checkPrTitle && !checkCommits) return null;
+    const checkDependencies = Object.values(config.versioning.groups).some(
+        (group) => group.role === "driver" && (group.dependsOn?.length ?? 0) > 0,
+    );
+    if (!checkPrTitle && !checkCommits && !checkDependencies) return null;
 
     const node = config.ci?.node ?? "26";
     const titleStep = checkPrTitle
@@ -1013,6 +1016,18 @@ function commitsWorkflow(config: ReleaseConfig, pins: ActionPins): string | null
           BASE_SHA: ${gh("github.event.pull_request.base.sha")}
           HEAD_SHA: ${gh("github.event.pull_request.head.sha")}
         run: node "$RUNNER_TEMP/hatsu.mjs" commit verify --range "$BASE_SHA..$HEAD_SHA"
+`
+        : "";
+    const dependenciesStep = checkDependencies
+        ? `      - name: Verify release PR dependencies
+        if: github.event_name == 'pull_request'
+        env:
+          HEAD_REF: ${gh("github.head_ref")}
+        run: node "$RUNNER_TEMP/hatsu.mjs" pr check --branch "$HEAD_REF"
+`
+        : "";
+    const fetchTags = checkDependencies
+        ? `          fetch-tags: true
 `
         : "";
 
@@ -1038,14 +1053,14 @@ jobs:
       - name: Check out the pull request
         uses: ${pins.checkout}
         with:
-          fetch-depth: ${checkCommits ? 0 : 1}
-          persist-credentials: false
+          fetch-depth: ${checkCommits || checkDependencies ? 0 : 1}
+${fetchTags}          persist-credentials: false
       - name: Install Node
         uses: ${pins.setupNode} # v4
         with:
           node-version: ${yaml(node)}
           package-manager-cache: false
-${hatsuStep()}${titleStep}${commitsStep}`;
+${hatsuStep()}${titleStep}${commitsStep}${dependenciesStep}`;
 }
 
 export interface GitHubActionsCiOptions {

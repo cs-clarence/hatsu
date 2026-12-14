@@ -13,6 +13,7 @@ import {
 import { OptimizedSystem } from "@omni-oss/system-interface";
 import type { ReleaseConfig } from "@hatsu-js/schema";
 import type { Command } from "@commander-js/extra-typings";
+import { dependencyGitProblems } from "./dependencies.ts";
 import { githubForge, tagName } from "./github.ts";
 import { driverNames, groupsForLine, lineTags } from "./lines.ts";
 
@@ -73,7 +74,11 @@ export async function runVerifyCommand(
         const channel = channelOf(version, config.channels);
         if (!channel) problems.push(`${version} is not on a registered channel`);
 
-        const commit = options.sha ?? (await git.head());
+        const head = await git.head();
+        const commit = options.sha ?? head;
+        if (options.sha && head !== commit) {
+            problems.push(`checked-out HEAD ${head} does not match requested --sha ${commit}`);
+        }
         const tagCommit = await git.revParse(`${options.tag}^{commit}`);
         if (tagCommit !== commit) {
             problems.push(`tag ${options.tag} points at ${tagCommit}, not ${commit}`);
@@ -110,6 +115,9 @@ export async function runVerifyCommand(
         const tags = await git.tags();
         const lineVersions = lineTags(groups[0]!, tags).map((entry) => `v${entry.version}`);
         problems.push(...regressionProblems(version, lineVersions, config.channels));
+
+        const depCheck = await dependencyGitProblems(config, line, commit, git, manifests);
+        problems.push(...depCheck.problems);
 
         const required = config.tagging?.requiredChecks ?? [];
         if (required.length > 0) {

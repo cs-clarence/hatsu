@@ -169,6 +169,26 @@ describe("GitHubActionsWorkflow", () => {
         expect(disabled.byPath[".github/workflows/commits.yaml"]).toBeUndefined();
     });
 
+    it("emits release PR dependency check in commits.yaml only when a driver declares dependsOn", async () => {
+        const plain = await generate();
+        expect(plain.byPath[".github/workflows/commits.yaml"]).not.toContain("pr check");
+
+        const depConfig = makeConfig();
+        depConfig.versioning.groups.binding = {
+            role: "driver",
+            dependsOn: ["core"],
+            versionSource: "packages/binding/package.json",
+            trigger: { from: "paths", include: ["packages/binding/**"] },
+            tag: "{{groupBaseName}}-v{{version}}",
+            files: [{ path: "packages/binding/package.json", kind: "manifest" }],
+        };
+        const withDeps = await generate(depConfig);
+        const commits = withDeps.byPath[".github/workflows/commits.yaml"]!;
+        expect(commits).toContain('pr check --branch "$HEAD_REF"');
+        expect(commits).not.toContain("--inspect");
+        expect(commits).toContain("fetch-tags: true");
+    });
+
     it("installs git-cliff with cargo binstall in the setup action", async () => {
         const { byPath } = await generate();
         const setup = byPath[setupActionPath()]!;

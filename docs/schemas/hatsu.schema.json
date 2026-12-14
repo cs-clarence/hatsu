@@ -366,6 +366,13 @@
                                     "follows": {
                                         "not": {}
                                     },
+                                    "dependsOn": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string",
+                                            "minLength": 1
+                                        }
+                                    },
                                     "versionSource": {
                                         "type": "string",
                                         "minLength": 1
@@ -574,6 +581,9 @@
                                     "follows": {
                                         "type": "string",
                                         "minLength": 1
+                                    },
+                                    "dependsOn": {
+                                        "not": {}
                                     },
                                     "versionSource": {
                                         "not": {}

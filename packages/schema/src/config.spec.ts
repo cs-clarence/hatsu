@@ -179,6 +179,21 @@ describe("config schema", () => {
         expect(
             versionGroupSchema.safeParse({ role: "driver", follows: "core", files }).success,
         ).toBe(false);
+        expect(
+            versionGroupSchema.safeParse({
+                role: "follower",
+                follows: "core",
+                dependsOn: ["core"],
+                files,
+            }).success,
+        ).toBe(false);
+        expect(
+            versionGroupSchema.safeParse({
+                role: "driver",
+                dependsOn: ["core"],
+                files,
+            }).success,
+        ).toBe(true);
     });
 
     it("rejects trigger fields that do not belong to the chosen kind", () => {

@@ -130,6 +130,58 @@ describe("configProblems", () => {
         expect(configProblems(config).join(" ")).toContain("follows must name a driver");
     });
 
+    it("validates dependsOn references and detects cycles", () => {
+        const valid = base({
+            versioning: {
+                groups: {
+                    core: {
+                        role: "driver",
+                        versionSource: "package.json",
+                        trigger: { from: "paths", include: ["packages/core/**"] },
+                        tag: "v{{version}}",
+                        files: [{ path: "package.json", kind: "manifest" }],
+                    },
+                    binding: {
+                        role: "driver",
+                        dependsOn: ["core"],
+                        versionSource: "packages/binding/package.json",
+                        trigger: { from: "paths", include: ["packages/binding/**"] },
+                        tag: "{{groupBaseName}}-v{{version}}",
+                        files: [{ path: "packages/binding/package.json", kind: "manifest" }],
+                    },
+                },
+            },
+        });
+        expect(configProblems(valid)).toEqual([]);
+
+        const cyclic = base({
+            versioning: {
+                groups: {
+                    a: {
+                        role: "driver",
+                        dependsOn: ["b", "a", "missing"],
+                        versionSource: "packages/a/package.json",
+                        trigger: { from: "paths", include: ["packages/a/**"] },
+                        tag: "{{groupBaseName}}-v{{version}}",
+                        files: [{ path: "packages/a/package.json", kind: "manifest" }],
+                    },
+                    b: {
+                        role: "driver",
+                        dependsOn: ["a"],
+                        versionSource: "packages/b/package.json",
+                        trigger: { from: "paths", include: ["packages/b/**"] },
+                        tag: "{{groupBaseName}}-v{{version}}",
+                        files: [{ path: "packages/b/package.json", kind: "manifest" }],
+                    },
+                },
+            },
+        });
+        const issues = configProblems(cyclic).join(" | ");
+        expect(issues).toContain("dependsOn must not name itself");
+        expect(issues).toContain("dependsOn must name a driver (missing)");
+        expect(issues).toContain("dependsOn cycles through");
+    });
+
     it("refuses duplicate file ownership and tags", () => {
         const config = base({
             versioning: {
