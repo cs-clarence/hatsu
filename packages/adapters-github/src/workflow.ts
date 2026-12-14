@@ -980,7 +980,14 @@ ${hatsuStep()}${
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/artifacts"
           task_key=$(CHANNEL="$CHANNEL" LINE="$LINE" node -e 'const crypto = require("crypto"); process.stdout.write("hatsu-snapshot-" + crypto.createHash("sha256").update(process.env.CHANNEL + "\\0" + process.env.LINE).digest("hex").slice(0, 32))')
-          last_sha=$(gh api -X GET "repos/$REPO/deployments" -f task="$task_key" -f environment="$PUBLISH_ENV" -F per_page=1 --jq '.[0].sha // ""' 2>/dev/null || true)
+          last_sha=$(gh api --paginate --slurp -X GET "repos/$REPO/deployments" -f task="$task_key" -f environment="$PUBLISH_ENV" 2>/dev/null | node -e '
+            const fs = require("fs");
+            try {
+              const items = JSON.parse(fs.readFileSync(0, "utf8")).flat().filter((entry) => entry && typeof entry.sha === "string");
+              items.sort((left, right) => Date.parse(right.created_at || "") - Date.parse(left.created_at || "") || (Number(right.id) || 0) - (Number(left.id) || 0));
+              if (items[0]) process.stdout.write(items[0].sha);
+            } catch {}
+          ' || true)
           plan_args=(plan --channel "$CHANNEL" --line "$LINE")
           if [ -n "$last_sha" ]; then plan_args+=(--since "$last_sha"); fi
           node "$RUNNER_TEMP/hatsu.mjs" "\${plan_args[@]}" > "$RUNNER_TEMP/plan.json"

@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import type { WorkflowFileSystem } from "@hatsu-js/plugin-api";
 import { configSchema, type ReleaseConfig } from "@hatsu-js/schema";
 import { parse as parseYaml } from "yaml";
@@ -426,6 +427,22 @@ describe("GitHubActionsWorkflow", () => {
         expect(nightly).toContain("Record published snapshot");
         expect(nightly).toContain('install-dependencies: "false"');
         expect(byPath[".github/workflows/release-pr.yaml"]).not.toContain("nightly");
+
+        const selectorMatch = /deployments"[^\n]*\|\s*node -e '([\s\S]*?)' \|\| true/.exec(
+            nightly!,
+        );
+        expect(selectorMatch).not.toBeNull();
+        const selectedSha = execFileSync(process.execPath, ["-e", selectorMatch![1]!], {
+            input: JSON.stringify([
+                [
+                    { id: 10, sha: "older-sha-1111", created_at: "2026-12-13T02:00:00Z" },
+                    { id: 12, sha: "newest-sha-3333", created_at: "2026-12-14T02:00:00Z" },
+                ],
+                [{ id: 11, sha: "middle-sha-2222", created_at: "2026-12-14T02:00:00Z" }],
+            ]),
+            encoding: "utf8",
+        });
+        expect(selectedSha).toBe("newest-sha-3333");
     });
 
     it("grants contents: write to scheduled publish when channel.tag is true", async () => {
