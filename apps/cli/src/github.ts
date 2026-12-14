@@ -56,13 +56,28 @@ export function tagName(config: ReleaseConfig, line: string, version: string): s
         throw new Error(`${line} is not a driver with a tag template`);
     }
     const [major, minor] = version.split(".").slice(0, 2);
-    return driver.tag
-        .replaceAll("{{version}}", version)
-        .replaceAll("{{X.Y}}", `${major}.${minor}`)
-        .replaceAll("{{X}}", String(major))
-        .replaceAll("{{group}}", line)
-        .replaceAll("{{groupBaseName}}", path.posix.basename(line))
-        .replaceAll("{{channel}}", "");
+    const baseName = path.posix.basename(line);
+    return driver.tag.replace(
+        /\{\{(version|X\.Y|X|group|groupBaseName|channel)\}\}/g,
+        (match, token) => {
+            switch (token) {
+                case "version":
+                    return version;
+                case "X.Y":
+                    return `${major}.${minor}`;
+                case "X":
+                    return String(major);
+                case "group":
+                    return line;
+                case "groupBaseName":
+                    return baseName;
+                case "channel":
+                    return "";
+                default:
+                    return match;
+            }
+        },
+    );
 }
 
 function renderReleaseTemplate(

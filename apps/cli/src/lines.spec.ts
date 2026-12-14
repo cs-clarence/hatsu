@@ -25,4 +25,20 @@ describe("lineTags", () => {
             [],
         );
     });
+
+    it("uses path.posix.basename and literal callback replacement for special group names", () => {
+        const group = versionGroupSchema.parse({
+            role: "driver",
+            tag: "{{groupBaseName}}-v{{version}}",
+            versionSource: "packages/solid/package.json",
+            files: [{ path: "packages/solid/package.json", kind: "manifest" }],
+        });
+
+        expect(lineTags(group, ["solid-v1.0.0"], "solid/")).toEqual([
+            { tag: "solid-v1.0.0", version: "1.0.0" },
+        ]);
+        expect(lineTags(group, ["price$&-v1.0.0"], "@acme/price$&")).toEqual([
+            { tag: "price$&-v1.0.0", version: "1.0.0" },
+        ]);
+    });
 });
