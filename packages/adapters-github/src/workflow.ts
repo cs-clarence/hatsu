@@ -936,10 +936,11 @@ ${dynamicMatrix()}    runs-on: ubuntu-latest
     permissions:
       contents: read
       checks: read
-      actions: read
+      deployments: read
     env:
       CHANNEL: ${yaml(channel.name)}
       BASE_BRANCH: ${yaml(config.repository.baseBranch)}
+      PUBLISH_ENV: ${yaml(publishEnv)}
       REF_NAME: ${gh("github.ref_name")}
       REPO: ${gh("github.repository")}
       LINE: ${gh("matrix.line")}
@@ -978,15 +979,8 @@ ${hatsuStep()}${
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/artifacts"
-          artifact_name=$(CHANNEL="$CHANNEL" LINE="$LINE" node -e 'process.stdout.write("hatsu-published-" + process.env.CHANNEL + "-" + process.env.LINE.replace(/[^A-Za-z0-9._-]+/g, "_"))')
-          last_sha=$(gh api "repos/$REPO/actions/artifacts?name=$artifact_name&per_page=20" 2>/dev/null | BASE_BRANCH="$BASE_BRANCH" node -e '
-            const fs = require("fs");
-            try {
-              const data = JSON.parse(fs.readFileSync(0, "utf8"));
-              const match = (data.artifacts || []).find((entry) => entry.workflow_run && entry.workflow_run.head_branch === process.env.BASE_BRANCH && entry.workflow_run.head_sha);
-              if (match) process.stdout.write(match.workflow_run.head_sha);
-            } catch {}
-          ' || true)
+          task_key=$(CHANNEL="$CHANNEL" LINE="$LINE" node -e 'const crypto = require("crypto"); process.stdout.write("hatsu-snapshot-" + crypto.createHash("sha256").update(process.env.CHANNEL + "\\0" + process.env.LINE).digest("hex").slice(0, 32))')
+          last_sha=$(gh api -X GET "repos/$REPO/deployments" -f task="$task_key" -f environment="$PUBLISH_ENV" -F per_page=1 --jq '.[0].sha // ""' 2>/dev/null || true)
           plan_args=(plan --channel "$CHANNEL" --line "$LINE")
           if [ -n "$last_sha" ]; then plan_args+=(--since "$last_sha"); fi
           node "$RUNNER_TEMP/hatsu.mjs" "\${plan_args[@]}" > "$RUNNER_TEMP/plan.json"
@@ -1018,9 +1012,12 @@ ${dynamicMatrix()}    runs-on: ubuntu-latest
       packages: write
       id-token: write
       actions: write
+      deployments: write
       checks: read
     env:
       CHANNEL: ${yaml(channel.name)}
+      PUBLISH_ENV: ${yaml(publishEnv)}
+      REPO: ${gh("github.repository")}
       LINE: ${gh("matrix.line")}
       NODE_AUTH_TOKEN: ${gh("secrets.NPM_TOKEN")}
     steps:
@@ -1074,24 +1071,15 @@ ${dockerSetup}${stageSteps}      - name: Publish
           VERSION: ${gh("steps.plan.outputs.version")}
           GH_TOKEN: ${gh("github.token")}
         run: node "$RUNNER_TEMP/hatsu.mjs" post-verify --version "$VERSION" --line "$LINE"
-      - name: Prepare published snapshot marker
-        if: ${skipGuard}
-        id: marker
-        env:
-          COMMIT_SHA: ${gh("github.sha")}
-        run: |
-          mkdir -p "$RUNNER_TEMP/published"
-          printf '%s\\n' "$COMMIT_SHA" > "$RUNNER_TEMP/published/commit"
-          artifact_name=$(CHANNEL="$CHANNEL" LINE="$LINE" node -e 'process.stdout.write("hatsu-published-" + process.env.CHANNEL + "-" + process.env.LINE.replace(/[^A-Za-z0-9._-]+/g, "_"))')
-          echo "name=$artifact_name" >> "$GITHUB_OUTPUT"
       - name: Record published snapshot
         if: ${skipGuard}
-        uses: ${pins.uploadArtifact}
-        with:
-          name: ${gh("steps.marker.outputs.name")}
-          path: ${gh("runner.temp")}/published/commit
-          retention-days: 90
-          if-no-files-found: error
+        env:
+          VERSION: ${gh("steps.plan.outputs.version")}
+          COMMIT_SHA: ${gh("github.sha")}
+          GH_TOKEN: ${gh("github.token")}
+        run: |
+          task_key=$(CHANNEL="$CHANNEL" LINE="$LINE" node -e 'const crypto = require("crypto"); process.stdout.write("hatsu-snapshot-" + crypto.createHash("sha256").update(process.env.CHANNEL + "\\0" + process.env.LINE).digest("hex").slice(0, 32))')
+          TASK_KEY="$task_key" node -e 'process.stdout.write(JSON.stringify({ ref: process.env.COMMIT_SHA, task: process.env.TASK_KEY, environment: process.env.PUBLISH_ENV, auto_merge: false, required_contexts: [], description: "Published " + process.env.VERSION + " (" + process.env.LINE + ")" }))' | gh api -X POST "repos/$REPO/deployments" --input - > /dev/null
 ${afterStep(config, skipGuard)}`;
 }
 
@@ -1213,7 +1201,7 @@ function jobs(content: string): JobFacts[] {
             permissions: /^\s{4}permissions:/m.test(body),
             environment: /^\s{4}environment:\s*\S/m.test(body),
             write:
-                /^\s{4,}(?:contents|pull-requests|packages|id-token|actions|checks|attestations|artifact-metadata):\s*write\b/m.test(
+                /^\s{4,}(?:contents|pull-requests|packages|id-token|actions|checks|deployments|attestations|artifact-metadata):\s*write\b/m.test(
                     body,
                 ) || /^\s{4}permissions:\s*\{[^}]*\bwrite\b/m.test(body),
             setup: /uses:\s*\.\/\.github\/actions\/hatsu-setup\b/.test(body),

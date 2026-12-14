@@ -421,7 +421,8 @@ describe("GitHubActionsWorkflow", () => {
         expect(nightly).toContain('environment: "release-nightly"');
         expect(nightly).toContain("--ephemeral");
         expect(nightly).toContain("verify --channel");
-        expect(nightly).toContain("hatsu-published-");
+        expect(nightly).toContain("hatsu-snapshot-");
+        expect(nightly).toContain("repos/$REPO/deployments");
         expect(nightly).toContain("Record published snapshot");
         expect(nightly).toContain('install-dependencies: "false"');
         expect(byPath[".github/workflows/release-pr.yaml"]).not.toContain("nightly");
