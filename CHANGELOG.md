@@ -1,4 +1,4 @@
-## [v0.4.0] - 2026-12-14
+## [v0.4.1] - 2026-12-14
 
-#### Features
-- (**release**) include group name in multi-driver PR titles and support template placeholders (#34) - (bfddd1f) - Clarence Delmacio Manuel
+#### Bug Fixes
+- (**cli**) require groupName in lineTags so sibling driver tags never collide (#36) - (078ffe3) - Clarence Delmacio Manuel
