@@ -17,7 +17,7 @@ import type { BundleEnvelope } from "@hatsu-js/plugin-api";
 import { OptimizedSystem } from "@omni-oss/system-interface";
 import type { Command } from "@commander-js/extra-typings";
 import { engineFor } from "./engine.ts";
-import { branchName, tagName } from "./github.ts";
+import { branchName, commitMessage as renderCommitMessage, tagName } from "./github.ts";
 import { driverNames, groupsForLine, lineTags } from "./lines.ts";
 import { renderReleasePrBody } from "./pr-body.ts";
 
@@ -34,10 +34,6 @@ function sha256(content: Buffer | string): string {
 
 async function fileHash(file: string): Promise<string> {
     return sha256(await readFile(file));
-}
-
-function renderCommitMessage(template: string, version: string): string {
-    return template.replaceAll("{{version}}", version);
 }
 
 export async function runPrepareCommand(
@@ -187,10 +183,7 @@ export async function runPrepareCommand(
         });
         await system.fs.writeStringToFile(bodyPath, body);
 
-        const commitMessage = renderCommitMessage(
-            lock.config.releasePr?.commitMessage ?? "chore(version): v{{version}}",
-            options.version,
-        );
+        const commitMessage = renderCommitMessage(lock.config, line, options.version);
         const head = await git.commit(commitMessage, changed);
         const bundlePath = path.join(outDir, "release.bundle");
         await git.bundle("HEAD", bundlePath);

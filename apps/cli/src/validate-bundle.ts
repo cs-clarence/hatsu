@@ -6,6 +6,7 @@ import { NodeCommandRunner } from "@hatsu-js/command-runner";
 import type { VersionGroup } from "@hatsu-js/schema";
 import type { Command } from "@commander-js/extra-typings";
 import { readEnvelope, sha256File } from "./envelope.ts";
+import { commitMessage } from "./github.ts";
 
 export interface ValidateBundleOptions {
     readonly bundle: string;
@@ -14,13 +15,8 @@ export interface ValidateBundleOptions {
     readonly parent?: string;
 }
 
-function messagePattern(template: string, version: string): RegExp {
-    const escaped = template.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const rendered = escaped.replaceAll(
-        "\\{\\{version\\}\\}",
-        version.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
-    );
-    return new RegExp(`^${rendered}$`);
+function exactMessagePattern(message: string): RegExp {
+    return new RegExp(`^${message.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`);
 }
 
 function lineShape(groups: readonly VersionGroup[]): BumpShape {
@@ -105,9 +101,8 @@ export async function runValidateBundleCommand(
         const report = checkBundle(inspected, lineShape(groups), {
             version: envelope.version,
             baseSha: envelope.parent,
-            message: messagePattern(
-                lock.config.releasePr?.commitMessage ?? "chore(version): v{{version}}",
-                envelope.version,
+            message: exactMessagePattern(
+                commitMessage(lock.config, envelope.line, envelope.version),
             ),
         });
         problems.push(...report.problems);
