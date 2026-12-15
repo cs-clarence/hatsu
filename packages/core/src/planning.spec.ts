@@ -67,6 +67,61 @@ describe("planVersion", () => {
         expect(result.plan?.counter).toBe(2n);
     });
 
+    it("advances past current when current is already a pre-release for the same base and channel with no tags", () => {
+        const result = planVersion({
+            channel: rc,
+            channels,
+            tags: [],
+            detected: "0.1.0",
+            current: "0.1.0-rc.1",
+        });
+
+        expect(result.problems).toEqual([]);
+        expect(result.plan?.version).toBe("0.1.0-rc.2");
+        expect(result.plan?.counter).toBe(2n);
+    });
+
+    it("starts at counter 1 when current is 0.0.0 and there are no tags", () => {
+        const result = planVersion({
+            channel: rc,
+            channels,
+            tags: [],
+            detected: "0.1.0",
+            current: "0.0.0",
+        });
+
+        expect(result.problems).toEqual([]);
+        expect(result.plan?.version).toBe("0.1.0-rc.1");
+        expect(result.plan?.counter).toBe(1n);
+    });
+
+    it("rejects a pre-release when current is already the matching stable version", () => {
+        const result = planVersion({
+            channel: rc,
+            channels,
+            tags: [],
+            detected: "0.1.0",
+            current: "0.1.0",
+        });
+
+        expect(result.plan).toBeNull();
+        expect(result.problems.join(" ")).toContain("not newer");
+    });
+
+    it("advances past current and matching tag to the next pre-release counter", () => {
+        const result = planVersion({
+            channel: rc,
+            channels,
+            tags: ["v0.1.0-rc.1"],
+            detected: "0.1.0",
+            current: "0.1.0-rc.1",
+        });
+
+        expect(result.problems).toEqual([]);
+        expect(result.plan?.version).toBe("0.1.0-rc.2");
+        expect(result.plan?.counter).toBe(2n);
+    });
+
     it("returns no plan when nothing was detected", () => {
         const result = planVersion({
             channel: stable,
