@@ -103,6 +103,7 @@ export interface Git {
     bundle(ref: string, out: string, options?: EffectOptions): Promise<void>;
     readCommit(ref: string): Promise<CommitObject>;
     changes(base: string, head: string): Promise<ChangedFile[]>;
+    commitCount?(base: string | null, head: string): Promise<number>;
 }
 
 export interface PullRequest {

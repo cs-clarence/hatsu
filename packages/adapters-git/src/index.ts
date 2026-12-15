@@ -101,4 +101,11 @@ export class Git implements GitPort {
         }
         return changes;
     }
+
+    async commitCount(base: string | null, head: string): Promise<number> {
+        const range = base ? `${base}..${head}` : head;
+        const output = await this.git(["rev-list", "--count", range]);
+        const count = Number.parseInt(output.trim(), 10);
+        return Number.isNaN(count) ? 0 : count;
+    }
 }

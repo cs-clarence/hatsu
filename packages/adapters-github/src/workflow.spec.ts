@@ -508,6 +508,31 @@ describe("GitHubActionsWorkflow", () => {
             /\.github\/workflows\//,
         );
     });
+
+    it("propagates core skip reasons to notices and push/open-pr logs without checking out skipped lines", async () => {
+        const { byPath } = await generate();
+        const releasePr = byPath[".github/workflows/release-pr.yaml"]!;
+        const parsed = parseYaml(releasePr) as {
+            jobs: {
+                push: { steps: Array<{ name: string; if?: string }> };
+                "open-pr": { steps: Array<{ name: string; if?: string }> };
+            };
+        };
+
+        expect(releasePr).toContain('OUT="$RUNNER_TEMP/hatsu/skip-reason.txt"');
+        expect(releasePr).toContain("::notice title=No release for ");
+        expect(releasePr).toContain("Skipping push:");
+        expect(releasePr).toContain("No release PR created:");
+
+        for (const job of [parsed.jobs.push, parsed.jobs["open-pr"]]) {
+            const checkout = job.steps.find(
+                (step) => step.name === "Check out the workflow commit",
+            );
+            const fetch = job.steps.find((step) => step.name === "Fetch Hatsu");
+            expect(checkout?.if).toBe("steps.plan.outputs.skip == 'false'");
+            expect(fetch?.if).toBe("steps.plan.outputs.skip == 'false'");
+        }
+    });
 });
 
 describe("workflowProblems", () => {

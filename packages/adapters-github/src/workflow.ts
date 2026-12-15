@@ -315,11 +315,20 @@ ${hatsuStep()}      - name: Configure git identity
           else
             channel="\${INPUT_CHANNEL:-$DEFAULT_CHANNEL}"
             node "$RUNNER_TEMP/hatsu.mjs" plan --channel "$channel" --line "$LINE" > "$RUNNER_TEMP/plan.json"
-            version=$(PLAN="$RUNNER_TEMP/plan.json" LINE="$LINE" node -e '
+            version=$(PLAN="$RUNNER_TEMP/plan.json" LINE="$LINE" OUT="$RUNNER_TEMP/hatsu/skip-reason.txt" node -e '
               const fs = require("fs");
-              const plans = JSON.parse(fs.readFileSync(process.env.PLAN, "utf8")).plans;
-              const plan = plans.find((entry) => entry.line === process.env.LINE);
-              if (plan) process.stdout.write(plan.version);
+              const data = JSON.parse(fs.readFileSync(process.env.PLAN, "utf8"));
+              const plan = (data.plans || []).find((entry) => entry.line === process.env.LINE);
+              if (plan) {
+                process.stdout.write(plan.version);
+              } else {
+                const skip = (data.skipped || []).find((entry) => entry.line === process.env.LINE);
+                if (skip && skip.message) {
+                  fs.writeFileSync(process.env.OUT, skip.message, "utf8");
+                  const escaped = skip.message.replace(/%/g, "%25").replace(/\\r/g, "%0D").replace(/\\n/g, "%0A");
+                  process.stderr.write("::notice title=No release for " + process.env.LINE + "::" + escaped + "\\n");
+                }
+              }
             ')
           fi
           printf '%s' "$version" > "$RUNNER_TEMP/hatsu/version"
@@ -361,14 +370,20 @@ ${dynamicMatrix()}    concurrency:
             echo "skip=false" >> "$GITHUB_OUTPUT"
           else
             echo "skip=true" >> "$GITHUB_OUTPUT"
+            if [ -s "$RUNNER_TEMP/hatsu/skip-reason.txt" ]; then
+              echo "Skipping push: $(cat "$RUNNER_TEMP/hatsu/skip-reason.txt")"
+            else
+              echo "Skipping push: no release planned"
+            fi
           fi
       - name: Check out the workflow commit
+        if: steps.plan.outputs.skip == 'false'
         uses: ${pins.checkout}
         with:
           ref: ${gh("github.sha")}
           fetch-depth: 0
           persist-credentials: false
-${hatsuStep()}      - name: Validate the release data
+${hatsuStep("steps.plan.outputs.skip == 'false'")}      - name: Validate the release data
         if: steps.plan.outputs.skip == 'false'
         env:
           EXPECTED_BASE: ${gh("inputs.base || github.sha")}
@@ -402,14 +417,20 @@ ${dynamicMatrix()}    concurrency:
             echo "skip=false" >> "$GITHUB_OUTPUT"
           else
             echo "skip=true" >> "$GITHUB_OUTPUT"
+            if [ -s "$RUNNER_TEMP/hatsu/skip-reason.txt" ]; then
+              echo "No release PR created: $(cat "$RUNNER_TEMP/hatsu/skip-reason.txt")"
+            else
+              echo "No release PR created: no release planned"
+            fi
           fi
       - name: Check out the workflow commit
+        if: steps.plan.outputs.skip == 'false'
         uses: ${pins.checkout}
         with:
           ref: ${gh("github.sha")}
           fetch-depth: 0
           persist-credentials: false
-${hatsuStep()}      - name: Validate the release data
+${hatsuStep("steps.plan.outputs.skip == 'false'")}      - name: Validate the release data
         if: steps.plan.outputs.skip == 'false'
         env:
           EXPECTED_BASE: ${gh("inputs.base || github.sha")}
@@ -991,11 +1012,20 @@ ${hatsuStep()}${
           plan_args=(plan --channel "$CHANNEL" --line "$LINE")
           if [ -n "$last_sha" ]; then plan_args+=(--since "$last_sha"); fi
           node "$RUNNER_TEMP/hatsu.mjs" "\${plan_args[@]}" > "$RUNNER_TEMP/plan.json"
-          version=$(PLAN="$RUNNER_TEMP/plan.json" LINE="$LINE" node -e '
+          version=$(PLAN="$RUNNER_TEMP/plan.json" LINE="$LINE" OUT="$RUNNER_TEMP/artifacts/skip-reason.txt" node -e '
             const fs = require("fs");
-            const plans = JSON.parse(fs.readFileSync(process.env.PLAN, "utf8")).plans;
-            const plan = plans.find((entry) => entry.line === process.env.LINE);
-            if (plan) process.stdout.write(plan.version);
+            const data = JSON.parse(fs.readFileSync(process.env.PLAN, "utf8"));
+            const plan = (data.plans || []).find((entry) => entry.line === process.env.LINE);
+            if (plan) {
+              process.stdout.write(plan.version);
+            } else {
+              const skip = (data.skipped || []).find((entry) => entry.line === process.env.LINE);
+              if (skip && skip.message) {
+                fs.writeFileSync(process.env.OUT, skip.message, "utf8");
+                const escaped = skip.message.replace(/%/g, "%25").replace(/\\r/g, "%0D").replace(/\\n/g, "%0A");
+                process.stderr.write("::notice title=No release for " + process.env.LINE + "::" + escaped + "\\n");
+              }
+            }
           ')
           printf '%s' "$version" > "$RUNNER_TEMP/artifacts/version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -1044,6 +1074,11 @@ ${dynamicMatrix()}    runs-on: ubuntu-latest
             echo "digest=$digest" >> "$GITHUB_OUTPUT"
           else
             echo "skip=true" >> "$GITHUB_OUTPUT"
+            if [ -s "$RUNNER_TEMP/artifacts/skip-reason.txt" ]; then
+              echo "Skipping publish: $(cat "$RUNNER_TEMP/artifacts/skip-reason.txt")"
+            else
+              echo "Skipping publish: no release planned"
+            fi
           fi
       - name: Check out the workflow commit
         if: ${skipGuard}

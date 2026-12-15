@@ -8,6 +8,7 @@ export * from "./commits.ts";
 export * from "./config-semantics.ts";
 export * from "./managed-block.ts";
 export * from "./partial-release.ts";
+export * from "./plan-report.ts";
 export * from "./planning.ts";
 export * from "./problems.ts";
 export * from "./publish-order.ts";
