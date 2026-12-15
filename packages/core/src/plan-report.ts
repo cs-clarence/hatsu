@@ -148,6 +148,15 @@ function escapeCell(value: string): string {
     return value.replaceAll("|", "\\|").replace(/\r?\n/g, " ");
 }
 
+function codeSpan(value: string): string {
+    const escaped = escapeCell(value);
+    const runs = escaped.match(/`+/g);
+    const maxRun = runs ? Math.max(...runs.map((run) => run.length)) : 0;
+    const fence = "`".repeat(maxRun + 1);
+    const needsPadding = escaped.startsWith("`") || escaped.endsWith("`");
+    return needsPadding ? `${fence} ${escaped} ${fence}` : `${fence}${escaped}${fence}`;
+}
+
 function formatBaseCell(entry: SkippedLinePlan): string {
     const parts: string[] = [];
     const baseVersion = entry.latestVersion ?? entry.current;
@@ -186,10 +195,8 @@ export function formatPlanReport(input: PlanReportInput): string {
 
     if (input.plans.length > 0) {
         const rows = input.plans.map((plan) => {
-            const previousTagCell = plan.previousTag
-                ? `\`${escapeCell(plan.previousTag)}\``
-                : "no prior tag";
-            return `| \`${escapeCell(plan.line)}\` | \`${escapeCell(plan.channel)}\` | \`${escapeCell(plan.version)}\` | \`${escapeCell(plan.base)}\` | ${previousTagCell} | ${escapeCell(plan.kind)} |`;
+            const previousTagCell = plan.previousTag ? codeSpan(plan.previousTag) : "no prior tag";
+            return `| ${codeSpan(plan.line)} | ${codeSpan(plan.channel)} | ${codeSpan(plan.version)} | ${codeSpan(plan.base)} | ${previousTagCell} | ${escapeCell(plan.kind)} |`;
         });
         sections.push(
             [
@@ -233,7 +240,7 @@ export function formatPlanReport(input: PlanReportInput): string {
                 "- **Version**: Planned version to publish (including pre-release counter or snapshot timestamp).",
                 "- **Target Base**: Target `X.Y.Z` SemVer core version for the planned release.",
                 "- **Previous Release Tag**: Latest existing git tag for the release group (the baseline being bumped from).",
-                "- **Kind**: SemVer bump kind (`major`, `minor`, `patch`).",
+                "- **Kind**: Release classification derived from the target version's components (`major`, `minor`, or `patch`).",
             );
         }
         if (input.skipped.length > 0) {

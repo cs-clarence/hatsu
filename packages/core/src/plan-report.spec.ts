@@ -152,5 +152,25 @@ describe("formatPlanReport", () => {
         expect(report).toContain("<summary>Column legend</summary>");
         expect(report).toContain("**Target Base**");
         expect(report).toContain("**Previous Release Tag**");
+        expect(report).toContain("target version's components");
+    });
+
+    it("uses a longer backtick delimiter when previousTag contains backticks", () => {
+        const report = formatPlanReport({
+            plans: [
+                {
+                    line: "core",
+                    channel: "stable",
+                    version: "1.2.4",
+                    base: "1.2.4",
+                    previousTag: "core`tag-v1.2.3",
+                    kind: "patch",
+                },
+            ],
+            skipped: [],
+            problems: [],
+        });
+
+        expect(report).toContain("| ``core`tag-v1.2.3`` |");
     });
 });
