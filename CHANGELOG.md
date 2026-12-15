@@ -1,4 +1,8 @@
-## [v0.4.1] - 2026-12-14
+## [v0.5.0] - 2026-12-15
 
 #### Bug Fixes
-- (**cli**) require groupName in lineTags so sibling driver tags never collide (#36) - (078ffe3) - Clarence Delmacio Manuel
+- (**core**) include current version when computing next pre-release counter (#39) - (8fe2f15) - Clarence Delmacio Manuel
+
+#### Features
+- support scheduled snapshot (nightly) releases (#38) - (d9d8538) - Clarence Delmacio Manuel
+- (**plan**) report skipped release lines with base version and latest commit (#41) - (bde1885) - Clarence Delmacio Manuel
