@@ -1,3 +1,8 @@
+## [v0.6.0] - 2026-12-15
+
+#### Features
+- (**plan**) add previous release tag column and legend to plan report (#46) - (0aadc60) - Clarence Delmacio Manuel
+
 ## [v0.5.1] - 2026-12-15
 
 #### Bug Fixes
