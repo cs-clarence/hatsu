@@ -130,6 +130,7 @@ describe("formatPlanReport", () => {
                     channel: "rc",
                     version: "0.5.0-rc.1",
                     base: "0.5.0",
+                    previousTag: "v0.4.1",
                     kind: "minor",
                 },
             ],
@@ -138,12 +139,18 @@ describe("formatPlanReport", () => {
         });
 
         expect(report).toContain("### Planned Releases");
-        expect(report).toContain("| `core` | `rc` | `0.5.0-rc.1` | `0.5.0` | minor |");
+        expect(report).toContain(
+            "| Line | Channel | Version | Target Base | Previous Release Tag | Kind |",
+        );
+        expect(report).toContain("| `core` | `rc` | `0.5.0-rc.1` | `0.5.0` | `v0.4.1` | minor |");
         expect(report).toContain("### Skipped Lines (No Release PR)");
         expect(report).toContain("No matching path changes");
         expect(report).toContain("`0.1.0-rc.1` · tag `icons-iconify-v0.1.0-rc.1`");
         expect(report).toContain("2 commits · `92a21485` chore: pipes \\| should escape");
         expect(report).toContain("### Plan Problems");
         expect(report).toContain("- broken: missing version source");
+        expect(report).toContain("<summary>Column legend</summary>");
+        expect(report).toContain("**Target Base**");
+        expect(report).toContain("**Previous Release Tag**");
     });
 });
