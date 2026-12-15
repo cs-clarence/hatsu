@@ -10,6 +10,7 @@ import {
     channelProblems,
     compareSemver,
     planChangelogRange,
+    prependChangelog,
     type Problems,
 } from "@hatsu-js/core";
 import { BuiltinManifestSync } from "@hatsu-js/manifest-sync";
@@ -151,10 +152,17 @@ export async function runPrepareCommand(
             notes.push({ label: group.changelog.path, content: prNotes });
             const targets = [group.changelog.path, ...(group.changelog.also ?? [])];
             for (const target of targets) {
-                await system.fs.createDirectory(path.dirname(path.join(root, target)), {
+                const targetPath = path.join(root, target);
+                await system.fs.createDirectory(path.dirname(targetPath), {
                     recursive: true,
                 });
-                await system.fs.writeStringToFile(path.join(root, target), content);
+                let existing: string | null = null;
+                try {
+                    existing = await system.fs.readFileAsString(targetPath);
+                } catch {
+                    existing = null;
+                }
+                await system.fs.writeStringToFile(targetPath, prependChangelog(existing, content));
                 changed.push(target);
             }
         }
