@@ -70,6 +70,18 @@ describe("Git", () => {
         await expect(git.head()).rejects.toThrow("git rev-parse HEAD failed");
     });
 
+    it("counts commits in a range or from history start", async () => {
+        const runner = new FakeRunner((command) => {
+            if (command.includes("v1.0.0..HEAD")) return ok("5\n");
+            if (command.includes("HEAD")) return ok("12\n");
+            return ok();
+        });
+        const git = new Git(runner);
+
+        expect(await git.commitCount("v1.0.0", "HEAD")).toBe(5);
+        expect(await git.commitCount(null, "HEAD")).toBe(12);
+    });
+
     it("refuses to commit in dry-run", async () => {
         const git = new Git(new FakeRunner(() => ok()));
         await expect(git.commit("msg", ["package.json"], { dryRun: true })).rejects.toThrow(

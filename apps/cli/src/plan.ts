@@ -2,17 +2,24 @@ import path from "node:path";
 import { BuiltinManifestSync } from "@hatsu-js/manifest-sync";
 import { NodeCommandRunner } from "@hatsu-js/command-runner";
 import { Git } from "@hatsu-js/adapters-git";
+import { GitHubCiRuntime } from "@hatsu-js/adapters-github";
 import { LOCK_FILE, readLock } from "@hatsu-js/config";
 import {
     channelOf,
     compareSemver,
+    formatPlanReport,
     isScheduledChannel,
     isSnapshotChannel,
     planVersion,
+    skipLinePlan,
     triggerMatches,
+    type CommitSummary,
+    type PlanSkipReason,
     type Problems,
+    type SkippedLinePlan,
 } from "@hatsu-js/core";
 import type { VersionEngine } from "@hatsu-js/plugin-api";
+import type { VersionGroup } from "@hatsu-js/schema";
 import { OptimizedSystem } from "@omni-oss/system-interface";
 import type { Command } from "@commander-js/extra-typings";
 import { engineFor } from "./engine.ts";
@@ -49,6 +56,36 @@ interface LinePlan {
     readonly channel: string;
     readonly counter: string | null;
     readonly commitSha?: string;
+}
+
+async function tryReadCurrentVersion(
+    manifests: BuiltinManifestSync,
+    group: VersionGroup,
+): Promise<string | null> {
+    try {
+        const versions = await manifests.read([group]);
+        return versions[group.versionSource ?? ""] ?? null;
+    } catch {
+        return null;
+    }
+}
+
+async function tryReadHeadCommit(git: Git): Promise<CommitSummary | null> {
+    try {
+        const commit = await git.readCommit("HEAD");
+        const subject = commit.message.split(/\r?\n/, 1)[0]?.trim() ?? "";
+        return { sha: commit.hash, subject };
+    } catch {
+        return null;
+    }
+}
+
+async function tryCommitCount(git: Git, baseRef: string | null): Promise<number | null> {
+    try {
+        return await git.commitCount(baseRef, "HEAD");
+    } catch {
+        return null;
+    }
 }
 
 export async function runPlanCommand(
@@ -95,8 +132,11 @@ export async function runPlanCommand(
     const system = await OptimizedSystem.create();
     const manifests = new BuiltinManifestSync({ system });
     const tags = await git.tags();
+    const headCommit = await tryReadHeadCommit(git);
     const head =
-        isSnapshotChannel(channel) || isScheduledChannel(channel) ? await git.head() : undefined;
+        isSnapshotChannel(channel) || isScheduledChannel(channel)
+            ? (headCommit?.sha ?? (await git.head()))
+            : headCommit?.sha;
     const timestamp = isSnapshotChannel(channel)
         ? (options.timestamp ?? formatUtcTimestamp())
         : undefined;
@@ -109,7 +149,37 @@ export async function runPlanCommand(
         }
     }
     const plans: LinePlan[] = [];
+    const skipped: SkippedLinePlan[] = [];
     const problems: Problems = [];
+
+    const recordSkip = async (input: {
+        readonly line: string;
+        readonly group: VersionGroup;
+        readonly reason: PlanSkipReason;
+        readonly current?: string | null;
+        readonly latestTag: string | null;
+        readonly latestVersion: string | null;
+        readonly baseRef: string | null;
+    }): Promise<void> => {
+        const current =
+            input.current !== undefined
+                ? input.current
+                : await tryReadCurrentVersion(manifests, input.group);
+        const commitsSinceBase = await tryCommitCount(git, input.baseRef);
+        skipped.push(
+            skipLinePlan({
+                line: input.line,
+                channel: channel.name,
+                reason: input.reason,
+                current,
+                latestTag: input.latestTag,
+                latestVersion: input.latestVersion,
+                baseRef: input.baseRef,
+                commitsSinceBase,
+                lastCommit: headCommit,
+            }),
+        );
+    };
 
     for (const [line, group] of entries) {
         if (group.role !== "driver") continue;
@@ -117,7 +187,6 @@ export async function runPlanCommand(
             problems.push(`${line}: a driver needs a trigger`);
             continue;
         }
-        if (group.channels && !group.channels.includes(channel.name)) continue;
 
         const lineTagList = lineTags(group, tags, line).sort((left, right) =>
             compareSemver(left.version, right.version),
@@ -139,6 +208,20 @@ export async function runPlanCommand(
                 baselineSha = undefined;
             }
         }
+        const effectiveBaseRef = baselineSha ?? last?.tag ?? null;
+
+        if (group.channels && !group.channels.includes(channel.name)) {
+            await recordSkip({
+                line,
+                group,
+                reason: "channel-excluded",
+                latestTag: last?.tag ?? null,
+                latestVersion: last?.version ?? null,
+                baseRef: effectiveBaseRef,
+            });
+            continue;
+        }
+
         const skipIfUnchanged = channel.skipIfUnchanged !== false;
         if (
             (options.mode ?? "auto") === "auto" &&
@@ -148,22 +231,49 @@ export async function runPlanCommand(
             head &&
             baselineSha === head
         ) {
+            await recordSkip({
+                line,
+                group,
+                reason: "no-commits-since-baseline",
+                latestTag: last?.tag ?? null,
+                latestVersion: last?.version ?? null,
+                baseRef: baselineSha,
+            });
             continue;
         }
         if ((options.mode ?? "auto") === "auto" && group.trigger.from === "paths") {
             if (!isScheduledChannel(channel) || skipIfUnchanged) {
-                const baseRef = baselineSha ?? last?.tag ?? EMPTY_TREE;
+                const baseRef = effectiveBaseRef ?? EMPTY_TREE;
                 const changed = await git.changes(baseRef, "HEAD");
                 if (
                     !triggerMatches(
                         group.trigger,
                         changed.map((file) => file.path),
                     )
-                )
+                ) {
+                    await recordSkip({
+                        line,
+                        group,
+                        reason: "no-matching-changes",
+                        latestTag: last?.tag ?? null,
+                        latestVersion: last?.version ?? null,
+                        baseRef: effectiveBaseRef,
+                    });
                     continue;
+                }
             }
         }
-        if ((options.mode ?? "auto") === "auto" && group.trigger.from === "manual") continue;
+        if ((options.mode ?? "auto") === "auto" && group.trigger.from === "manual") {
+            await recordSkip({
+                line,
+                group,
+                reason: "manual-trigger",
+                latestTag: last?.tag ?? null,
+                latestVersion: last?.version ?? null,
+                baseRef: effectiveBaseRef,
+            });
+            continue;
+        }
 
         let current: string;
         try {
@@ -195,7 +305,19 @@ export async function runPlanCommand(
                 isSnapshotChannel(channel) && timestamp ? { timestamp, sha: head } : undefined,
         });
         if (!result.plan) {
-            problems.push(...result.problems.map((problem) => `${line}: ${problem}`));
+            if (result.problems.length > 0) {
+                problems.push(...result.problems.map((problem) => `${line}: ${problem}`));
+            } else {
+                await recordSkip({
+                    line,
+                    group,
+                    reason: "no-releasable-commits",
+                    current,
+                    latestTag: last?.tag ?? null,
+                    latestVersion: last?.version ?? null,
+                    baseRef: effectiveBaseRef,
+                });
+            }
             continue;
         }
         plans.push({
@@ -209,7 +331,14 @@ export async function runPlanCommand(
         });
     }
 
-    console.log(JSON.stringify({ plans, problems }, null, 4));
+    console.log(JSON.stringify({ plans, skipped, problems }, null, 4));
+    for (const entry of skipped) {
+        console.error(entry.message);
+    }
+    const report = formatPlanReport({ plans, skipped, problems });
+    if (report) {
+        await new GitHubCiRuntime().summary(report);
+    }
     if (problems.length > 0) {
         for (const problem of problems) console.error(problem);
         process.exitCode = 1;
