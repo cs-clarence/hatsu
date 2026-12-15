@@ -117,7 +117,7 @@ export function planVersion(input: PlanVersionInput): {
         if (channel.preRelease === null) {
             candidate = base;
         } else {
-            counter = nextCounter(base, channel, tags);
+            counter = nextCounter(base, channel, [...tags, current]);
             candidate = base + channel.preRelease.replace("N", counter.toString());
         }
     } else {
