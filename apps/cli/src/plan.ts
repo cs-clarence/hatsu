@@ -52,6 +52,7 @@ interface LinePlan {
     readonly line: string;
     readonly version: string;
     readonly base: string;
+    readonly previousTag: string | null;
     readonly kind: string;
     readonly channel: string;
     readonly counter: string | null;
@@ -324,6 +325,7 @@ export async function runPlanCommand(
             line,
             version: result.plan.version,
             base: result.plan.base,
+            previousTag: last?.tag ?? null,
             kind: result.plan.kind,
             channel: channel.name,
             counter: result.plan.counter?.toString() ?? null,

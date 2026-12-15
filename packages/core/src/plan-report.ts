@@ -39,6 +39,8 @@ export interface PlannedLineSummary {
     readonly base: string;
     readonly kind: string;
     readonly channel: string;
+    /** Latest existing git tag for this release group, or null when untagged. */
+    readonly previousTag?: string | null;
 }
 
 export interface PlanReportInput {
@@ -146,6 +148,15 @@ function escapeCell(value: string): string {
     return value.replaceAll("|", "\\|").replace(/\r?\n/g, " ");
 }
 
+function codeSpan(value: string): string {
+    const escaped = escapeCell(value);
+    const runs = escaped.match(/`+/g);
+    const maxRun = runs ? Math.max(...runs.map((run) => run.length)) : 0;
+    const fence = "`".repeat(maxRun + 1);
+    const needsPadding = escaped.startsWith("`") || escaped.endsWith("`");
+    return needsPadding ? `${fence} ${escaped} ${fence}` : `${fence}${escaped}${fence}`;
+}
+
 function formatBaseCell(entry: SkippedLinePlan): string {
     const parts: string[] = [];
     const baseVersion = entry.latestVersion ?? entry.current;
@@ -183,16 +194,16 @@ export function formatPlanReport(input: PlanReportInput): string {
     const sections: string[] = [];
 
     if (input.plans.length > 0) {
-        const rows = input.plans.map(
-            (plan) =>
-                `| \`${escapeCell(plan.line)}\` | \`${escapeCell(plan.channel)}\` | \`${escapeCell(plan.version)}\` | \`${escapeCell(plan.base)}\` | ${escapeCell(plan.kind)} |`,
-        );
+        const rows = input.plans.map((plan) => {
+            const previousTagCell = plan.previousTag ? codeSpan(plan.previousTag) : "no prior tag";
+            return `| ${codeSpan(plan.line)} | ${codeSpan(plan.channel)} | ${codeSpan(plan.version)} | ${codeSpan(plan.base)} | ${previousTagCell} | ${escapeCell(plan.kind)} |`;
+        });
         sections.push(
             [
                 "### Planned Releases",
                 "",
-                "| Line | Channel | Version | Base | Kind |",
-                "| --- | --- | --- | --- | --- |",
+                "| Line | Channel | Version | Target Base | Previous Release Tag | Kind |",
+                "| --- | --- | --- | --- | --- | --- |",
                 ...rows,
             ].join("\n"),
         );
@@ -217,6 +228,29 @@ export function formatPlanReport(input: PlanReportInput): string {
     if (input.problems.length > 0) {
         sections.push(
             ["### Plan Problems", "", ...input.problems.map((problem) => `- ${problem}`)].join(
+                "\n",
+            ),
+        );
+    }
+
+    if (input.plans.length > 0 || input.skipped.length > 0) {
+        const legend: string[] = [];
+        if (input.plans.length > 0) {
+            legend.push(
+                "- **Version**: Planned version to publish (including pre-release counter or snapshot timestamp).",
+                "- **Target Base**: Target `X.Y.Z` SemVer core version for the planned release.",
+                "- **Previous Release Tag**: Latest existing git tag for the release group (the baseline being bumped from).",
+                "- **Kind**: Release classification derived from the target version's components (`major`, `minor`, or `patch`).",
+            );
+        }
+        if (input.skipped.length > 0) {
+            legend.push(
+                "- **Base Version / Latest Tag**: Existing baseline version and latest tag for a skipped line.",
+                "- **Commits / Last Commit**: Commits since the line's baseline and the evaluated `HEAD` commit.",
+            );
+        }
+        sections.push(
+            ["<details>", "<summary>Column legend</summary>", "", ...legend, "", "</details>"].join(
                 "\n",
             ),
         );
