@@ -325,8 +325,9 @@ ${hatsuStep()}      - name: Configure git identity
                 const skip = (data.skipped || []).find((entry) => entry.line === process.env.LINE);
                 if (skip && skip.message) {
                   fs.writeFileSync(process.env.OUT, skip.message, "utf8");
+                  const title = ("No release for " + process.env.LINE).replace(/%/g, "%25").replace(/\\r/g, "%0D").replace(/\\n/g, "%0A").replace(/:/g, "%3A").replace(/,/g, "%2C");
                   const escaped = skip.message.replace(/%/g, "%25").replace(/\\r/g, "%0D").replace(/\\n/g, "%0A");
-                  process.stderr.write("::notice title=No release for " + process.env.LINE + "::" + escaped + "\\n");
+                  process.stderr.write("::notice title=" + title + "::" + escaped + "\\n");
                 }
               }
             ')
@@ -1022,8 +1023,9 @@ ${hatsuStep()}${
               const skip = (data.skipped || []).find((entry) => entry.line === process.env.LINE);
               if (skip && skip.message) {
                 fs.writeFileSync(process.env.OUT, skip.message, "utf8");
+                const title = ("No release for " + process.env.LINE).replace(/%/g, "%25").replace(/\\r/g, "%0D").replace(/\\n/g, "%0A").replace(/:/g, "%3A").replace(/,/g, "%2C");
                 const escaped = skip.message.replace(/%/g, "%25").replace(/\\r/g, "%0D").replace(/\\n/g, "%0A");
-                process.stderr.write("::notice title=No release for " + process.env.LINE + "::" + escaped + "\\n");
+                process.stderr.write("::notice title=" + title + "::" + escaped + "\\n");
               }
             }
           ')

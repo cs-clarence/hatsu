@@ -81,7 +81,28 @@ describe("formatPlanSkipMessage", () => {
 
         expect(message).toContain("no new commits on channel nightly");
         expect(message).toContain("baseline deadbeef");
-        expect(message).toContain("0 commits since tag");
+        expect(message).toContain("0 commits since baseline");
+    });
+
+    it("labels commit count with baseline when baseRef differs from latestTag", () => {
+        const message = formatPlanSkipMessage({
+            line: "core",
+            channel: "nightly",
+            reason: "no-matching-changes",
+            current: "0.4.1",
+            latestTag: "v0.4.1",
+            latestVersion: "0.4.1",
+            baseRef: "feedface12345678",
+            commitsSinceBase: 2,
+            lastCommit: {
+                sha: "1122334455667788",
+                subject: "docs: update readme",
+            },
+        });
+
+        expect(message).toContain("latest tag v0.4.1");
+        expect(message).toContain("baseline feedface");
+        expect(message).toContain("2 commits since baseline");
     });
 });
 

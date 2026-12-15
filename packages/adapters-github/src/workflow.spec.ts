@@ -520,7 +520,8 @@ describe("GitHubActionsWorkflow", () => {
         };
 
         expect(releasePr).toContain('OUT="$RUNNER_TEMP/hatsu/skip-reason.txt"');
-        expect(releasePr).toContain("::notice title=No release for ");
+        expect(releasePr).toContain('::notice title=" + title + "::');
+        expect(releasePr).toContain('.replace(/:/g, "%3A").replace(/,/g, "%2C")');
         expect(releasePr).toContain("Skipping push:");
         expect(releasePr).toContain("No release PR created:");
 

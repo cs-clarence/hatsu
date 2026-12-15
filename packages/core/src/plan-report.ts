@@ -104,17 +104,20 @@ export function formatPlanSkipMessage(facts: PlanSkipFacts): string {
         details.push(`current version ${facts.current}`);
     }
 
-    if (
-        facts.baseRef &&
-        facts.baseRef !== facts.latestTag &&
-        facts.reason === "no-commits-since-baseline"
-    ) {
+    const hasDistinctBaseline = Boolean(facts.baseRef && facts.baseRef !== facts.latestTag);
+    if (hasDistinctBaseline && facts.baseRef) {
         details.push(`baseline ${shortSha(facts.baseRef)}`);
     }
 
     if (facts.commitsSinceBase !== null) {
         const noun = facts.commitsSinceBase === 1 ? "commit" : "commits";
-        const anchor = facts.latestTag ? "tag" : facts.baseRef ? "baseline" : "history start";
+        const anchor = hasDistinctBaseline
+            ? "baseline"
+            : facts.latestTag
+              ? "tag"
+              : facts.baseRef
+                ? "baseline"
+                : "history start";
         details.push(`${facts.commitsSinceBase} ${noun} since ${anchor}`);
     }
 
