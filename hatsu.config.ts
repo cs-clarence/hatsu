@@ -127,11 +127,12 @@ export default defineConfig(githubActions(), {
         checks: {
             previousRelease: true,
             since: "0.2.0",
+            abandonmentFile: "tooling/abandoned-releases.json",
         },
         verify: [
+            ["bun", "run", "build"],
             ["bun", "run", "check"],
             ["bun", "run", "test"],
-            ["bun", "run", "build"],
         ],
         publishers: [
             {

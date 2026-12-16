@@ -1,0 +1,6 @@
+[
+    {
+        "version": "0.6.1",
+        "reason": "publish.verify ran check and test before build after removing development export conditions (#51)"
+    }
+]
