@@ -149,12 +149,12 @@ export async function runTagCreateCommand(
         }
         const dryRun = program.getOptionValue("dryRun") === true;
         const tag = tagName(lock.config, line, options.version);
-        const result = await forge.createTag(tag, options.sha, { dryRun });
-        console.log(`${tag}: ${result}`);
         for (const follower of followerTagNames(lock.config, line, options.version)) {
             const followerResult = await forge.createTag(follower.tag, options.sha, { dryRun });
             console.log(`${follower.tag}: ${followerResult}`);
         }
+        const result = await forge.createTag(tag, options.sha, { dryRun });
+        console.log(`${tag}: ${result}`);
         await dispatchPublish(forge, lock.config, tag, options.version, line, dryRun);
     } catch (error) {
         console.error(error instanceof Error ? error.message : String(error));
@@ -374,9 +374,8 @@ export async function reconcileTags(deps: TagReconcileDeps): Promise<boolean> {
         const driverTagged = lineTags(driver, tags, info.line).some(
             (entry) => entry.version === info.version,
         );
-        const missingFollowers = followerTagNames(config, info.line, info.version).filter(
-            (entry) => !tags.includes(entry.tag),
-        );
+        const followers = followerTagNames(config, info.line, info.version);
+        const missingFollowers = followers.filter((entry) => !tags.includes(entry.tag));
         if (driverTagged && missingFollowers.length === 0) continue;
         const sha = pull.mergeSha ?? pull.headSha;
         if (!sha) {
@@ -407,15 +406,16 @@ export async function reconcileTags(deps: TagReconcileDeps): Promise<boolean> {
             continue;
         }
         const tag = tagName(config, info.line, info.version);
+        if (driverTagged) {
+            await forge.createTag(tag, sha, { dryRun });
+        }
+        for (const follower of followers) {
+            const result = await forge.createTag(follower.tag, sha, { dryRun });
+            if (!tags.includes(follower.tag)) log(`${follower.tag}: ${result}`);
+        }
         if (!driverTagged) {
             const result = await forge.createTag(tag, sha, { dryRun });
             log(`${tag}: ${result}`);
-        }
-        for (const follower of missingFollowers) {
-            const result = await forge.createTag(follower.tag, sha, { dryRun });
-            log(`${follower.tag}: ${result}`);
-        }
-        if (!driverTagged) {
             await dispatchPublish(forge, config, tag, info.version, info.line, dryRun);
         }
     }

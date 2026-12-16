@@ -79,6 +79,66 @@ function dependsOnProblems(groups: Record<string, VersionGroup>): Problems {
     return problems;
 }
 
+function posixBasename(value: string): string {
+    const trimmed = value.replace(/\/+$/, "");
+    if (trimmed.length === 0) return value.length > 0 ? "/" : "";
+    return trimmed.slice(trimmed.lastIndexOf("/") + 1);
+}
+
+function resolveTagTemplate(template: string, groupName: string): string {
+    const baseName = posixBasename(groupName);
+    return template.replace(/\{\{(group|groupBaseName|channel)\}\}/g, (_match, token) => {
+        switch (token) {
+            case "group":
+                return groupName;
+            case "groupBaseName":
+                return baseName;
+            case "channel":
+                return "";
+            default:
+                return _match;
+        }
+    });
+}
+
+function tagTemplatePattern(resolvedTemplate: string): RegExp {
+    const escaped = resolvedTemplate
+        .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+        .replace(/\\\{\\\{version\\\}\\\}/g, "\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?")
+        .replace(/\\\{\\\{X\\\.Y\\\}\\\}/g, "\\d+\\.\\d+")
+        .replace(/\\\{\\\{X\\\}\\\}/g, "\\d+");
+    return new RegExp(`^${escaped}$`);
+}
+
+function renderProbeTag(resolvedTemplate: string, version: string): string {
+    const [major, minor] = version.split(".").slice(0, 2);
+    return resolvedTemplate.replace(/\{\{(version|X\.Y|X)\}\}/g, (_match, token) => {
+        switch (token) {
+            case "version":
+                return version;
+            case "X.Y":
+                return `${major}.${minor}`;
+            case "X":
+                return String(major);
+            default:
+                return _match;
+        }
+    });
+}
+
+const PROBE_VERSIONS = ["1.2.3", "1.2.3-rc.1"] as const;
+
+function tagTemplatesOverlap(left: string, right: string): boolean {
+    if (left === right) return true;
+    const leftPattern = tagTemplatePattern(left);
+    const rightPattern = tagTemplatePattern(right);
+    return PROBE_VERSIONS.some(
+        (version) =>
+            leftPattern.test(renderProbeTag(right, version)) ||
+            rightPattern.test(renderProbeTag(left, version)),
+    );
+}
+
 /** Semantic checks for a resolved config; returns every problem rather than the first. */
 export function configProblems(config: ReleaseConfig): Problems {
     const problems: Problems = [...registryProblems(config.channels)];
@@ -88,13 +148,7 @@ export function configProblems(config: ReleaseConfig): Problems {
     if (driverNames.length === 0) problems.push("at least one driver group is required");
 
     const paths = new Map<string, string>();
-    const tags = new Map<string, string>();
-    const resolveTagTemplate = (template: string, groupName: string): string => {
-        const baseName = groupName.split("/").at(-1) ?? groupName;
-        return template
-            .replaceAll("{{group}}", () => groupName)
-            .replaceAll("{{groupBaseName}}", () => baseName);
-    };
+    const tags: { name: string; resolved: string }[] = [];
     for (const [name, group] of Object.entries(groups)) {
         if (group.role === "follower") {
             if (!group.follows || groups[group.follows]?.role !== "driver") {
@@ -115,11 +169,11 @@ export function configProblems(config: ReleaseConfig): Problems {
                 problems.push(`${name}: the tag template must contain {{version}}`);
             }
         }
-        if (group.tag) {
+        if (group.tag && group.tag.includes("{{version}}")) {
             const resolved = resolveTagTemplate(group.tag, name);
-            const other = tags.get(resolved);
-            if (other) problems.push(`${name}: tag ${group.tag} is also owned by ${other}`);
-            else tags.set(resolved, name);
+            const other = tags.find((entry) => tagTemplatesOverlap(entry.resolved, resolved));
+            if (other) problems.push(`${name}: tag ${group.tag} is also owned by ${other.name}`);
+            else tags.push({ name, resolved });
         }
 
         for (const file of group.files) {

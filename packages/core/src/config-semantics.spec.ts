@@ -142,6 +142,69 @@ describe("configProblems", () => {
             },
         });
         expect(configProblems(colliding).join(" ")).toContain("is also owned by core");
+
+        const trailingSlashCollision = base({
+            versioning: {
+                groups: {
+                    core: {
+                        role: "driver",
+                        versionSource: "package.json",
+                        trigger: { from: "paths", include: ["**"] },
+                        tag: "sdk-v{{version}}",
+                        files: [{ path: "package.json", kind: "manifest" }],
+                    },
+                    "@acme/sdk/": {
+                        role: "follower",
+                        follows: "core",
+                        tag: "{{groupBaseName}}-v{{version}}",
+                        files: [{ path: "packages/sdk/package.json", kind: "manifest" }],
+                    },
+                },
+            },
+        });
+        expect(configProblems(trailingSlashCollision).join(" ")).toContain("is also owned by core");
+
+        const channelCollision = base({
+            versioning: {
+                groups: {
+                    core: {
+                        role: "driver",
+                        versionSource: "package.json",
+                        trigger: { from: "paths", include: ["**"] },
+                        tag: "v{{version}}",
+                        files: [{ path: "package.json", kind: "manifest" }],
+                    },
+                    sdk: {
+                        role: "follower",
+                        follows: "core",
+                        tag: "{{channel}}v{{version}}",
+                        files: [{ path: "packages/sdk/package.json", kind: "manifest" }],
+                    },
+                },
+            },
+        });
+        expect(configProblems(channelCollision).join(" ")).toContain("is also owned by core");
+
+        const prereleaseOverlap = base({
+            versioning: {
+                groups: {
+                    core: {
+                        role: "driver",
+                        versionSource: "package.json",
+                        trigger: { from: "paths", include: ["**"] },
+                        tag: "v{{version}}",
+                        files: [{ path: "package.json", kind: "manifest" }],
+                    },
+                    sdk: {
+                        role: "follower",
+                        follows: "core",
+                        tag: "v{{version}}-rc.1",
+                        files: [{ path: "packages/sdk/package.json", kind: "manifest" }],
+                    },
+                },
+            },
+        });
+        expect(configProblems(prereleaseOverlap).join(" ")).toContain("is also owned by core");
     });
 
     it("allows a package tag template on several drivers", () => {

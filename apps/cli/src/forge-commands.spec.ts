@@ -269,10 +269,10 @@ describe("reconcileTags", () => {
 
         expect(ok).toBe(true);
         expect(errors).toEqual([]);
-        expect(logs).toEqual(["v1.2.3: created", "sdk-v1.2.3: created"]);
+        expect(logs).toEqual(["sdk-v1.2.3: created", "v1.2.3: created"]);
         expect(createTag).toHaveBeenCalledTimes(2);
-        expect(createTag).toHaveBeenNthCalledWith(1, "v1.2.3", "merge333", { dryRun: false });
-        expect(createTag).toHaveBeenNthCalledWith(2, "sdk-v1.2.3", "merge333", { dryRun: false });
+        expect(createTag).toHaveBeenNthCalledWith(1, "sdk-v1.2.3", "merge333", { dryRun: false });
+        expect(createTag).toHaveBeenNthCalledWith(2, "v1.2.3", "merge333", { dryRun: false });
         expect(dispatch).toHaveBeenCalledTimes(1);
         expect(dispatch).toHaveBeenCalledWith(
             "release.yaml",
@@ -282,7 +282,7 @@ describe("reconcileTags", () => {
         );
     });
 
-    it("reconciles missing follower tags without re-creating the driver tag or re-dispatching publish", async () => {
+    it("verifies existing driver and follower tag targets when backfilling missing followers without re-dispatching publish", async () => {
         const configWithFollower = configSchema.parse({
             ...makeConfig(),
             versioning: {
@@ -314,8 +314,9 @@ describe("reconcileTags", () => {
         expect(ok).toBe(true);
         expect(errors).toEqual([]);
         expect(logs).toEqual(["sdk-v1.2.3: created"]);
-        expect(createTag).toHaveBeenCalledTimes(1);
-        expect(createTag).toHaveBeenCalledWith("sdk-v1.2.3", "merge333", { dryRun: false });
+        expect(createTag).toHaveBeenCalledTimes(2);
+        expect(createTag).toHaveBeenNthCalledWith(1, "v1.2.3", "merge333", { dryRun: false });
+        expect(createTag).toHaveBeenNthCalledWith(2, "sdk-v1.2.3", "merge333", { dryRun: false });
         expect(dispatch).not.toHaveBeenCalled();
 
         const alreadyComplete = makeDeps({
