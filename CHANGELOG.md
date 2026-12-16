@@ -1,3 +1,8 @@
+## [v0.7.0] - 2026-12-16
+
+#### Features
+- (**versioning**) support optional non-triggering tags on follower groups (#57) - (805815d) - Clarence Delmacio Manuel
+
 ## [v0.6.2] - 2026-12-16
 
 #### Bug Fixes
