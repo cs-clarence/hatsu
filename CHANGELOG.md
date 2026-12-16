@@ -1,3 +1,8 @@
+## [v0.6.2] - 2026-12-16
+
+#### Bug Fixes
+- (**release**) run build before check and test in publish.verify (#54) - (a6cd534) - Clarence Delmacio Manuel
+
 ## [v0.6.1] - 2026-12-16
 
 #### Bug Fixes
