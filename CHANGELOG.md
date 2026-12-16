@@ -1,3 +1,8 @@
+## [v0.7.2] - 2026-12-16
+
+#### Bug Fixes
+- (**publisher-oci**) read lowercase manifest key from buildx imagetools inspect JSON (#63) - (ccbcf09) - Clarence Delmacio Manuel
+
 ## [v0.7.1] - 2026-12-16
 
 #### Bug Fixes
