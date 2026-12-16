@@ -2,7 +2,7 @@
     "schemaVersion": 1,
     "source": "hatsu.config.ts",
     "env": {},
-    "configHash": "sha256-ed01f6fca79091455a08e4ef84070bf81281c7126a9b778be2ca61694c7b9778",
+    "configHash": "sha256-19bc006fbf7179beb0ab48bcae3abd4bd16f4c18a2c32ab39a4ba90b813dea3f",
     "config": {
         "schemaVersion": 1,
         "repository": {
@@ -214,12 +214,13 @@
             "checks": {
                 "previousRelease": true,
                 "since": "0.2.0",
+                "abandonmentFile": "tooling/abandoned-releases.json",
                 "retryWindowHours": 48
             },
             "verify": [
+                ["bun", "run", "build"],
                 ["bun", "run", "check"],
-                ["bun", "run", "test"],
-                ["bun", "run", "build"]
+                ["bun", "run", "test"]
             ],
             "publishers": [
                 {
