@@ -6,6 +6,9 @@ extends:
 
 dependencies:
   append:
+    - "@hatsu-js/command-runner"
+    - "@hatsu-js/core"
+    - "@hatsu-js/plugin-api"
     - "@hatsu-js/tsconfig"
     - "@hatsu-js/vite-config"
     - "@hatsu-js/vitest-config"

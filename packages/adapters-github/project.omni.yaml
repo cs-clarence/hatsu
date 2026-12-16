@@ -6,6 +6,8 @@ extends:
 
 dependencies:
   append:
+    - "@hatsu-js/plugin-api"
+    - "@hatsu-js/schema"
     - "@hatsu-js/tsconfig"
     - "@hatsu-js/vite-config"
     - "@hatsu-js/vitest-config"
