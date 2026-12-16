@@ -347,9 +347,13 @@ It prints `<tag>: created` or `<tag>: reused`. With `--dry-run`, it creates no t
 
 ### `hatsu tag reconcile`
 
+| Option   | Required | Meaning                                                          |
+| -------- | -------- | ---------------------------------------------------------------- |
+| `--wait` | No       | Poll pending required checks until they pass, fail, or time out. |
+
 This command reads the lock, merged pull requests, tags, and checks. It creates missing tags for merged release PRs whose checks pass, then dispatches the publish workflow. It prints one line per tag.
 
-With `--dry-run`, it creates no tag and dispatches nothing.
+It exits `1` when a merged release PR's required checks fail, or when `--wait` times out before checks pass. Without `--wait`, pending checks are logged and do not fail the command. With `--dry-run`, it creates no tag, dispatches nothing, and reports pending or failed checks on stdout without exiting `1`.
 
 ## `hatsu stage`
 

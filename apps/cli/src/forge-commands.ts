@@ -5,6 +5,7 @@ import { NodeCommandRunner } from "@hatsu-js/command-runner";
 import { Git } from "@hatsu-js/adapters-git";
 import { LOCK_FILE, readLock } from "@hatsu-js/config";
 import { ciVerdict, syncPlan, versionOfTag } from "@hatsu-js/core";
+import type { ReleaseConfig } from "@hatsu-js/schema";
 import type { Command } from "@commander-js/extra-typings";
 import { readEnvelope } from "./envelope.ts";
 import { branchName, githubForge, prTitle, releaseInfo, tagName } from "./github.ts";
@@ -316,7 +317,7 @@ export async function runPrSyncCommand(program: Command): Promise<void> {
 }
 
 async function dispatchPublish(
-    forge: ReturnType<typeof githubForge>,
+    forge: Pick<ReturnType<typeof githubForge>, "dispatch">,
     config: Parameters<typeof githubForge>[0],
     tag: string,
     version: string,
@@ -328,6 +329,84 @@ async function dispatchPublish(
     await forge.dispatch(workflow.split("/").at(-1)!, tag, { tag, version, line }, { dryRun });
 }
 
+export interface TagReconcileDeps {
+    readonly config: ReleaseConfig;
+    readonly forge: Pick<
+        ReturnType<typeof githubForge>,
+        "pullRequests" | "checks" | "createTag" | "dispatch"
+    >;
+    readonly git: Pick<Git, "tags">;
+    readonly dryRun: boolean;
+    readonly wait?: boolean;
+    readonly now?: () => number;
+    readonly sleep?: (milliseconds: number) => Promise<void>;
+    readonly log?: (message: string) => void;
+    readonly error?: (message: string) => void;
+}
+
+export async function reconcileTags(deps: TagReconcileDeps): Promise<boolean> {
+    const {
+        config,
+        forge,
+        git,
+        dryRun,
+        wait = false,
+        now = Date.now,
+        sleep: pause = sleep,
+        log = console.log,
+        error = console.error,
+    } = deps;
+    const tags = await git.tags();
+    const required = config.tagging?.requiredChecks ?? [];
+    const timeout = (config.tagging?.wait?.timeoutSeconds ?? 3600) * 1000;
+    const interval = (config.tagging?.wait?.intervalSeconds ?? 30) * 1000;
+    const pulls = await forge.pullRequests({ state: "merged" });
+    let failed = false;
+
+    for (const pull of pulls) {
+        const info = releaseInfo(config, pull.branch);
+        if (!info) continue;
+        const driver = config.versioning.groups[info.line];
+        if (!driver || driver.role !== "driver") continue;
+        if (lineTags(driver, tags, info.line).some((entry) => entry.version === info.version))
+            continue;
+        const sha = pull.mergeSha ?? pull.headSha;
+        if (!sha) {
+            error(`${pull.branch}: merged PR has no commit SHA`);
+            failed = true;
+            continue;
+        }
+        let verdict = ciVerdict(await forge.checks(sha), required);
+        if (verdict === "pending" && wait && !dryRun) {
+            const deadline = now() + timeout;
+            while (verdict === "pending" && now() < deadline) {
+                await pause(interval);
+                verdict = ciVerdict(await forge.checks(sha), required);
+            }
+        }
+        if (verdict !== "passed") {
+            if (dryRun) {
+                log(`${pull.branch}: checks are ${verdict}`);
+            } else if (verdict === "failed") {
+                error(`${pull.branch}: required checks failed on ${sha}`);
+                failed = true;
+            } else if (wait) {
+                error(`${pull.branch}: required checks did not pass before timeout on ${sha}`);
+                failed = true;
+            } else {
+                log(`${pull.branch}: checks are ${verdict}`);
+            }
+            continue;
+        }
+        const tag = tagName(config, info.line, info.version);
+        const result = await forge.createTag(tag, sha, { dryRun });
+        log(`${tag}: ${result}`);
+        await dispatchPublish(forge, config, tag, info.version, info.line, dryRun);
+    }
+
+    return !failed;
+}
+
 export async function runTagReconcileCommand(
     program: Command,
     options: { readonly wait?: boolean } = {},
@@ -335,45 +414,14 @@ export async function runTagReconcileCommand(
     try {
         const lock = await readLock(path.join(process.cwd(), LOCK_FILE));
         const runner = new NodeCommandRunner();
-        const forge = githubForge(lock.config, runner);
-        const git = new Git(runner);
-        const dryRun = program.getOptionValue("dryRun") === true;
-        const tags = await git.tags();
-        const required = lock.config.tagging?.requiredChecks ?? [];
-        const timeout = (lock.config.tagging?.wait?.timeoutSeconds ?? 3600) * 1000;
-        const interval = (lock.config.tagging?.wait?.intervalSeconds ?? 30) * 1000;
-        const pulls = await forge.pullRequests({ state: "merged" });
-
-        for (const pull of pulls) {
-            const info = releaseInfo(lock.config, pull.branch);
-            if (!info) continue;
-            const driver = lock.config.versioning.groups[info.line];
-            if (!driver || driver.role !== "driver") continue;
-            if (lineTags(driver, tags, info.line).some((entry) => entry.version === info.version))
-                continue;
-            const sha = pull.mergeSha ?? pull.headSha;
-            if (!sha) {
-                console.error(`${pull.branch}: merged PR has no commit SHA`);
-                process.exitCode = 1;
-                continue;
-            }
-            let verdict = ciVerdict(await forge.checks(sha), required);
-            if (verdict === "pending" && options.wait && !dryRun) {
-                const deadline = Date.now() + timeout;
-                while (verdict === "pending" && Date.now() < deadline) {
-                    await sleep(interval);
-                    verdict = ciVerdict(await forge.checks(sha), required);
-                }
-            }
-            if (verdict !== "passed") {
-                console.log(`${pull.branch}: checks are ${verdict}`);
-                continue;
-            }
-            const tag = tagName(lock.config, info.line, info.version);
-            const result = await forge.createTag(tag, sha, { dryRun });
-            console.log(`${tag}: ${result}`);
-            await dispatchPublish(forge, lock.config, tag, info.version, info.line, dryRun);
-        }
+        const ok = await reconcileTags({
+            config: lock.config,
+            forge: githubForge(lock.config, runner),
+            git: new Git(runner),
+            dryRun: program.getOptionValue("dryRun") === true,
+            wait: options.wait,
+        });
+        if (!ok) process.exitCode = 1;
     } catch (error) {
         console.error(error instanceof Error ? error.message : String(error));
         process.exitCode = 1;
