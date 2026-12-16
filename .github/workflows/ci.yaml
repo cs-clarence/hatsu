@@ -30,6 +30,8 @@ jobs:
         uses: ./.github/actions/hatsu-setup
         with:
           install-dependencies: "true"
+      - name: Build packages
+        run: bun run build
       - name: Check types, lint, and formatting
         run: bun run check
       - name: Check package versions
@@ -74,6 +76,8 @@ jobs:
         uses: ./.github/actions/hatsu-setup
         with:
           install-dependencies: "true"
+      - name: Build packages
+        run: bun run build
       - name: Run unit tests
         run: bun run test
 

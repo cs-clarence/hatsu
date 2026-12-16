@@ -6,6 +6,18 @@ extends:
 
 dependencies:
   append:
+    - "@hatsu-js/adapters-git"
+    - "@hatsu-js/adapters-git-cliff"
+    - "@hatsu-js/adapters-github"
+    - "@hatsu-js/artifact-store"
+    - "@hatsu-js/command-runner"
+    - "@hatsu-js/config"
+    - "@hatsu-js/core"
+    - "@hatsu-js/manifest-sync"
+    - "@hatsu-js/plugin-api"
+    - "@hatsu-js/publisher-npm"
+    - "@hatsu-js/publisher-oci"
+    - "@hatsu-js/schema"
     - "@hatsu-js/tsconfig"
     - "@hatsu-js/vite-config"
     - "@hatsu-js/vitest-config"
