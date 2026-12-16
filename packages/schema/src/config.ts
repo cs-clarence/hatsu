@@ -136,8 +136,8 @@ const followerGroupSchema = z.strictObject({
     versionSource: z.never().optional(),
     trigger: z.never().optional(),
     tag: z
-        .union([z.literal(false), z.null()])
-        .transform((): null => null)
+        .union([z.string().min(1), z.literal(false), z.null()])
+        .transform((value) => (value === false ? null : value))
         .optional(),
 });
 

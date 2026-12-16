@@ -108,4 +108,53 @@ describe("renderReleasePrBody", () => {
         expect(body).toContain("<summary>Changed files (2)</summary>");
         expect(body).toContain("- `CHANGELOG.md`");
     });
+
+    it("lists tagged followers in the PR body without changing the triggering tag", () => {
+        const config = configSchema.parse({
+            repository: { forge: "github", owner: "acme", name: "widget" },
+            engine: { adapter: "git-cliff" },
+            channels: [
+                {
+                    name: "stable",
+                    rank: 1,
+                    preRelease: null,
+                    supports: ["major", "minor", "patch"],
+                    targets: { npm: { tag: "latest" } },
+                },
+            ],
+            versioning: {
+                groups: {
+                    core: {
+                        role: "driver",
+                        tag: "v{{version}}",
+                        versionSource: "package.json",
+                        files: [{ path: "package.json", kind: "manifest" }],
+                    },
+                    "@acme/sdk": {
+                        role: "follower",
+                        follows: "core",
+                        tag: "{{groupBaseName}}-v{{version}}",
+                        files: [{ path: "packages/sdk/package.json", kind: "manifest" }],
+                    },
+                },
+            },
+        });
+
+        const body = renderReleasePrBody({
+            config,
+            line: "core",
+            version: "1.2.3",
+            tag: "v1.2.3",
+            branch: "release/1.2.3",
+            channel: config.channels[0]!,
+            baseSha: "1f3611b1112dc47f6c5b5753cd37dcfb6e695190",
+            changedFiles: ["package.json", "packages/sdk/package.json"],
+        });
+
+        expect(body).toContain("| Tag | `v1.2.3` |");
+        expect(body).toContain("| Follower tags | `sdk-v1.2.3` |");
+        expect(body).toContain(
+            "creates `v1.2.3` (and follower tag `sdk-v1.2.3`) on that commit after the `release-tag` approval, and starts the release workflow at `v1.2.3`",
+        );
+    });
 });

@@ -172,10 +172,26 @@ describe("config schema", () => {
             versionGroupSchema.safeParse({
                 role: "follower",
                 follows: "core",
-                tag: "v{{version}}",
+                tag: "{{groupBaseName}}-v{{version}}",
+                files,
+            }).success,
+        ).toBe(true);
+        expect(
+            versionGroupSchema.safeParse({
+                role: "follower",
+                follows: "core",
+                tag: "",
                 files,
             }).success,
         ).toBe(false);
+        expect(
+            versionGroupSchema.parse({
+                role: "follower",
+                follows: "core",
+                tag: false,
+                files,
+            }).tag,
+        ).toBeNull();
         expect(
             versionGroupSchema.safeParse({ role: "driver", follows: "core", files }).success,
         ).toBe(false);

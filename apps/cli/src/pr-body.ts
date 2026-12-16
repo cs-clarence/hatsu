@@ -1,6 +1,7 @@
 import path from "node:path";
 import { publishTargets } from "@hatsu-js/core";
 import type { Channel, ReleaseConfig } from "@hatsu-js/schema";
+import { followerTagNames } from "./github.ts";
 
 export interface ReleasePrBodyInput {
     readonly config: ReleaseConfig;
@@ -71,13 +72,18 @@ export function renderReleasePrBody(input: ReleasePrBodyInput): string {
         ? `\`${previousVersion}\` → \`${version}\``
         : `\`${version}\``;
     const targets = formatTargets(version, channel);
+    const followerTags = followerTagNames(config, line, version).map((entry) => entry.tag);
+    const tagClause =
+        followerTags.length > 0
+            ? `creates \`${tag}\` (and follower ${followerTags.length === 1 ? "tag" : "tags"} ${followerTags.map((entry) => `\`${entry}\``).join(", ")}) on that commit after the \`${tagEnv}\` approval, and starts the release workflow at \`${tag}\``
+            : `creates the single tag \`${tag}\` on that commit after the \`${tagEnv}\` approval, and starts the release workflow at it`;
 
     const headerLines: string[] = [
         `Release **${tag}** (${channel.name} channel), opened by the release PR workflow.`,
         "",
         `Version source: chosen from conventional commits${baseNote}.`,
         "",
-        `Merging this pull request does **not** publish anything. After it is merged${checkClause}, \`${tagWorkflow}\` creates the single tag \`${tag}\` on that commit after the \`${tagEnv}\` approval, and starts the release workflow at it; creating the tag by hand is the fallback.`,
+        `Merging this pull request does **not** publish anything. After it is merged${checkClause}, \`${tagWorkflow}\` ${tagClause}; creating the tag by hand is the fallback.`,
         "",
         "| Field | Value |",
         "| --- | --- |",
@@ -85,6 +91,9 @@ export function renderReleasePrBody(input: ReleasePrBodyInput): string {
         `| Channel | \`${channel.name}\` |`,
         `| Version | ${versionDisplay} |`,
         `| Tag | \`${tag}\` |`,
+        ...(followerTags.length > 0
+            ? [`| Follower tags | ${followerTags.map((entry) => `\`${entry}\``).join(", ")} |`]
+            : []),
         `| Base | \`${baseSha.slice(0, 7)}\` |`,
     ];
     if (targets.length > 0) {
