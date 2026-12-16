@@ -1,3 +1,9 @@
+## [v0.6.1] - 2026-12-16
+
+#### Bug Fixes
+- (**packages**) remove development source condition from published exports (#51) - (03a04c8) - Clarence Delmacio Manuel
+- (**cli**) fail tag reconcile when required checks fail or time out (#52) - (70ac90e) - Clarence Delmacio Manuel
+
 ## [v0.6.0] - 2026-12-15
 
 #### Features
