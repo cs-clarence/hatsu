@@ -327,7 +327,7 @@ export class OciPublisher implements Publisher {
             if (image.target) args.push("--target", image.target);
             if (image.platforms?.length) args.push("--platform", image.platforms.join(","));
             for (const argument of image.buildArgs ?? []) args.push("--build-arg", argument);
-            if (this.options.attest) args.push("--provenance=mode=max", "--sbom");
+            if (this.options.attest) args.push("--provenance=mode=max", "--sbom=true");
             args.push(image.context);
             await this.run(args);
             files.push(archive);

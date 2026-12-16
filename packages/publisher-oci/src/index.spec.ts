@@ -162,7 +162,8 @@ describe("OciPublisher", () => {
         expect(build).toContain("org.opencontainers.image.version=1.2.3");
         expect(build).toContain("org.opencontainers.image.revision=abc123");
         expect(build).toContain("--provenance=mode=max");
-        expect(build).toContain("--sbom");
+        expect(build).toContain("--sbom=true");
+        expect(build.at(-1)).toBe(".");
     });
 
     it("stages every image and records the pushed digest", async () => {
