@@ -77,6 +77,73 @@ describe("configProblems", () => {
         expect(configProblems(config)).toEqual([]);
     });
 
+    it("accepts a follower with a distinct tag template and rejects collisions or missing {{version}}", () => {
+        const valid = base({
+            versioning: {
+                groups: {
+                    core: {
+                        role: "driver",
+                        versionSource: "package.json",
+                        trigger: { from: "paths", include: ["**"] },
+                        tag: "v{{version}}",
+                        files: [{ path: "package.json", kind: "manifest" }],
+                    },
+                    "@acme/sdk": {
+                        role: "follower",
+                        follows: "core",
+                        tag: "{{groupBaseName}}-v{{version}}",
+                        files: [{ path: "packages/sdk/package.json", kind: "manifest" }],
+                    },
+                },
+            },
+        });
+        expect(configProblems(valid)).toEqual([]);
+
+        const missingVersion = base({
+            versioning: {
+                groups: {
+                    core: {
+                        role: "driver",
+                        versionSource: "package.json",
+                        trigger: { from: "paths", include: ["**"] },
+                        tag: "v{{version}}",
+                        files: [{ path: "package.json", kind: "manifest" }],
+                    },
+                    sdk: {
+                        role: "follower",
+                        follows: "core",
+                        tag: "sdk-latest",
+                        files: [{ path: "packages/sdk/package.json", kind: "manifest" }],
+                    },
+                },
+            },
+        });
+        expect(configProblems(missingVersion).join(" ")).toContain(
+            "the tag template must contain {{version}}",
+        );
+
+        const colliding = base({
+            versioning: {
+                groups: {
+                    core: {
+                        role: "driver",
+                        versionSource: "package.json",
+                        trigger: { from: "paths", include: ["**"] },
+                        tag: "sdk-v{{version}}",
+                        files: [{ path: "package.json", kind: "manifest" }],
+                    },
+                    "@acme/sdk": {
+                        role: "follower",
+                        follows: "core",
+                        tag: "{{groupBaseName}}-v{{version}}",
+                        files: [{ path: "packages/sdk/package.json", kind: "manifest" }],
+                    },
+                },
+            },
+        });
+        expect(configProblems(colliding).join(" ")).toContain("is also owned by core");
+    });
+
     it("allows a package tag template on several drivers", () => {
         const config = base({
             versioning: {

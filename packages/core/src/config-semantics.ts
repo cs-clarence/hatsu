@@ -89,6 +89,12 @@ export function configProblems(config: ReleaseConfig): Problems {
 
     const paths = new Map<string, string>();
     const tags = new Map<string, string>();
+    const resolveTagTemplate = (template: string, groupName: string): string => {
+        const baseName = groupName.split("/").at(-1) ?? groupName;
+        return template
+            .replaceAll("{{group}}", () => groupName)
+            .replaceAll("{{groupBaseName}}", () => baseName);
+    };
     for (const [name, group] of Object.entries(groups)) {
         if (group.role === "follower") {
             if (!group.follows || groups[group.follows]?.role !== "driver") {
@@ -98,7 +104,9 @@ export function configProblems(config: ReleaseConfig): Problems {
             if (group.versionSource) {
                 problems.push(`${name}: a follower must not declare a version source`);
             }
-            if (group.tag) problems.push(`${name}: a follower must not own a tag`);
+            if (group.tag && !group.tag.includes("{{version}}")) {
+                problems.push(`${name}: the tag template must contain {{version}}`);
+            }
         } else {
             if (!group.versionSource) problems.push(`${name}: a driver needs a version source`);
             if (!group.trigger) problems.push(`${name}: a driver needs a trigger`);
@@ -106,15 +114,12 @@ export function configProblems(config: ReleaseConfig): Problems {
             else if (!group.tag.includes("{{version}}")) {
                 problems.push(`${name}: the tag template must contain {{version}}`);
             }
-            if (
-                group.tag &&
-                !group.tag.includes("{{group}}") &&
-                !group.tag.includes("{{groupBaseName}}")
-            ) {
-                const other = tags.get(group.tag);
-                if (other) problems.push(`${name}: tag ${group.tag} is also owned by ${other}`);
-                else tags.set(group.tag, name);
-            }
+        }
+        if (group.tag) {
+            const resolved = resolveTagTemplate(group.tag, name);
+            const other = tags.get(resolved);
+            if (other) problems.push(`${name}: tag ${group.tag} is also owned by ${other}`);
+            else tags.set(resolved, name);
         }
 
         for (const file of group.files) {

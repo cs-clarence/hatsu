@@ -528,17 +528,17 @@ that `ci check` would reject.
 
 ### `versioning.groups[]`
 
-| Field           | Role     | Meaning                                                                |
-| --------------- | -------- | ---------------------------------------------------------------------- |
-| `role`          | both     | `driver` or `follower`; inferred from `follows` when omitted.          |
-| `follows`       | follower | Required for a follower; forbidden on a driver.                        |
-| `versionSource` | driver   | Manifest path holding the current version; forbidden on a follower.    |
-| `trigger`       | driver   | `paths` (default) or `manual`; forbidden on a follower.                |
-| `tag`           | driver   | Tag template; a follower may omit it or set `null`, nothing else.      |
-| `after`         | both     | Groups that must publish first (validated acyclic and topological).    |
-| `files`         | both     | `manifest` / `pattern` / `lockfile` specs; exactly one owner per path. |
-| `changelog`     | both     | `{ path, also?, scope? }`; scope defaults to the group’s directories.  |
-| `check`         | both     | Command that verifies versions agree.                                  |
+| Field           | Role     | Meaning                                                                                                                                                           |
+| --------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `role`          | both     | `driver` or `follower`; inferred from `follows` when omitted.                                                                                                     |
+| `follows`       | follower | Required for a follower; forbidden on a driver.                                                                                                                   |
+| `versionSource` | driver   | Manifest path holding the current version; forbidden on a follower.                                                                                               |
+| `trigger`       | driver   | `paths` (default) or `manual`; forbidden on a follower.                                                                                                           |
+| `tag`           | both     | Required tag template on a driver; optional on a follower (`null`/`false` omits it; a distinct template creates a non-triggering tag alongside the driver's tag). |
+| `after`         | both     | Groups that must publish first (validated acyclic and topological).                                                                                               |
+| `files`         | both     | `manifest` / `pattern` / `lockfile` specs; exactly one owner per path.                                                                                            |
+| `changelog`     | both     | `{ path, also?, scope? }`; scope defaults to the group’s directories.                                                                                             |
+| `check`         | both     | Command that verifies versions agree.                                                                                                                             |
 
 ### `versioning.groups[].files[].kind`
 

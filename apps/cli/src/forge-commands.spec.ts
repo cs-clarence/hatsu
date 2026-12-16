@@ -233,4 +233,98 @@ describe("reconcileTags", () => {
         expect(logs).toEqual(["v1.2.4: created"]);
         expect(createTag).toHaveBeenCalledWith("v1.2.4", "merge444", { dryRun: false });
     });
+
+    it("creates follower tags alongside the driver tag and dispatches publish only for the driver", async () => {
+        const configWithFollower = configSchema.parse({
+            ...makeConfig(),
+            versioning: {
+                groups: {
+                    core: {
+                        role: "driver",
+                        tag: "v{{version}}",
+                        versionSource: "package.json",
+                        files: [{ path: "package.json", kind: "manifest" }],
+                    },
+                    "@acme/sdk": {
+                        role: "follower",
+                        follows: "core",
+                        tag: "{{groupBaseName}}-v{{version}}",
+                        files: [{ path: "packages/sdk/package.json", kind: "manifest" }],
+                    },
+                    "@acme/untagged": {
+                        role: "follower",
+                        follows: "core",
+                        files: [{ path: "packages/untagged/package.json", kind: "manifest" }],
+                    },
+                },
+            },
+        });
+
+        const { deps, logs, errors, createTag, dispatch } = makeDeps({
+            config: configWithFollower,
+            checksResponses: [[passedCheck]],
+        });
+
+        const ok = await reconcileTags(deps);
+
+        expect(ok).toBe(true);
+        expect(errors).toEqual([]);
+        expect(logs).toEqual(["v1.2.3: created", "sdk-v1.2.3: created"]);
+        expect(createTag).toHaveBeenCalledTimes(2);
+        expect(createTag).toHaveBeenNthCalledWith(1, "v1.2.3", "merge333", { dryRun: false });
+        expect(createTag).toHaveBeenNthCalledWith(2, "sdk-v1.2.3", "merge333", { dryRun: false });
+        expect(dispatch).toHaveBeenCalledTimes(1);
+        expect(dispatch).toHaveBeenCalledWith(
+            "release.yaml",
+            "v1.2.3",
+            { tag: "v1.2.3", version: "1.2.3", line: "core" },
+            { dryRun: false },
+        );
+    });
+
+    it("reconciles missing follower tags without re-creating the driver tag or re-dispatching publish", async () => {
+        const configWithFollower = configSchema.parse({
+            ...makeConfig(),
+            versioning: {
+                groups: {
+                    core: {
+                        role: "driver",
+                        tag: "v{{version}}",
+                        versionSource: "package.json",
+                        files: [{ path: "package.json", kind: "manifest" }],
+                    },
+                    "@acme/sdk": {
+                        role: "follower",
+                        follows: "core",
+                        tag: "{{groupBaseName}}-v{{version}}",
+                        files: [{ path: "packages/sdk/package.json", kind: "manifest" }],
+                    },
+                },
+            },
+        });
+
+        const { deps, logs, errors, createTag, dispatch } = makeDeps({
+            config: configWithFollower,
+            tags: ["v1.2.3"],
+            checksResponses: [[passedCheck]],
+        });
+
+        const ok = await reconcileTags(deps);
+
+        expect(ok).toBe(true);
+        expect(errors).toEqual([]);
+        expect(logs).toEqual(["sdk-v1.2.3: created"]);
+        expect(createTag).toHaveBeenCalledTimes(1);
+        expect(createTag).toHaveBeenCalledWith("sdk-v1.2.3", "merge333", { dryRun: false });
+        expect(dispatch).not.toHaveBeenCalled();
+
+        const alreadyComplete = makeDeps({
+            config: configWithFollower,
+            tags: ["v1.2.3", "sdk-v1.2.3"],
+            checksResponses: [[passedCheck]],
+        });
+        expect(await reconcileTags(alreadyComplete.deps)).toBe(true);
+        expect(alreadyComplete.logs).toEqual([]);
+        expect(alreadyComplete.createTag).not.toHaveBeenCalled();
+    });
 });

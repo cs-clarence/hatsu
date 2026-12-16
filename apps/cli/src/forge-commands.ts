@@ -8,7 +8,14 @@ import { ciVerdict, syncPlan, versionOfTag } from "@hatsu-js/core";
 import type { ReleaseConfig } from "@hatsu-js/schema";
 import type { Command } from "@commander-js/extra-typings";
 import { readEnvelope } from "./envelope.ts";
-import { branchName, githubForge, prTitle, releaseInfo, tagName } from "./github.ts";
+import {
+    branchName,
+    followerTagNames,
+    githubForge,
+    prTitle,
+    releaseInfo,
+    tagName,
+} from "./github.ts";
 import { driverNames, lineTags } from "./lines.ts";
 
 export interface PushOptions {
@@ -140,19 +147,15 @@ export async function runTagCreateCommand(
                 throw new Error(`required checks are ${verdict} on ${options.sha}`);
             }
         }
+        const dryRun = program.getOptionValue("dryRun") === true;
         const tag = tagName(lock.config, line, options.version);
-        const result = await forge.createTag(tag, options.sha, {
-            dryRun: program.getOptionValue("dryRun") === true,
-        });
+        const result = await forge.createTag(tag, options.sha, { dryRun });
         console.log(`${tag}: ${result}`);
-        await dispatchPublish(
-            forge,
-            lock.config,
-            tag,
-            options.version,
-            line,
-            program.getOptionValue("dryRun") === true,
-        );
+        for (const follower of followerTagNames(lock.config, line, options.version)) {
+            const followerResult = await forge.createTag(follower.tag, options.sha, { dryRun });
+            console.log(`${follower.tag}: ${followerResult}`);
+        }
+        await dispatchPublish(forge, lock.config, tag, options.version, line, dryRun);
     } catch (error) {
         console.error(error instanceof Error ? error.message : String(error));
         process.exitCode = 1;
@@ -368,8 +371,13 @@ export async function reconcileTags(deps: TagReconcileDeps): Promise<boolean> {
         if (!info) continue;
         const driver = config.versioning.groups[info.line];
         if (!driver || driver.role !== "driver") continue;
-        if (lineTags(driver, tags, info.line).some((entry) => entry.version === info.version))
-            continue;
+        const driverTagged = lineTags(driver, tags, info.line).some(
+            (entry) => entry.version === info.version,
+        );
+        const missingFollowers = followerTagNames(config, info.line, info.version).filter(
+            (entry) => !tags.includes(entry.tag),
+        );
+        if (driverTagged && missingFollowers.length === 0) continue;
         const sha = pull.mergeSha ?? pull.headSha;
         if (!sha) {
             error(`${pull.branch}: merged PR has no commit SHA`);
@@ -399,9 +407,17 @@ export async function reconcileTags(deps: TagReconcileDeps): Promise<boolean> {
             continue;
         }
         const tag = tagName(config, info.line, info.version);
-        const result = await forge.createTag(tag, sha, { dryRun });
-        log(`${tag}: ${result}`);
-        await dispatchPublish(forge, config, tag, info.version, info.line, dryRun);
+        if (!driverTagged) {
+            const result = await forge.createTag(tag, sha, { dryRun });
+            log(`${tag}: ${result}`);
+        }
+        for (const follower of missingFollowers) {
+            const result = await forge.createTag(follower.tag, sha, { dryRun });
+            log(`${follower.tag}: ${result}`);
+        }
+        if (!driverTagged) {
+            await dispatchPublish(forge, config, tag, info.version, info.line, dryRun);
+        }
     }
 
     return !failed;

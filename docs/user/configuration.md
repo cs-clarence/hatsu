@@ -148,7 +148,7 @@ Each group lists the files that carry its version. A file has one of three kinds
 
 `trigger.from` selects what triggers a release. `paths` releases when a changed path matches `include` and not `exclude`. `manual` releases only when you dispatch an explicit version. The schema also accepts `deps` and `changesets`, but v0 does not implement their trigger logic; use `paths` or `manual`.
 
-`tag` is the tag template. The placeholders are `{{version}}`, `{{X.Y}}`, `{{X}}`, `{{group}}`, `{{groupBaseName}}`, and `{{channel}}`. A follower may omit the tag or set it to `null`.
+`tag` is the tag template. The placeholders are `{{version}}`, `{{X.Y}}`, `{{X}}`, `{{group}}`, `{{groupBaseName}}`, and `{{channel}}`. A follower may omit `tag`, set it to `null`/`false`, or declare a distinct tag template (containing `{{version}}`) to emit an additional non-triggering tag at its driver's release commit without creating a separate release PR or publish run.
 
 The full versioning model is in [design/versioning.md](../design/versioning.md).
 

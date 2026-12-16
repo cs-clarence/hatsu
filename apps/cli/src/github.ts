@@ -50,14 +50,10 @@ export function branchName(config: ReleaseConfig, line: string, version: string)
     return renderBranchTemplate(template, line, version);
 }
 
-export function tagName(config: ReleaseConfig, line: string, version: string): string {
-    const driver = config.versioning.groups[line];
-    if (!driver || driver.role !== "driver" || !driver.tag) {
-        throw new Error(`${line} is not a driver with a tag template`);
-    }
+function renderTagTemplate(template: string, groupName: string, version: string): string {
     const [major, minor] = version.split(".").slice(0, 2);
-    const baseName = path.posix.basename(line);
-    return driver.tag.replace(
+    const baseName = path.posix.basename(groupName);
+    return template.replace(
         /\{\{(version|X\.Y|X|group|groupBaseName|channel)\}\}/g,
         (match, token) => {
             switch (token) {
@@ -68,7 +64,7 @@ export function tagName(config: ReleaseConfig, line: string, version: string): s
                 case "X":
                     return String(major);
                 case "group":
-                    return line;
+                    return groupName;
                 case "groupBaseName":
                     return baseName;
                 case "channel":
@@ -78,6 +74,27 @@ export function tagName(config: ReleaseConfig, line: string, version: string): s
             }
         },
     );
+}
+
+export function tagName(config: ReleaseConfig, line: string, version: string): string {
+    const driver = config.versioning.groups[line];
+    if (!driver || driver.role !== "driver" || !driver.tag) {
+        throw new Error(`${line} is not a driver with a tag template`);
+    }
+    return renderTagTemplate(driver.tag, line, version);
+}
+
+export function followerTagNames(
+    config: ReleaseConfig,
+    line: string,
+    version: string,
+): { group: string; tag: string }[] {
+    const result: { group: string; tag: string }[] = [];
+    for (const [name, group] of Object.entries(config.versioning.groups)) {
+        if (group.role !== "follower" || group.follows !== line || !group.tag) continue;
+        result.push({ group: name, tag: renderTagTemplate(group.tag, name, version) });
+    }
+    return result;
 }
 
 function renderReleaseTemplate(

@@ -1,6 +1,6 @@
 import { configSchema, type ReleaseConfig } from "@hatsu-js/schema";
 import { describe, expect, it } from "vitest";
-import { branchName, commitMessage, prTitle, releaseInfo } from "./github.ts";
+import { branchName, commitMessage, followerTagNames, prTitle, releaseInfo } from "./github.ts";
 
 function makeConfig(
     options: {
@@ -146,5 +146,63 @@ describe("prTitle and commitMessage", () => {
         });
 
         expect(prTitle(config, "@acme/{{tag}}", "1.2.3")).toBe("release @acme/{{tag}} $&-v1.2.3");
+    });
+});
+
+describe("followerTagNames", () => {
+    it("renders tags only for followers of the given driver that declare a tag template", () => {
+        const config = configSchema.parse({
+            repository: { forge: "github", owner: "acme", name: "widget" },
+            engine: { adapter: "git-cliff" },
+            channels: [
+                {
+                    name: "stable",
+                    rank: 1,
+                    preRelease: null,
+                    supports: ["major", "minor", "patch"],
+                    targets: { npm: { tag: "latest" } },
+                },
+            ],
+            versioning: {
+                groups: {
+                    core: {
+                        role: "driver",
+                        tag: "v{{version}}",
+                        versionSource: "package.json",
+                        files: [{ path: "package.json", kind: "manifest" }],
+                    },
+                    "@acme/sdk": {
+                        role: "follower",
+                        follows: "core",
+                        tag: "{{groupBaseName}}-v{{version}}",
+                        files: [{ path: "packages/sdk/package.json", kind: "manifest" }],
+                    },
+                    "@acme/internal": {
+                        role: "follower",
+                        follows: "core",
+                        files: [{ path: "packages/internal/package.json", kind: "manifest" }],
+                    },
+                    other: {
+                        role: "driver",
+                        tag: "other-v{{version}}",
+                        versionSource: "packages/other/package.json",
+                        files: [{ path: "packages/other/package.json", kind: "manifest" }],
+                    },
+                    "@acme/other-follower": {
+                        role: "follower",
+                        follows: "other",
+                        tag: "{{groupBaseName}}-v{{version}}",
+                        files: [{ path: "packages/other-follower/package.json", kind: "manifest" }],
+                    },
+                },
+            },
+        });
+
+        expect(followerTagNames(config, "core", "1.2.3")).toEqual([
+            { group: "@acme/sdk", tag: "sdk-v1.2.3" },
+        ]);
+        expect(followerTagNames(config, "other", "2.0.0")).toEqual([
+            { group: "@acme/other-follower", tag: "other-follower-v2.0.0" },
+        ]);
     });
 });
