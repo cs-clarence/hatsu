@@ -1,3 +1,8 @@
+## [v0.7.1] - 2026-12-16
+
+#### Bug Fixes
+- (**publisher-oci**) pass --sbom=true to docker buildx build (#60) - (bde63d3) - Clarence Delmacio Manuel
+
 ## [v0.7.0] - 2026-12-16
 
 #### Features
