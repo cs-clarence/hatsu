@@ -207,7 +207,8 @@ function labels(value: unknown): Record<string, string> {
 
 function manifestDigest(value: unknown): string | null {
     if (!isRecord(value)) return null;
-    for (const key of ["Manifest", "ManifestList"]) {
+    if (typeof value.digest === "string") return value.digest;
+    for (const key of ["manifest", "manifestList", "Manifest", "ManifestList"]) {
         const entry = value[key];
         if (isRecord(entry) && typeof entry.digest === "string") return entry.digest;
     }
