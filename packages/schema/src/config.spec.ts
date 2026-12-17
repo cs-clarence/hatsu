@@ -263,4 +263,55 @@ describe("config schema", () => {
             channelSchema.parse({ ...base, targets: { npm: { tag: false } } }).targets.npm?.tag,
         ).toBeNull();
     });
+
+    it("validates ci.setup action refs, with inputs, and job scoping", () => {
+        const valid = ciSchema.parse({
+            adapter: "github-actions",
+            setup: [
+                {
+                    name: "Install Omni",
+                    uses: "./.github/actions/setup-omni",
+                    with: { version: "1.x", cache: true, retries: 3 },
+                },
+                {
+                    uses: "dtolnay/rust-toolchain@631a55b12751854ce901e0a3918898b02348242e",
+                    jobs: ["build"],
+                },
+            ],
+        });
+        expect(valid.setup).toHaveLength(2);
+
+        expect(
+            ciSchema.safeParse({
+                adapter: "github-actions",
+                setup: [{ uses: "dtolnay/rust-toolchain@stable" }],
+            }).success,
+        ).toBe(false);
+
+        expect(
+            ciSchema.safeParse({
+                adapter: "github-actions",
+                setup: [{ uses: "./.github/actions/../escape" }],
+            }).success,
+        ).toBe(false);
+
+        expect(
+            ciSchema.safeParse({
+                adapter: "github-actions",
+                setup: [
+                    {
+                        uses: "./.github/actions/setup-omni",
+                        with: { token: "${{ secrets.NPM_TOKEN }}" },
+                    },
+                ],
+            }).success,
+        ).toBe(false);
+
+        expect(
+            ciSchema.safeParse({
+                adapter: "github-actions",
+                setup: [{ uses: "./.github/actions/setup-omni", jobs: [] }],
+            }).success,
+        ).toBe(false);
+    });
 });

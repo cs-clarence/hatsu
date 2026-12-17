@@ -225,7 +225,7 @@ ci: {
 
 `ci.workflows` overrides the generated workflow paths (`releasePr`, `sync`, `tag`, `publish`, `commits`). `ci.environments` names the GitHub environments that gate the credentialed jobs (created automatically by `hatsu ci setup`). `ci.schedules` sets the sync and reconcile cron entries.
 
-`ci.tools` overrides the `git-cliff` and `cargo-binstall` versions installed by `.github/actions/hatsu-setup/action.yaml`. `ci.actions` overrides any built-in GitHub Action SHA pin without editing generated files; run `hatsu ci update-pins` to resolve the latest SHAs from GitHub.
+`ci.tools` overrides the `git-cliff` and `cargo-binstall` versions installed by `.github/actions/hatsu-setup/action.yaml`. `ci.setup` injects custom action steps (`uses`, optional `name`, `with`, and `jobs: ["prepare" | "build"]`) into the unprivileged workspace jobs (`prepare` and `build`) right after `hatsu-setup`, keeping credentialed jobs free of custom actions. Each `uses` must be a local action (`./...`) or an external action pinned to a 40-character commit SHA. `ci.actions` overrides any built-in GitHub Action SHA pin without editing generated files; run `hatsu ci update-pins` to resolve the latest SHAs from GitHub.
 
 [Use GitHub Actions](github-actions.md) describes the generated files.
 

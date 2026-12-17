@@ -100,7 +100,7 @@ For each scheduled channel (`trigger: "schedule"`), Hatsu also generates a privi
 
 The commits workflow (`commits.yaml`) runs on `pull_request` (`opened`, `edited`, `synchronize`, `reopened`) with `contents: read` only and no repository dependency install. It fetches the pinned `hatsu.mjs` bundle and verifies the pull request title (`--message`) and/or commit range (`--range`) against `commits` in `hatsu.config.lock.json`. You can require this check in branch rulesets instead of installing a third-party commit-linting bot.
 
-The setup action installs Bun, the configured Node version, and git-cliff with `cargo-binstall` (versions can be overridden via `ci.tools`). It installs repository dependencies only when a job passes `install-dependencies: "true"`. The prepare and build jobs install dependencies. The push, open-pr, sync, tag, publish, and commits jobs do not install repository dependencies.
+The setup action installs Bun, the configured Node version, and git-cliff with `cargo-binstall` (versions can be overridden via `ci.tools`). It installs repository dependencies only when a job passes `install-dependencies: "true"`. The prepare and build jobs install dependencies and run any configured `ci.setup` action steps directly in those jobs (optionally narrowed with `jobs: ["prepare"]` or `jobs: ["build"]`). The push, open-pr, sync, tag, publish, and commits jobs do not install repository dependencies or reference `ci.setup` actions.
 
 The fetch action (`.github/actions/hatsu-fetch/action.yaml`) is the single place that downloads the pinned `hatsu.mjs` bundle and verifies its SRI hash; every workflow job calls `uses: ./.github/actions/hatsu-fetch`.
 

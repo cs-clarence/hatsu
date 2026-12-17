@@ -79,6 +79,30 @@ function hatsuUrl(config: ReleaseConfig): string {
     );
 }
 
+function setupStepsForJob(config: ReleaseConfig, job: "prepare" | "build"): string {
+    const steps = (config.ci?.setup ?? []).filter((step) => !step.jobs || step.jobs.includes(job));
+    if (steps.length === 0) return "";
+    return steps
+        .map((step) => {
+            const lines: string[] = [];
+            if (step.name) {
+                lines.push(`      - name: ${yaml(step.name)}`);
+                lines.push(`        uses: ${yaml(step.uses)}`);
+            } else {
+                lines.push(`      - uses: ${yaml(step.uses)}`);
+            }
+            const entries = Object.entries(step.with ?? {});
+            if (entries.length > 0) {
+                lines.push("        with:");
+                for (const [key, value] of entries) {
+                    lines.push(`          ${JSON.stringify(key)}: ${JSON.stringify(value)}`);
+                }
+            }
+            return `${lines.join("\n")}\n`;
+        })
+        .join("");
+}
+
 function setupAction(config: ReleaseConfig, pins: ActionPins): string {
     const node = config.ci?.node ?? "26";
     const binstallVersion = config.ci?.tools?.cargoBinstall ?? CARGO_BINSTALL_VERSION;
@@ -297,7 +321,7 @@ ${dynamicMatrix()}    concurrency:
         uses: ./.github/actions/hatsu-setup
         with:
           install-dependencies: "true"
-${hatsuStep()}      - name: Configure git identity
+${setupStepsForJob(config, "prepare")}${hatsuStep()}      - name: Configure git identity
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -801,7 +825,7 @@ jobs:
           persist-credentials: false
       - name: Set up the workspace
         uses: ./.github/actions/hatsu-setup
-${hatsuStep()}${
+${setupStepsForJob(config, "build")}${hatsuStep()}${
         oci
             ? `      - name: Set up Docker buildx
         uses: ${pins.setupBuildx}
@@ -984,7 +1008,7 @@ ${dynamicMatrix()}    runs-on: ubuntu-latest
         uses: ./.github/actions/hatsu-setup
         with:
           install-dependencies: "true"
-${hatsuStep()}${
+${setupStepsForJob(config, "build")}${hatsuStep()}${
         oci
             ? `      - name: Set up Docker buildx
         uses: ${pins.setupBuildx}

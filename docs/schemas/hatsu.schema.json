@@ -1065,6 +1065,42 @@
                     },
                     "additionalProperties": false
                 },
+                "setup": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "name": {
+                                "type": "string",
+                                "minLength": 1
+                            },
+                            "uses": {
+                                "type": "string",
+                                "pattern": "^(?:\\.\\/[^\\s]+|[^@\\s]+@[0-9a-f]{40})$"
+                            },
+                            "with": {
+                                "type": "object",
+                                "propertyNames": {
+                                    "type": "string",
+                                    "pattern": "^[A-Za-z0-9_.-]+$"
+                                },
+                                "additionalProperties": {
+                                    "type": ["string", "number", "boolean"]
+                                }
+                            },
+                            "jobs": {
+                                "minItems": 1,
+                                "type": "array",
+                                "items": {
+                                    "type": "string",
+                                    "enum": ["prepare", "build"]
+                                }
+                            }
+                        },
+                        "required": ["uses"],
+                        "additionalProperties": false
+                    }
+                },
                 "actions": {
                     "type": "object",
                     "propertyNames": {
