@@ -328,4 +328,34 @@ describe("reconcileTags", () => {
         expect(alreadyComplete.logs).toEqual([]);
         expect(alreadyComplete.createTag).not.toHaveBeenCalled();
     });
+
+    it("skips duplicate older merged release PRs after creating the tag in the same run", async () => {
+        const newerPr: PullRequest = {
+            ...mergedReleasePr,
+            id: "9",
+            number: 9,
+            mergeSha: "merge999",
+        };
+        const revertedPr: PullRequest = {
+            ...mergedReleasePr,
+            id: "7",
+            number: 7,
+            mergeSha: "merge777",
+        };
+
+        const { deps, logs, errors, createTag, dispatch } = makeDeps({
+            pulls: [newerPr, revertedPr],
+            tags: [],
+            checksResponses: [[passedCheck]],
+        });
+
+        const ok = await reconcileTags(deps);
+
+        expect(ok).toBe(true);
+        expect(errors).toEqual([]);
+        expect(logs).toEqual(["v1.2.3: created"]);
+        expect(createTag).toHaveBeenCalledTimes(1);
+        expect(createTag).toHaveBeenCalledWith("v1.2.3", "merge999", { dryRun: false });
+        expect(dispatch).toHaveBeenCalledTimes(1);
+    });
 });
