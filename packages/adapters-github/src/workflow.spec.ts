@@ -534,6 +534,94 @@ describe("GitHubActionsWorkflow", () => {
             expect(fetch?.if).toBe("steps.plan.outputs.skip == 'false'");
         }
     });
+
+    it("emits ci.setup steps in hatsu-setup gated on install-dependencies and optional job scoping", async () => {
+        const unscoped = makeConfig();
+        unscoped.ci!.setup = [
+            {
+                name: "Install Omni",
+                uses: "./.github/actions/setup-omni",
+                with: { version: "1.x", cache: true },
+            },
+        ];
+        const unscopedOut = await generate(unscoped);
+        const unscopedAction = parseYaml(unscopedOut.byPath[setupActionPath()]!) as {
+            inputs: Record<string, unknown>;
+            runs: {
+                steps: Array<{
+                    name?: string;
+                    if?: string;
+                    uses?: string;
+                    with?: Record<string, unknown>;
+                }>;
+            };
+        };
+        expect(unscopedAction.inputs.job).toBeUndefined();
+        const omniStep = unscopedAction.runs.steps.at(-1);
+        expect(omniStep).toEqual({
+            name: "Install Omni",
+            if: "inputs.install-dependencies == 'true'",
+            uses: "./.github/actions/setup-omni",
+            with: { version: "1.x", cache: true },
+        });
+        for (const [path, content] of Object.entries(unscopedOut.byPath)) {
+            if (path.startsWith(".github/workflows/")) {
+                expect(workflowProblems(path, content), path).toEqual([]);
+            }
+        }
+
+        const scoped = makeConfig();
+        scoped.ci!.setup = [
+            {
+                name: "Install Omni",
+                uses: "./.github/actions/setup-omni",
+                jobs: ["build"],
+            },
+            {
+                uses: "dtolnay/rust-toolchain@631a55b12751854ce901e0a3918898b02348242e",
+                jobs: ["prepare"],
+            },
+        ];
+        scoped.channels.unshift({
+            name: "nightly",
+            rank: 1,
+            preRelease: "-nightly.{{timestamp}}",
+            supports: ["major", "minor", "patch"],
+            targets: { npm: { exact: true, tag: "nightly" } },
+            trigger: "schedule",
+            versionScheme: "snapshot",
+        });
+        scoped.ci!.schedules = { channels: { nightly: "0 2 * * *" } };
+
+        const scopedOut = await generate(scoped);
+        const scopedAction = parseYaml(scopedOut.byPath[setupActionPath()]!) as {
+            inputs: Record<string, unknown>;
+            runs: { steps: Array<{ name?: string; if?: string; uses?: string }> };
+        };
+        expect(scopedAction.inputs.job).toBeDefined();
+        expect(scopedAction.runs.steps.slice(-2)).toEqual([
+            {
+                name: "Install Omni",
+                if: "inputs.install-dependencies == 'true' && inputs.job == 'build'",
+                uses: "./.github/actions/setup-omni",
+            },
+            {
+                if: "inputs.install-dependencies == 'true' && inputs.job == 'prepare'",
+                uses: "dtolnay/rust-toolchain@631a55b12751854ce901e0a3918898b02348242e",
+            },
+        ]);
+        expect(scopedOut.byPath[".github/workflows/release-pr.yaml"]).toContain('job: "prepare"');
+        expect(scopedOut.byPath[".github/workflows/release.yaml"]).toContain('job: "build"');
+        expect(scopedOut.byPath[".github/workflows/release-nightly.yaml"]).toContain(
+            'job: "build"',
+        );
+        for (const [path, content] of Object.entries(scopedOut.byPath)) {
+            expect(() => parseYaml(content), path).not.toThrow();
+            if (path.startsWith(".github/workflows/")) {
+                expect(workflowProblems(path, content), path).toEqual([]);
+            }
+        }
+    });
 });
 
 describe("workflowProblems", () => {

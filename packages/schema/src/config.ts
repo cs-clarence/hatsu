@@ -240,6 +240,50 @@ export const pluginsSchema = z
     .union([z.array(pluginReferenceSchema), z.record(z.string().min(1), pluginOptionsSchema)])
     .default([]);
 
+const SETUP_ACTION_REF_PATTERN = /^(?:\.\/[^\s]+|[^@\s]+@[0-9a-f]{40})$/;
+
+export const ciSetupStepSchema = z.strictObject({
+    name: z
+        .string()
+        .min(1)
+        .refine(
+            (value) => !value.includes("${{") && !/[\r\n]/.test(value),
+            "name must be a single line without GitHub Actions expressions",
+        )
+        .optional(),
+    uses: z
+        .string()
+        .regex(
+            SETUP_ACTION_REF_PATTERN,
+            "uses must be a local action path (./...) or an action pinned to a 40-character commit SHA",
+        )
+        .refine(
+            (value) => !value.split("/").includes("..") && !value.includes("${{"),
+            "uses must not contain path traversal or GitHub Actions expressions",
+        ),
+    with: z
+        .record(
+            z
+                .string()
+                .regex(
+                    /^[A-Za-z0-9_.-]+$/,
+                    "with keys must contain only letters, digits, dots, underscores, or hyphens",
+                ),
+            z
+                .union([z.string(), z.number(), z.boolean()])
+                .refine(
+                    (value) => typeof value !== "string" || !value.includes("${{"),
+                    "with values must not contain GitHub Actions expressions",
+                ),
+        )
+        .optional(),
+    jobs: z
+        .array(z.enum(["prepare", "build"]))
+        .min(1)
+        .optional(),
+});
+export type CiSetupStep = z.infer<typeof ciSetupStepSchema>;
+
 export const ciSchema = z.strictObject({
     adapter: z.string().min(1),
     node: z.string().min(1).optional(),
@@ -291,6 +335,7 @@ export const ciSchema = z.strictObject({
             cargoBinstall: z.string().min(1).optional(),
         })
         .optional(),
+    setup: z.array(ciSetupStepSchema).optional(),
     actions: z.record(z.string().min(1), z.string().regex(/^[^@\s]+@[0-9a-f]{40}$/)).optional(),
     options: z.record(z.string(), z.unknown()).optional(),
 });
