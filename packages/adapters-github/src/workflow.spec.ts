@@ -535,36 +535,62 @@ describe("GitHubActionsWorkflow", () => {
         }
     });
 
-    it("emits ci.setup steps in hatsu-setup gated on install-dependencies and optional job scoping", async () => {
+    it("emits ci.setup steps only in selected workspace jobs with YAML-safe uses and with keys", async () => {
         const unscoped = makeConfig();
         unscoped.ci!.setup = [
             {
                 name: "Install Omni",
-                uses: "./.github/actions/setup-omni",
-                with: { version: "1.x", cache: true },
+                uses: "./.github/actions/setup-omni:",
+                with: { version: "1.x", cache: true, null: "literal-null-key" },
             },
         ];
         const unscopedOut = await generate(unscoped);
-        const unscopedAction = parseYaml(unscopedOut.byPath[setupActionPath()]!) as {
-            inputs: Record<string, unknown>;
-            runs: {
-                steps: Array<{
-                    name?: string;
-                    if?: string;
-                    uses?: string;
-                    with?: Record<string, unknown>;
-                }>;
+        expect(unscopedOut.byPath[setupActionPath()]).not.toContain("setup-omni");
+        expect(unscopedOut.byPath[".github/workflows/release-pr-sync.yaml"]).not.toContain(
+            "setup-omni",
+        );
+        expect(unscopedOut.byPath[".github/workflows/release-tag.yaml"]).not.toContain(
+            "setup-omni",
+        );
+
+        const releaseYaml = parseYaml(unscopedOut.byPath[".github/workflows/release.yaml"]!) as {
+            jobs: {
+                build: {
+                    steps: Array<{
+                        name?: string;
+                        uses?: string;
+                        with?: Record<string, unknown>;
+                    }>;
+                };
+                publish: { steps: Array<{ uses?: string }> };
             };
         };
-        expect(unscopedAction.inputs.job).toBeUndefined();
-        const omniStep = unscopedAction.runs.steps.at(-1);
-        expect(omniStep).toEqual({
+        const buildOmniStep = releaseYaml.jobs.build.steps.find(
+            (step) => step.name === "Install Omni",
+        );
+        expect(buildOmniStep).toEqual({
             name: "Install Omni",
-            if: "inputs.install-dependencies == 'true'",
-            uses: "./.github/actions/setup-omni",
-            with: { version: "1.x", cache: true },
+            uses: "./.github/actions/setup-omni:",
+            with: { version: "1.x", cache: true, null: "literal-null-key" },
         });
+        expect(
+            releaseYaml.jobs.publish.steps.some((step) => step.uses?.includes("setup-omni")),
+        ).toBe(false);
+
+        const releasePrYaml = parseYaml(
+            unscopedOut.byPath[".github/workflows/release-pr.yaml"]!,
+        ) as {
+            jobs: {
+                prepare: { steps: Array<{ name?: string; uses?: string }> };
+            };
+        };
+        expect(
+            releasePrYaml.jobs.prepare.steps.some(
+                (step) => step.uses === "./.github/actions/setup-omni:",
+            ),
+        ).toBe(true);
         for (const [path, content] of Object.entries(unscopedOut.byPath)) {
+            expect(() => parseYaml(content), path).not.toThrow();
             if (path.startsWith(".github/workflows/")) {
                 expect(workflowProblems(path, content), path).toEqual([]);
             }
@@ -594,27 +620,20 @@ describe("GitHubActionsWorkflow", () => {
         scoped.ci!.schedules = { channels: { nightly: "0 2 * * *" } };
 
         const scopedOut = await generate(scoped);
-        const scopedAction = parseYaml(scopedOut.byPath[setupActionPath()]!) as {
-            inputs: Record<string, unknown>;
-            runs: { steps: Array<{ name?: string; if?: string; uses?: string }> };
-        };
-        expect(scopedAction.inputs.job).toBeDefined();
-        expect(scopedAction.runs.steps.slice(-2)).toEqual([
-            {
-                name: "Install Omni",
-                if: "inputs.install-dependencies == 'true' && inputs.job == 'build'",
-                uses: "./.github/actions/setup-omni",
-            },
-            {
-                if: "inputs.install-dependencies == 'true' && inputs.job == 'prepare'",
-                uses: "dtolnay/rust-toolchain@631a55b12751854ce901e0a3918898b02348242e",
-            },
-        ]);
-        expect(scopedOut.byPath[".github/workflows/release-pr.yaml"]).toContain('job: "prepare"');
-        expect(scopedOut.byPath[".github/workflows/release.yaml"]).toContain('job: "build"');
-        expect(scopedOut.byPath[".github/workflows/release-nightly.yaml"]).toContain(
-            'job: "build"',
+        expect(scopedOut.byPath[setupActionPath()]).not.toContain("setup-omni");
+        expect(scopedOut.byPath[setupActionPath()]).not.toContain("rust-toolchain");
+
+        expect(scopedOut.byPath[".github/workflows/release-pr.yaml"]).toContain("rust-toolchain");
+        expect(scopedOut.byPath[".github/workflows/release-pr.yaml"]).not.toContain("setup-omni");
+
+        expect(scopedOut.byPath[".github/workflows/release.yaml"]).toContain("setup-omni");
+        expect(scopedOut.byPath[".github/workflows/release.yaml"]).not.toContain("rust-toolchain");
+
+        expect(scopedOut.byPath[".github/workflows/release-nightly.yaml"]).toContain("setup-omni");
+        expect(scopedOut.byPath[".github/workflows/release-nightly.yaml"]).not.toContain(
+            "rust-toolchain",
         );
+
         for (const [path, content] of Object.entries(scopedOut.byPath)) {
             expect(() => parseYaml(content), path).not.toThrow();
             if (path.startsWith(".github/workflows/")) {
