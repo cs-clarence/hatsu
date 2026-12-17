@@ -359,7 +359,7 @@ export async function reconcileTags(deps: TagReconcileDeps): Promise<boolean> {
         log = console.log,
         error = console.error,
     } = deps;
-    const tags = await git.tags();
+    const tags = [...(await git.tags())];
     const required = config.tagging?.requiredChecks ?? [];
     const timeout = (config.tagging?.wait?.timeoutSeconds ?? 3600) * 1000;
     const interval = (config.tagging?.wait?.intervalSeconds ?? 30) * 1000;
@@ -411,11 +411,15 @@ export async function reconcileTags(deps: TagReconcileDeps): Promise<boolean> {
         }
         for (const follower of followers) {
             const result = await forge.createTag(follower.tag, sha, { dryRun });
-            if (!tags.includes(follower.tag)) log(`${follower.tag}: ${result}`);
+            if (!tags.includes(follower.tag)) {
+                log(`${follower.tag}: ${result}`);
+                tags.push(follower.tag);
+            }
         }
         if (!driverTagged) {
             const result = await forge.createTag(tag, sha, { dryRun });
             log(`${tag}: ${result}`);
+            if (!tags.includes(tag)) tags.push(tag);
             await dispatchPublish(forge, config, tag, info.version, info.line, dryRun);
         }
     }
