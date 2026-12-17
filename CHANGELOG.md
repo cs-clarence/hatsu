@@ -1,3 +1,11 @@
+## [v0.8.0] - 2026-12-17
+
+#### Bug Fixes
+- (**cli**) track tags created during tag reconcile loop (#67) - (d1448b2) - Clarence Delmacio Manuel
+
+#### Features
+- (**ci**) add ci.setup for custom workspace setup actions (#66) - (ba88a59) - Clarence Delmacio Manuel
+
 ## [v0.7.2] - 2026-12-16
 
 #### Bug Fixes
