@@ -1,3 +1,8 @@
+## [v0.8.1] - 2026-12-21
+
+#### Bug Fixes
+- (**cli**) resolve symlinks when detecting CLI main module (#70) - (e4d6c84) - Clarence Delmacio Manuel
+
 ## [v0.8.0] - 2026-12-17
 
 #### Bug Fixes
