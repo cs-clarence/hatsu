@@ -1,4 +1,3 @@
-import { CommitParser } from "conventional-commits-parser";
 import type { CommitType, Commits } from "@hatsu-js/schema";
 import type { Problems } from "./problems.ts";
 
@@ -34,10 +33,9 @@ export function effectiveCommits(commits?: Commits): EffectiveCommits {
     };
 }
 
-const parser = new CommitParser({
-    headerPattern: /^([a-z][a-z0-9-]*)(?:\(([a-z0-9._/-]+(?:,\s*[a-z0-9._/-]+)*)\))?(!)?: (.+)$/,
-    headerCorrespondence: ["type", "scope", "breaking", "subject"],
-});
+// Scope is one or more comma-separated names, e.g. `feat(cli, core): ...`.
+const CONVENTIONAL_HEADER =
+    /^([a-z][a-z0-9-]*)(?:\(([a-z0-9._/-]+(?:,\s*[a-z0-9._/-]+)*)\))?(!)?: (.+)$/;
 
 /** Check a single commit message against the configured commit rules. */
 export function commitProblems(message: string, commits?: Commits): Problems {
@@ -54,14 +52,14 @@ export function commitProblems(message: string, commits?: Commits): Problems {
         problems.push(`commit header is longer than ${policy.maxHeaderLength} characters`);
     }
 
-    const parsed = parser.parse(header);
-    if (!parsed.type) {
+    const match = CONVENTIONAL_HEADER.exec(header);
+    if (!match) {
         problems.push(`"${header}" is not a conventional commit`);
         return problems;
     }
 
-    const type = parsed.type;
-    const scopes = parsed.scope ? parsed.scope.split(",").map((entry) => entry.trim()) : [];
+    const type = match[1]!;
+    const scopes = match[2]?.split(",").map((entry) => entry.trim()) ?? [];
     const allowedTypes = new Set(policy.types.map((entry) => entry.type));
     if (!allowedTypes.has(type)) {
         problems.push(

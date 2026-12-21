@@ -49,6 +49,15 @@ describe("commitProblems", () => {
         );
     });
 
+    it("does not treat a custom gpg type as a signature line", () => {
+        const commits = {
+            maxHeaderLength: 100,
+            ignore: [],
+            types: [{ type: "gpg", group: "Signing", bump: "none" as const, skip: true }],
+        };
+        expect(commitProblems("gpg: sign key", commits)).toEqual([]);
+    });
+
     it("uses default types when none are specified", () => {
         expect(effectiveCommits().types).toEqual(DEFAULT_COMMIT_TYPES);
     });

@@ -27,7 +27,6 @@
         "test:unit": "vitest run --config vitest.config.unit.ts"
     },
     "dependencies": {
-        "conventional-commits-parser": "catalog:",
         "picomatch": "catalog:"
     },
     "devDependencies": {
