@@ -1,5 +1,9 @@
+import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
-import { buildProgram, isDryRun } from "./index.ts";
+import { buildProgram, isDryRun, isMainModule } from "./index.ts";
 
 describe("cli", () => {
     it("is named hatsu", () => {
@@ -60,5 +64,26 @@ describe("cli", () => {
         const pr = buildProgram().commands.find((command) => command.name() === "pr");
         const check = pr?.commands.find((command) => command.name() === "check");
         expect(check?.options.map((option) => option.long)).toEqual(["--branch", "--inspect"]);
+    });
+
+    it("detects main module invocation through direct paths and symlinks", () => {
+        const dir = mkdtempSync(path.join(os.tmpdir(), "hatsu-cli-main-"));
+        try {
+            const target = path.join(dir, "cli.mjs");
+            const link = path.join(dir, "hatsu");
+            const other = path.join(dir, "other.mjs");
+            writeFileSync(target, "");
+            writeFileSync(other, "");
+            symlinkSync(target, link);
+
+            const moduleUrl = pathToFileURL(target).href;
+            expect(isMainModule(moduleUrl, target)).toBe(true);
+            expect(isMainModule(moduleUrl, link)).toBe(true);
+            expect(isMainModule(moduleUrl, other)).toBe(false);
+            expect(isMainModule(moduleUrl, path.join(dir, "missing.mjs"))).toBe(false);
+            expect(isMainModule(moduleUrl, undefined)).toBe(false);
+        } finally {
+            rmSync(dir, { recursive: true, force: true });
+        }
     });
 });
