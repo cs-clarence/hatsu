@@ -1,3 +1,4 @@
+import { CommitParser } from "conventional-commits-parser";
 import type { CommitType, Commits } from "@hatsu-js/schema";
 import type { Problems } from "./problems.ts";
 
@@ -33,7 +34,10 @@ export function effectiveCommits(commits?: Commits): EffectiveCommits {
     };
 }
 
-const CONVENTIONAL_HEADER = /^([a-z][a-z0-9-]*)(?:\(([a-z0-9._/-]+)\))?(!)?: (.+)$/;
+const parser = new CommitParser({
+    headerPattern: /^([a-z][a-z0-9-]*)(?:\(([a-z0-9._/-]+(?:,\s*[a-z0-9._/-]+)*)\))?(!)?: (.+)$/,
+    headerCorrespondence: ["type", "scope", "breaking", "subject"],
+});
 
 /** Check a single commit message against the configured commit rules. */
 export function commitProblems(message: string, commits?: Commits): Problems {
@@ -50,14 +54,14 @@ export function commitProblems(message: string, commits?: Commits): Problems {
         problems.push(`commit header is longer than ${policy.maxHeaderLength} characters`);
     }
 
-    const match = CONVENTIONAL_HEADER.exec(header);
-    if (!match) {
+    const parsed = parser.parse(header);
+    if (!parsed.type) {
         problems.push(`"${header}" is not a conventional commit`);
         return problems;
     }
 
-    const type = match[1]!;
-    const scope = match[2];
+    const type = parsed.type;
+    const scopes = parsed.scope ? parsed.scope.split(",").map((entry) => entry.trim()) : [];
     const allowedTypes = new Set(policy.types.map((entry) => entry.type));
     if (!allowedTypes.has(type)) {
         problems.push(
@@ -65,10 +69,13 @@ export function commitProblems(message: string, commits?: Commits): Problems {
         );
     }
 
-    if (scope && policy.scopes && !policy.scopes.includes(scope)) {
-        problems.push(
-            `commit scope "${scope}" is not allowed (allowed: ${policy.scopes.join(", ")})`,
-        );
+    if (policy.scopes) {
+        for (const scope of scopes) {
+            if (policy.scopes.includes(scope)) continue;
+            problems.push(
+                `commit scope "${scope}" is not allowed (allowed: ${policy.scopes.join(", ")})`,
+            );
+        }
     }
 
     return problems;

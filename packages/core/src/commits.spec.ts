@@ -43,6 +43,10 @@ describe("commitProblems", () => {
             'commit scope "other" is not allowed',
         );
         expect(commitProblems("feat: no scope is still allowed", commits)).toEqual([]);
+        expect(commitProblems("feat(cli,core): both allowed", commits)).toEqual([]);
+        expect(commitProblems("feat(cli, other): one bad", commits)[0]).toContain(
+            'commit scope "other" is not allowed',
+        );
     });
 
     it("uses default types when none are specified", () => {
