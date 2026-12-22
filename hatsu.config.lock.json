@@ -2,7 +2,7 @@
     "schemaVersion": 1,
     "source": "hatsu.config.ts",
     "env": {},
-    "configHash": "sha256-c45be7d556f300e7d5102050ba5ec852363f2155e80cd49efee0882b0b80c129",
+    "configHash": "sha256-867f04900f82c84da34e395976bdf5a7dd1785644dfccd1d1927b5885fb4d121",
     "config": {
         "schemaVersion": 1,
         "repository": {
@@ -307,8 +307,8 @@
             "pin": "sha",
             "cli": {
                 "source": "github-release",
-                "version": "0.8.1",
-                "integrity": "sha256-7wTC/HTmQHzro/kV/dM5P3sbrU8GAcHNEfC7TmoEeGU="
+                "version": "0.9.0",
+                "integrity": "sha256-cATevVvevJntviKEh93rzSX3DYeulorF/G0ECsuQ27w="
             },
             "workflows": {
                 "releasePr": ".github/workflows/release-pr.yaml",
