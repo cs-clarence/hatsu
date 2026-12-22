@@ -1,3 +1,11 @@
+## [v0.9.0] - 2026-12-22
+
+#### Bug Fixes
+- (**core**) validate commit headers without parser preprocessing - (374054a) - Clarence Manuel
+
+#### Features
+- (**core**) support comma-separated commit scopes - (c38a0cd) - Clarence Manuel
+
 ## [v0.8.1] - 2026-12-21
 
 #### Bug Fixes
