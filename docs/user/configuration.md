@@ -285,7 +285,7 @@ reviewed `{ version, reason }` entry in `abandonmentFile`.
 ```ts
 commits: {
     maxHeaderLength: 100,
-    scopes: ["cli", "core"], // optional scope allowlist
+    scopes: ["cli", "core"], // optional scope allowlist; `feat(cli,core):` checks each scope
     ignore: ["^(Merge |fixup! |squash! |amend! )"],
     types: [
         { type: "feat", group: "Features", bump: "minor" },

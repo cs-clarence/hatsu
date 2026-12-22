@@ -43,6 +43,19 @@ describe("commitProblems", () => {
             'commit scope "other" is not allowed',
         );
         expect(commitProblems("feat: no scope is still allowed", commits)).toEqual([]);
+        expect(commitProblems("feat(cli,core): both allowed", commits)).toEqual([]);
+        expect(commitProblems("feat(cli, other): one bad", commits)[0]).toContain(
+            'commit scope "other" is not allowed',
+        );
+    });
+
+    it("does not treat a custom gpg type as a signature line", () => {
+        const commits = {
+            maxHeaderLength: 100,
+            ignore: [],
+            types: [{ type: "gpg", group: "Signing", bump: "none" as const, skip: true }],
+        };
+        expect(commitProblems("gpg: sign key", commits)).toEqual([]);
     });
 
     it("uses default types when none are specified", () => {
