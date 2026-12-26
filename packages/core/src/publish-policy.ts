@@ -94,6 +94,31 @@ export function planPublish(input: PlanPublishInput): {
             }
             continue;
         }
+        const resourceEntries = state.resources ? Object.entries(state.resources) : [];
+        if (resourceEntries.length > 0) {
+            let needsMove = false;
+            let resourceFailed = false;
+            for (const [name, resource] of resourceEntries) {
+                if (!resource.version) {
+                    problems.push(`target ${target} resource ${name} exists without a version`);
+                    resourceFailed = true;
+                    continue;
+                }
+                const order = compareSemver(resource.version, version);
+                if (order > 0) {
+                    problems.push(
+                        `target ${target} for ${name} is at ${resource.version}, so moving to ${version} would go backwards`,
+                    );
+                    resourceFailed = true;
+                } else if (order < 0) {
+                    needsMove = true;
+                }
+            }
+            if (!resourceFailed) {
+                plan.push({ target, action: needsMove ? "move" : "skip" });
+            }
+            continue;
+        }
         if (!state.version) {
             problems.push(`target ${target} exists without a version`);
             continue;

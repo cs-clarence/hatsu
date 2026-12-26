@@ -78,9 +78,9 @@ describe("NpmPublisher", () => {
         });
     });
 
-    it("fails when packages disagree on non-current versions for a target", async () => {
+    it("reports per-package resources when packages point at different non-current versions", async () => {
         const runner = new FakeRunner((command) =>
-            command[2]?.includes("@acme/a") ? ok('"1.2.1"') : ok('"1.2.2"'),
+            command[2]?.includes("@acme/a") ? ok('"1.2.1"') : ok('"0.0.0"'),
         );
         const publisher = new NpmPublisher(
             "npm",
@@ -88,7 +88,15 @@ describe("NpmPublisher", () => {
             runner,
         );
 
-        await expect(publisher.snapshot(context(), ["latest"])).rejects.toThrow(/different/);
+        expect(await publisher.snapshot(context(), ["latest"])).toEqual({
+            latest: {
+                exists: true,
+                resources: {
+                    "@acme/a": { version: "1.2.1" },
+                    "@acme/b": { version: "0.0.0" },
+                },
+            },
+        });
     });
 
     it("allows resuming a partial multi-package publish", async () => {
@@ -109,6 +117,77 @@ describe("NpmPublisher", () => {
         expect(states["1.2.3"]?.exists).toBe(false);
         expect(states["latest"]?.exists).toBe(true);
         expect(states["latest"]?.version).toBe("1.2.2");
+    });
+
+    it("allows newly added packages missing a floating dist-tag when existing packages agree", async () => {
+        const runner = new FakeRunner((command) => {
+            if (command[2] === "@acme/a@next") return ok('"0.1.0-rc.8"');
+            return missing;
+        });
+        const publisher = new NpmPublisher(
+            "npm",
+            { packages: [{ name: "@acme/a" }, { name: "@acme/b" }] },
+            runner,
+        );
+        const ctx: PublishContext = { ...context(), tag: "v0.1.0-rc.9", version: "0.1.0-rc.9" };
+
+        expect(await publisher.snapshot(ctx, ["0.1.0-rc.9", "next"])).toEqual({
+            "0.1.0-rc.9": { exists: false },
+            next: {
+                exists: true,
+                version: "0.1.0-rc.8",
+                resources: { "@acme/a": { version: "0.1.0-rc.8" } },
+            },
+        });
+    });
+
+    it("allows resuming a partial move when a newly added package is also missing the tag", async () => {
+        const runner = new FakeRunner((command) => {
+            if (command[2] === "@acme/a@next") return ok('"0.1.0-rc.9"');
+            if (command[2] === "@acme/b@next") return ok('"0.1.0-rc.8"');
+            return missing;
+        });
+        const publisher = new NpmPublisher(
+            "npm",
+            { packages: [{ name: "@acme/a" }, { name: "@acme/b" }, { name: "@acme/c" }] },
+            runner,
+        );
+        const ctx: PublishContext = { ...context(), tag: "v0.1.0-rc.9", version: "0.1.0-rc.9" };
+
+        expect(await publisher.snapshot(ctx, ["next"])).toEqual({
+            next: {
+                exists: true,
+                version: "0.1.0-rc.8",
+                resources: {
+                    "@acme/a": { version: "0.1.0-rc.9" },
+                    "@acme/b": { version: "0.1.0-rc.8" },
+                },
+            },
+        });
+    });
+
+    it("reports per-package resources when existing tagged packages differ and another is missing the tag", async () => {
+        const runner = new FakeRunner((command) => {
+            if (command[2] === "@acme/a@next") return ok('"0.1.0-rc.7"');
+            if (command[2] === "@acme/b@next") return ok('"0.1.0-rc.8"');
+            return missing;
+        });
+        const publisher = new NpmPublisher(
+            "npm",
+            { packages: [{ name: "@acme/a" }, { name: "@acme/b" }, { name: "@acme/c" }] },
+            runner,
+        );
+        const ctx: PublishContext = { ...context(), tag: "v0.1.0-rc.9", version: "0.1.0-rc.9" };
+
+        expect(await publisher.snapshot(ctx, ["next"])).toEqual({
+            next: {
+                exists: true,
+                resources: {
+                    "@acme/a": { version: "0.1.0-rc.7" },
+                    "@acme/b": { version: "0.1.0-rc.8" },
+                },
+            },
+        });
     });
 
     it("publishes missing tarballs directly with the primary dist-tag", async () => {
