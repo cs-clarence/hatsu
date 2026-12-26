@@ -147,6 +147,58 @@ describe("OciPublisher", () => {
         });
     });
 
+    it("allows newly added images missing a floating tag when existing images agree", async () => {
+        const multiOptions = {
+            registry: "ghcr.io/acme",
+            images: [
+                { name: "widget", dockerfile: "Dockerfile", context: "." },
+                { name: "worker", dockerfile: "Dockerfile.worker", context: "." },
+            ],
+        };
+        const inspect = inspectHandler("1.2.2", "sha256:prev");
+        const runner = new FakeRunner((command) =>
+            command.some((arg) => arg.includes("/worker:")) ? missing : inspect(command),
+        );
+        const publisher = new OciPublisher("images", multiOptions, runner);
+
+        expect(await publisher.snapshot(context(), ["latest"])).toEqual({
+            latest: {
+                exists: true,
+                version: "1.2.2",
+                digest: "sha256:prev",
+                resources: { widget: { version: "1.2.2", digest: "sha256:prev" } },
+            },
+        });
+    });
+
+    it("reports per-image resources when images point at different non-current versions", async () => {
+        const multiOptions = {
+            registry: "ghcr.io/acme",
+            images: [
+                { name: "widget", dockerfile: "Dockerfile", context: "." },
+                { name: "worker", dockerfile: "Dockerfile.worker", context: "." },
+            ],
+        };
+        const widgetInspect = inspectHandler("1.2.2", "sha256:aaa");
+        const workerInspect = inspectHandler("0.0.0", "sha256:bbb");
+        const runner = new FakeRunner((command) =>
+            command.some((arg) => arg.includes("/worker:"))
+                ? workerInspect(command)
+                : widgetInspect(command),
+        );
+        const publisher = new OciPublisher("images", multiOptions, runner);
+
+        expect(await publisher.snapshot(context(), ["latest"])).toEqual({
+            latest: {
+                exists: true,
+                resources: {
+                    widget: { version: "1.2.2", digest: "sha256:aaa" },
+                    worker: { version: "0.0.0", digest: "sha256:bbb" },
+                },
+            },
+        });
+    });
+
     it("builds an OCI archive with the release labels and attestations", async () => {
         process.env.GITHUB_SHA = "abc123";
         const dir = await tempDir();

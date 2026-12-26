@@ -377,38 +377,69 @@ export class OciPublisher implements Publisher {
     }
 
     async snapshot(
-        _ctx: PublishContext,
+        ctx: PublishContext,
         targets: readonly string[],
     ): Promise<Record<string, TargetState>> {
         const states: Record<string, TargetState> = {};
         for (const target of targets) {
             const resources: Record<string, { version: string; digest: string }> = {};
-            let missing = 0;
             for (const image of this.options.images) {
                 const reference = this.imageRef(image, target);
                 const version = await this.versionOf(reference);
                 const digest = await this.digestOf(reference);
-                if (version === null || digest === null) {
-                    missing += 1;
-                    continue;
-                }
+                if (version === null || digest === null) continue;
                 resources[image.name] = { version, digest };
             }
-            if (missing === this.options.images.length) {
+            const entries = Object.values(resources);
+            if (entries.length === 0) {
                 states[target] = { exists: false };
                 continue;
             }
-            if (missing > 0) throw new Error(`target ${target} is missing for some images`);
-            const unique = new Set(Object.values(resources).map((resource) => resource.version));
-            if (unique.size !== 1) {
-                throw new Error(`target ${target} points at different versions across images`);
+            const nonCurrent = [
+                ...new Set(
+                    entries.map((resource) => resource.version).filter((v) => v !== ctx.version),
+                ),
+            ];
+
+            if (target === ctx.version) {
+                if (entries.length === this.options.images.length && nonCurrent.length === 0) {
+                    states[target] = {
+                        exists: true,
+                        version: ctx.version,
+                        digest: entries[0]?.digest,
+                        resources,
+                    };
+                } else if (nonCurrent.length === 0) {
+                    states[target] = { exists: false, resources };
+                } else {
+                    throw new Error(
+                        `target ${target} points at unexpected versions: ${nonCurrent.join(", ")}`,
+                    );
+                }
+                continue;
             }
-            states[target] = {
-                exists: true,
-                version: [...unique][0],
-                digest: Object.values(resources)[0]?.digest,
-                resources,
-            };
+
+            if (nonCurrent.length === 0) {
+                if (entries.length === this.options.images.length) {
+                    states[target] = {
+                        exists: true,
+                        version: ctx.version,
+                        digest: entries[0]?.digest,
+                        resources,
+                    };
+                } else {
+                    states[target] = { exists: false, resources };
+                }
+            } else if (nonCurrent.length === 1) {
+                states[target] = {
+                    exists: true,
+                    version: nonCurrent[0],
+                    digest: entries[0]?.digest,
+                    resources,
+                };
+            } else {
+                states[target] = { exists: true, resources };
+            }
         }
         return states;
     }

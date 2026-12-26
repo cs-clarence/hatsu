@@ -74,6 +74,52 @@ describe("planPublish", () => {
         expect(result.problems.join(" ")).toContain("go backwards");
     });
 
+    it("moves a floating target when all resources are at or behind the version", () => {
+        const result = planPublish({
+            version: "1.2.3",
+            channel,
+            publisherId: "npm",
+            states: {
+                "1.2.3": { exists: false },
+                latest: {
+                    exists: true,
+                    resources: {
+                        "@acme/a": { version: "1.2.2" },
+                        "@acme/b": { version: "0.0.0" },
+                    },
+                },
+            },
+        });
+
+        expect(result.problems).toEqual([]);
+        expect(result.plan).toEqual([
+            { target: "1.2.3", action: "create" },
+            { target: "latest", action: "move" },
+        ]);
+    });
+
+    it("refuses a floating move when any resource is ahead of the version", () => {
+        const result = planPublish({
+            version: "1.2.3",
+            channel,
+            publisherId: "npm",
+            states: {
+                "1.2.3": { exists: false },
+                latest: {
+                    exists: true,
+                    resources: {
+                        "@acme/a": { version: "2.0.0" },
+                        "@acme/b": { version: "0.0.0" },
+                    },
+                },
+            },
+        });
+
+        expect(result.plan).toEqual([]);
+        expect(result.problems.join(" ")).toContain("@acme/a");
+        expect(result.problems.join(" ")).toContain("go backwards");
+    });
+
     it("refuses to overwrite a different exact version", () => {
         const result = planPublish({
             version: "1.2.3",

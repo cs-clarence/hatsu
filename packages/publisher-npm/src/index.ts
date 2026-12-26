@@ -296,33 +296,30 @@ export class NpmPublisher implements Publisher {
                 continue;
             }
 
-            if (versions.size !== this.options.packages.length) {
-                if (nonCurrent.length === 0) {
+            if (nonCurrent.length === 0) {
+                if (versions.size === this.options.packages.length) {
+                    states[target] = { exists: true, version: ctx.version };
+                } else {
                     // Partial create of floating dist-tag: existing packages already point at
                     // ctx.version and the remaining packages do not have the tag yet.
                     states[target] = { exists: false, resources };
-                    continue;
                 }
-                const missing = this.options.packages
-                    .map((pkg) => pkg.name)
-                    .filter((name) => !versions.has(name));
-                throw new Error(`target ${target} is missing for ${missing.join(", ")}`);
-            }
-
-            if (nonCurrent.length === 0) {
-                states[target] = { exists: true, version: ctx.version };
             } else if (nonCurrent.length === 1) {
-                // Either every package shares nonCurrent[0], or a previous attempt already moved
-                // a subset to ctx.version. Reporting nonCurrent[0] lets core enforce forward-only.
+                // Either all tagged packages share nonCurrent[0] (including when newly added
+                // packages do not have the tag yet), or a previous attempt already moved a
+                // subset to ctx.version. Reporting nonCurrent[0] lets core enforce forward-only.
                 states[target] = {
                     exists: true,
                     version: nonCurrent[0],
-                    ...(versions.size > 1 && versions.size !== nonCurrent.length
+                    ...(versions.size !== this.options.packages.length || versions.size > 1
                         ? { resources }
                         : {}),
                 };
             } else {
-                throw new Error(`target ${target} points at different versions across packages`);
+                // Packages point at multiple non-current versions (for example, newly seeded
+                // packages at 0.0.0 alongside existing packages at an older release). Report
+                // per-package versions so core enforces forward-only for every package.
+                states[target] = { exists: true, resources };
             }
         }
         return states;
