@@ -431,10 +431,11 @@ export class OciPublisher implements Publisher {
                     states[target] = { exists: false, resources };
                 }
             } else if (nonCurrent.length === 1) {
+                const summary = entries.find((resource) => resource.version === nonCurrent[0]);
                 states[target] = {
                     exists: true,
                     version: nonCurrent[0],
-                    digest: entries[0]?.digest,
+                    digest: summary?.digest,
                     resources,
                 };
             } else {
