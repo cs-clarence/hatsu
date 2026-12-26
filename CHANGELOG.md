@@ -1,3 +1,8 @@
+## [v0.9.1] - 2026-12-26
+
+#### Bug Fixes
+- (**publish**) allow missing or mixed floating tags across multi-resource publishers (#76) - (b1fd8cf) - Clarence Delmacio Manuel
+
 ## [v0.9.0] - 2026-12-22
 
 #### Bug Fixes
