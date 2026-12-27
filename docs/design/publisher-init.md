@@ -121,7 +121,10 @@ Behavior:
 For each `project` in `options.projects`:
 
 1. **Determine expected `production_branch`:**
-    - If any channel target maps via `project.branchMap` to a branch for the `stable` channel (e.g. `branchMap: { production: "main" }`), use that mapped branch; otherwise default to `config.repository.baseBranch`.
+    - Inspect the `stable` channel's floating target(s) for this publisher (`spec.tag` / `spec.tags`, excluding template-only version targets) and resolve each with the same `project.branchMap?.[target] ?? target` rule used by `publish`:
+        - Exactly one resolved branch → use it as `production_branch` (so an unmapped `tag: "production"` resolves to `"production"`, matching `publish`, rather than silently diverging to `baseBranch`).
+        - Multiple distinct resolved branches on `stable` → fail closed with an ambiguous-production-branch problem.
+        - No floating target configured on `stable` for this publisher → fall back to `config.repository.baseBranch`.
 2. **Project provisioning (read-before-write):**
     - `GET /accounts/{account_id}/pages/projects/{project.name}`:
         - `404`:
@@ -131,15 +134,19 @@ For each `project` in `options.projects`:
             - If the existing project's `production_branch` differs from the expected `production_branch`, record a problem (`fail closed`; never silently mutate an existing project's production branch).
             - Otherwise record `{ resource: project.name, status: "existing" }`.
         - Any other non-2xx → fail closed with Cloudflare's `errors[].message`.
-3. **Optional baseline seeding (per floating target branch):**
-    - Check the newest successful deployment on `production_branch` (using the same read-only logic as `snapshot`):
-        - Already has a valid `hatsu:release` marker → record `{ resource: `${project.name}:${production_branch}`, status: "existing" }` (zero writes; never downgrade an existing Hatsu-managed version).
-        - No deployment exists → in `dryRun`: `would-create`; otherwise upload a minimal static placeholder (`index.html`) tagged with `hatsu:release version=<seedVersion> line=<line> channel=init tag=init digest=<sha256>` → record `seeded`.
-        - Existing deployment **without** a `hatsu:release` marker:
-            - `adoptBaseline: false` → record a problem explaining that an unmanaged deployment exists on `production_branch` and that re-running with `--adopt-baseline` will seed a Hatsu-marked baseline.
-            - `adoptBaseline: true` → in `dryRun`: `would-create`; otherwise deploy the minimal Hatsu-marked baseline at `<seedVersion>` → record `seeded`.
+3. **Optional baseline seeding (for every configured floating target branch):**
+    - Collect every static floating target across all channels eligible for `ctx.line` that target this publisher (excluding `{{version}}`/`{{X}}`/`{{X.Y}}` templates), resolve each via `project.branchMap?.[target] ?? target`, and deduplicate (always including `production_branch` if not already listed).
+    - For each resolved `branch`, inspect deployments on `branch` (using the same read-only logic as `snapshot`, plus checking for an in-progress Hatsu-marked seed deployment):
+        - Already has a successful deployment with a valid `hatsu:release` marker → record `{ resource: `${project.name}:${branch}`, status: "existing" }` (zero writes; never downgrade an existing Hatsu-managed version).
+        - Already has an **in-progress** Hatsu-marked seed deployment on `branch` → in `dryRun`, record `existing`; otherwise poll until `deploy/success` (failing on `failure`/`canceled`/timeout) and record `existing` without creating a duplicate placeholder.
+        - No deployment exists → in `dryRun`: `would-create`; otherwise upload a minimal static placeholder (`index.html`) tagged with `hatsu:release version=<seedVersion> line=<line> channel=init tag=init digest=<sha256>`, **poll until `latest_stage.name === "deploy"` and `latest_stage.status === "success"`** (failing on `failure`/`canceled`/timeout), and only then record `{ resource: `${project.name}:${branch}`, status: "seeded" }`. Waiting for `deploy/success` guarantees an immediate rerun observes the deployment in `snapshot` and performs zero writes.
+        - Existing successful deployment **without** a `hatsu:release` marker:
+            - `adoptBaseline: false` → record a problem explaining that an unmanaged deployment exists on `${project.name}:${branch}` and that re-running with `--adopt-baseline` will seed a Hatsu-marked baseline.
+            - `adoptBaseline: true` → in `dryRun`: `would-create`; otherwise deploy the minimal Hatsu-marked baseline at `<seedVersion>`, poll until `deploy/success`, and record `{ resource: `${project.name}:${branch}`, status: "seeded" }`.
 
 #### npm (`@hatsu-js/publisher-npm`, `capabilities.init: true`)
+
+> **Reserved seed version:** On npm, published versions are immutable and `NpmPublisher.snapshot` treats an existing exact version as already published (`skip`). `--seed-version` (default `"0.0.0"`) is therefore **permanently reserved** for the placeholder and **must be strictly lower than the first planned release version** (never pass a real release version such as `1.0.0`).
 
 For each `pkg` in `options.packages`:
 

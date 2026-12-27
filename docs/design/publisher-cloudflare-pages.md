@@ -110,7 +110,7 @@ Every deployment created by `publish` sets `commit_message` to a structured, sin
 hatsu:release version=<version> line=<line> channel=<channel> tag=<tag> digest=<sha256>
 ```
 
-And sets `commit_hash` to `commitSha` read from `hatsu.artifacts.json` when present (omitting `commit_hash` if absent, so `PublishContext` stays unchanged in v1), with `commit_dirty: "false"`.
+And sets `commit_hash` to `commitSha` read from `hatsu.artifacts.json` **only after** `apps/cli/src/publish.ts` validates that `commitSha` matches the checked-out release commit (`HEAD`) for both scheduled and tag-triggered releases (omitting `commit_hash` when `commitSha` is absent, so `PublishContext` stays unchanged in v1), with `commit_dirty: "false"`.
 
 Why `commit_message` instead of injecting a file into the user's static site?
 
@@ -350,4 +350,4 @@ Cloudflare's Direct Upload asset hashing (`blake3(base64(content) + extension)` 
 
 1. **First-time adoption on an existing Pages project — strict fail-closed in v1:** Keep `snapshot` strictly fail-closed when a target branch has a non-Hatsu deployment (no `allowUntrackedBaseline` bypass in `hatsu publish`). For bootstrapping brand-new projects or explicitly adopting an existing project's baseline, use the operator-run, idempotent `hatsu publisher init` command (see [`publisher-init.md`](publisher-init.md)).
 2. **Branch mapping — explicit via `branchMap`:** Do not auto-map `production` or `latest` by querying `GET /projects/{name}` for `production_branch`. Explicit `branchMap` keeps target-to-branch behavior transparent in config and avoids an extra API round-trip per project.
-3. **Commit SHA — read from `hatsu.artifacts.json`:** `CloudflarePagesPublisher` reads `commitSha` from the verified `hatsu.artifacts.json` manifest (already written by `apps/cli/src/build.ts`) when present and omits `commit_hash` otherwise. This avoids widening `PublishContext` in `@hatsu-js/plugin-api` for v1.
+3. **Commit SHA — read from `hatsu.artifacts.json` after verifying against `HEAD`:** `CloudflarePagesPublisher` reads `commitSha` from `hatsu.artifacts.json` (already written by `apps/cli/src/build.ts`) when present and omits `commit_hash` otherwise. Because the artifact digest covers only artifact files and not `hatsu.artifacts.json` itself, `apps/cli/src/publish.ts` must reject any manifest whose `commitSha` (when present) does not match the checked-out release commit (`HEAD`) on tag-triggered releases as well as scheduled releases. This keeps `PublishContext` unchanged in v1 without trusting an unverified manifest SHA.
