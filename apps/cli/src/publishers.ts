@@ -1,4 +1,8 @@
 import { GitHubReleasePublisher, parseGitHubReleaseOptions } from "@hatsu-js/adapters-github";
+import {
+    CloudflarePagesPublisher,
+    parseCloudflarePagesOptions,
+} from "@hatsu-js/publisher-cloudflare-pages";
 import { NpmPublisher, parseNpmOptions } from "@hatsu-js/publisher-npm";
 import { OciPublisher, parseOciOptions } from "@hatsu-js/publisher-oci";
 import type { CommandRunner, Publisher } from "@hatsu-js/plugin-api";
@@ -40,6 +44,12 @@ export function publishersFor(
                     publisher.id,
                     parseGitHubReleaseOptions(publisher.options ?? {}),
                     runner,
+                );
+            }
+            if (adapter === "cloudflare-pages" || adapter === "builtin/cloudflare-pages") {
+                return new CloudflarePagesPublisher(
+                    publisher.id,
+                    parseCloudflarePagesOptions(publisher.options ?? {}),
                 );
             }
             throw new Error(`unsupported publisher adapter: ${adapter}`);

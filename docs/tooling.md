@@ -87,8 +87,9 @@ The repository's single source of truth for release configuration is `hatsu.conf
 - `packages/manifest-sync` — built-in `ManifestSync`: JSON/JSONC/YAML/TOML versions, regex patterns, lockfile refresh.
 - `packages/command-runner` — Node `CommandRunner` over argv-only subprocesses.
 - `packages/artifact-store` — `DirArtifactStore` and `CiArtifactStore`: SHA-256 file hashes and `SHA256SUMS`.
-- `packages/publisher-npm` — npm publisher: snapshot, pack fallback, publish, dist-tag moves, inspect.
+- `packages/publisher-npm` — npm publisher: snapshot, pack fallback, publish, dist-tag moves, inspect, init.
 - `packages/publisher-oci` — OCI publisher: buildx archives, staging tags, smoke, manifest copies, inspect.
+- `packages/publisher-cloudflare-pages` — Cloudflare Pages publisher: Direct Upload v4 REST API, BLAKE3 asset hashing, snapshot, publish, inspect, post-verify, init.
 - `packages/adapters-git` — local `Git` plumbing through the command runner.
 - `packages/adapters-git-cliff` — git-cliff `VersionEngine` for detection and scoped changelogs.
 - `packages/adapters-github` — GitHub `Forge`: refs, tags, PRs, checks, dispatch, comments/markers.

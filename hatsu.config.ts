@@ -54,6 +54,7 @@ export default defineConfig(githubActions(), {
                         "packages/publisher-npm/**",
                         "packages/publisher-oci/**",
                         "apps/**",
+                        "packages/publisher-cloudflare-pages/**",
                         // @anchor:new-core-trigger
                     ],
                 },
@@ -73,6 +74,7 @@ export default defineConfig(githubActions(), {
                     { path: "packages/adapters-github/package.json", kind: "manifest" },
                     { path: "packages/publisher-npm/package.json", kind: "manifest" },
                     { path: "packages/publisher-oci/package.json", kind: "manifest" },
+                    { path: "packages/publisher-cloudflare-pages/package.json", kind: "manifest" },
                     // @anchor:new-core-manifest
                     { path: "apps/cli/package.json", kind: "manifest" },
                     {
@@ -158,6 +160,10 @@ export default defineConfig(githubActions(), {
                         { name: "@hatsu-js/adapters-github", dir: "packages/adapters-github" },
                         { name: "@hatsu-js/publisher-npm", dir: "packages/publisher-npm" },
                         { name: "@hatsu-js/publisher-oci", dir: "packages/publisher-oci" },
+                        {
+                            name: "@hatsu-js/publisher-cloudflare-pages",
+                            dir: "packages/publisher-cloudflare-pages",
+                        },
                         // @anchor:new-core-npm-package
                         { name: "@hatsu-js/cli", dir: "apps/cli" },
                     ],

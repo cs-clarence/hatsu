@@ -21,6 +21,7 @@ import { runPostVerifyCommand } from "../post-verify.ts";
 import { runPublishCommand } from "../publish.ts";
 import { runSmokeCommand } from "../smoke.ts";
 import { runStageCommand } from "../stage.ts";
+import { runPublisherInitCommand } from "../publisher-init.ts";
 import { runPublisherTestCommand } from "../publisher-test.ts";
 import { runPrepareCommand } from "../prepare.ts";
 import { runValidateBundleCommand } from "../validate-bundle.ts";
@@ -283,7 +284,9 @@ export function buildProgram(): Command {
             await runPostVerifyCommand(program, options);
         });
 
-    const publisher = program.command("publisher").description("Publisher diagnostics");
+    const publisher = program
+        .command("publisher")
+        .description("Publisher onboarding and diagnostics");
     publisher
         .command("test")
         .description("Check a publisher's adapter and capabilities")
@@ -291,6 +294,21 @@ export function buildProgram(): Command {
         .option("--fixture <dir>", "fixture directory")
         .action(async (options) => {
             await runPublisherTestCommand(program, options);
+        });
+    publisher
+        .command("init")
+        .description(
+            "Idempotently bootstrap missing remote publisher resources before first release",
+        )
+        .option("--publisher <id>", "initialize only this publisher")
+        .option("--line <name>", "driver line")
+        .option("--seed-version <semver>", "placeholder SemVer for initial seed", "0.0.0")
+        .option(
+            "--adopt-baseline",
+            "seed a Hatsu-marked baseline over an existing unmanaged resource",
+        )
+        .action(async (options) => {
+            await runPublisherInitCommand(program, options);
         });
 
     program

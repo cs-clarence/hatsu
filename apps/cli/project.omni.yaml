@@ -15,6 +15,7 @@ dependencies:
     - "@hatsu-js/core"
     - "@hatsu-js/manifest-sync"
     - "@hatsu-js/plugin-api"
+    - "@hatsu-js/publisher-cloudflare-pages"
     - "@hatsu-js/publisher-npm"
     - "@hatsu-js/publisher-oci"
     - "@hatsu-js/schema"

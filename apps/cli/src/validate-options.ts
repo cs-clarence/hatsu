@@ -6,6 +6,7 @@ import {
 import type { Problems } from "@hatsu-js/core";
 import type { OptionsValidator } from "@hatsu-js/plugin-api";
 import { validateNpmOptions } from "@hatsu-js/publisher-npm";
+import { validateCloudflarePagesOptions } from "@hatsu-js/publisher-cloudflare-pages";
 import { validateOciOptions } from "@hatsu-js/publisher-oci";
 import type { ReleaseConfig } from "@hatsu-js/schema";
 
@@ -26,6 +27,8 @@ const PUBLISHER_VALIDATORS: Record<string, OptionsValidator> = {
     "builtin/oci": validateOciOptions,
     "github-release": validateGitHubReleaseOptions,
     "builtin/github-release": validateGitHubReleaseOptions,
+    "cloudflare-pages": validateCloudflarePagesOptions,
+    "builtin/cloudflare-pages": validateCloudflarePagesOptions,
 };
 
 /** Run each registered adapter's `validateOptions` hook against the resolved config. */

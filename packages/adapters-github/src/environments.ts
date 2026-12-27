@@ -64,6 +64,23 @@ function hasNpmPublisher(config: ReleaseConfig): boolean {
     );
 }
 
+function hasCloudflarePagesPublisher(config: ReleaseConfig): boolean {
+    return (config.publish?.publishers ?? []).some(
+        (publisher) =>
+            publisher.adapter === "cloudflare-pages" ||
+            publisher.adapter === "builtin/cloudflare-pages",
+    );
+}
+
+function publishExpectedSecrets(config: ReleaseConfig): string[] {
+    const secrets: string[] = [];
+    if (hasNpmPublisher(config)) secrets.push("NPM_TOKEN");
+    if (hasCloudflarePagesPublisher(config)) {
+        secrets.push("CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID");
+    }
+    return secrets;
+}
+
 /** Derive the three GitHub Actions environments and their branch/tag policies from the lock. */
 export function planGitHubEnvironments(config: ReleaseConfig): EnvironmentPlan[] {
     const baseBranch = config.repository.baseBranch;
@@ -104,7 +121,7 @@ export function planGitHubEnvironments(config: ReleaseConfig): EnvironmentPlan[]
             policies: [...tagPatterns].sort().map((name) => ({ name, type: "tag" as const })),
             requiresApproval: true,
             preventSelfReview: true,
-            expectedSecrets: hasNpmPublisher(config) ? ["NPM_TOKEN"] : [],
+            expectedSecrets: publishExpectedSecrets(config),
         },
     ];
 
@@ -127,7 +144,7 @@ export function planGitHubEnvironments(config: ReleaseConfig): EnvironmentPlan[]
             policies: [{ name: baseBranch, type: "branch" }],
             requiresApproval: false,
             preventSelfReview: false,
-            expectedSecrets: hasNpmPublisher(config) ? ["NPM_TOKEN"] : [],
+            expectedSecrets: publishExpectedSecrets(config),
         });
     }
 
