@@ -5,7 +5,7 @@
 - **Kind:** Medium work (new publisher package, CLI registry & option validation, GitHub Actions workflow & environment secrets, tests, and docs; reviewable in 3–5 steps).
 - **Risk tier:** **High** — runs inside the credentialed `publish` job with `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, alters generated CI workflows, and enforces Hatsu's forward-only and immutability invariants.
 - **Four questions:**
-    - _What changes:_ New workspace package `packages/publisher-cloudflare-pages`; CLI wiring in `apps/cli/src/publishers.ts` and `apps/cli/src/validate-options.ts`; GitHub CI/environment wiring in `packages/adapters-github/src/workflow.ts` and `packages/adapters-github/src/environments.ts`. No changes to `packages/core` or `packages/schema`.
+    - _What changes:_ New workspace package `packages/publisher-cloudflare-pages`; CLI wiring in `apps/cli/src/publishers.ts`, `apps/cli/src/validate-options.ts`, and `apps/cli/src/build.ts` (so the adapter's `build(ctx)` packaging hook still runs after a configured `build` command); GitHub CI/environment wiring in `packages/adapters-github/src/workflow.ts` and `packages/adapters-github/src/environments.ts`. No changes to `packages/core` or `packages/schema`.
     - _Unknowns:_ Exact Cloudflare Pages Direct Upload API contract (BLAKE3 asset hashing format, upload-token chunking limits, multipart fields for `_headers`/`_redirects`/`_routes.json`) and pagination limits on deployment listing.
     - _Reversibility:_ Moderate — easy to revert before release; config options become a user-facing contract once adopted.
     - _Collaborators / time:_ Single developer, a few focused sessions.
@@ -145,21 +145,30 @@ Why `commit_message` instead of injecting a file into the user's static site?
 #### `snapshot(ctx, targets)` (read-only)
 
 1. For each `project` in `options.projects`:
-    - Paginates `GET /accounts/{account_id}/pages/projects/{project.name}/deployments?per_page=25&page=N` up to `maxSnapshotPages` (stopping early once every requested target's resolved branch has been seen).
+    - Paginates `GET /accounts/{account_id}/pages/projects/{project.name}/deployments?per_page=25&page=N` up to `maxSnapshotPages`, stopping early once every requested target's resolved branch has been seen.
+    - **Fail closed on truncated pagination:** If pagination hits `maxSnapshotPages` while additional pages remain (`result_info.total_pages > maxSnapshotPages` or the last page returned a full 25 items) and any requested target's resolved branch has not been found yet, throw an incomplete-snapshot error rather than reporting those unresolved targets as `{ exists: false }`.
     - Considers only deployments whose `latest_stage.name === "deploy"` and `latest_stage.status === "success"`.
     - For each `target`, finds the newest successful deployment matching `deployment_trigger.metadata.branch === branch`:
-        - None found → `{ exists: false }`.
-        - Found with valid `hatsu:release version=<v> digest=<d>` marker → `{ exists: true, version: v, digest: d }`.
-        - Found **without** a Hatsu marker (e.g., manual or Git-connected deploy) → `{ exists: true }` (no `version`).
-2. Aggregates per-project states into `Record<string, TargetState>`:
-    - Single project: returns that project's `TargetState` directly.
-    - Multiple projects: sets `exists: true` if any project exists on that target, and populates `resources[project.name] = { version, digest }` for every project (missing projects report `exists` / omitted `version` so `planPublish` handles partial states safely).
-    - **Fail-closed guarantee:** If a target exists without a parseable `version`, `planPublish` in `packages/core/src/publish-policy.ts` rejects the move/overwrite instead of silently overwriting an unknown deployment.
+        - None found → project is absent on this target.
+        - Found with valid `hatsu:release version=<v> digest=<d>` marker → `{ version: v, digest: d }`.
+        - Found **without** a Hatsu marker (e.g., manual or Git-connected deploy) → existing unversioned deployment (fail closed).
+2. Aggregates per-project states into `Record<string, TargetState>` using the same partial-recovery contract as `NpmPublisher.snapshot` so `packages/core`'s `planPublish` works without core changes:
+    - **Unmarked deployment guard (fail closed):** If any project has an existing deployment on `target` without a parseable `hatsu:release` version marker, return `{ exists: true }` (no `version`) for single-project, or include that project with no `version` in `resources` (and `{ exists: true }`) for multi-project, so `planPublish` rejects overwriting an unknown deployment.
+    - Otherwise, record only **existing** projects in `versions` / `resources` (absent projects are omitted from `resources`, never emitted as versionless entries).
+    - If no project exists on `target` → `{ exists: false }`.
+    - **Exact target (`target === ctx.version`):**
+        - All projects exist at `ctx.version` → `{ exists: true, version: ctx.version, resources }` (`planPublish` emits `skip`).
+        - Some projects exist at `ctx.version` and the remaining projects are absent (partial exact publish) → `{ exists: false, resources }` so `planPublish` emits `create`, and `publish()` skips already-deployed projects (matching `version` + `digest`) while deploying the missing ones without touching existing immutable deployments.
+        - Any project exists at a different version → `{ exists: true, version: nonCurrent[0], resources }` so `planPublish` fails closed with an exact-target version mismatch.
+    - **Floating target (`target !== ctx.version`):**
+        - All projects exist at `ctx.version` → `{ exists: true, version: ctx.version, resources }` (`planPublish` emits `skip`).
+        - Some projects exist at `ctx.version` and the remaining projects are absent (partial first create) → `{ exists: false, resources }` (`planPublish` emits `create`; `publish()` deploys only the missing projects).
+        - One or more projects exist at non-current version(s) → `{ exists: true, version: nonCurrent[0], resources }` containing only the existing projects' `{ version, digest }` (absent projects omitted from `resources`). `planPublish` checks forward-only across every existing project in `resources`, rejects backward moves, and emits `move`; `publish()` skips projects already at `ctx.version` with matching `digest` and deploys both older and absent projects.
 
 #### `publish(ctx, plan)` (credentialed job)
 
 1. If `ctx.dryRun` is `true`, performs no writes and returns planned `PublishResult[]` without calling write endpoints.
-2. Reads static files **exclusively** from `<ctx.artifactsDir>/cloudflare-pages/<project.name>/` (already digest-verified by `hatsu publish` via `checkArtifactManifest`).
+2. Reads static files **exclusively** from the verified `files` list in `<ctx.artifactsDir>/hatsu.artifacts.json` (already digest-verified by `hatsu publish` via `checkArtifactManifest`), selecting only entries under `cloudflare-pages/<project.name>/` and rejecting any extra/unlisted files present in that directory before upload.
 3. For each entry in `plan`:
     - If `entry.action === "skip"` → records `{ target: entry.target, action: "skip" }` and does nothing.
     - If `entry.action === "create" | "move" | "retry"`:
@@ -181,21 +190,23 @@ Why `commit_message` instead of injecting a file into the user's static site?
 #### `inspect(ctx, version)` (read-only)
 
 1. Determines the expected target(s) for `ctx.channel` via `publishTargets(version, ctx.channel, this.id)`.
-2. Calls `snapshot` logic for each project and checks that every project has a successful deployment for `version` (exact target at `version`, or — when `exact: false` — at least one channel target at `>= version` with exact match for `version`).
-3. Returns `{ complete: problems.length === 0, problems }`.
+2. Queries deployments for each project and checks that every project has a successful (`deploy/success`) deployment for `version` (exact target at `version`, or — when `exact: false` — at least one channel target at `>= version` with exact match for `version`).
+3. When `options.verifyUrl === true`, also issues a `HEAD` (fallback `GET`) against each verified deployment's `url` and records a problem if the response is not HTTP `2xx`/`3xx`. This ensures the standalone `hatsu post-verify` CLI command (`apps/cli/src/post-verify.ts`, which calls `publisher.inspect(...)`) enforces `verifyUrl` as well.
+4. Returns `{ complete: problems.length === 0, problems }`.
 
 #### `postVerify(ctx, results)` (read-only)
 
-1. For each non-skipped deployment created/moved in `publish` (or discovered via `snapshot` when `post-verify` runs as a separate CLI step):
+1. For each non-skipped deployment created/moved in `publish` (when invoked in-process after `publish` or by the conformance harness):
     - Polls `GET /accounts/{account_id}/pages/projects/{project.name}/deployments/{id}` until `latest_stage.name === "deploy"` and `latest_stage.status === "success"`, failing on `"failure"` / `"canceled"` or timeout.
-    - If `options.verifyUrl === true`, issues a `HEAD` (fallback `GET`) against the deployment's `url` and asserts HTTP `2xx`/`3xx`.
+    - If `options.verifyUrl === true`, runs the same `HEAD` (fallback `GET`) `2xx`/`3xx` check against the deployment's `url`.
 
 ### 5. CLI & GitHub Actions integration
 
 1. **CLI registry (`apps/cli/src/publishers.ts`):** Instantiate `CloudflarePagesPublisher` for `adapter === "cloudflare-pages" || adapter === "builtin/cloudflare-pages"`.
 2. **Option validation (`apps/cli/src/validate-options.ts`):** Register `validateCloudflarePagesOptions` in `PUBLISHER_VALIDATORS`.
-3. **GitHub environments (`packages/adapters-github/src/environments.ts`):** Add `hasCloudflarePagesPublisher(config)`; when true, include `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in the `publish` environment's `expectedSecrets` with clear setup hints.
-4. **GitHub workflows (`packages/adapters-github/src/workflow.ts`):** When `hasCloudflarePagesPublisher(config)` is true, add to the `publish` job's `env` (in both `publishWorkflow` and `scheduledWorkflow`):
+3. **Build command + adapter hook (`apps/cli/src/build.ts`):** Currently `runBuildCommand` skips `publisher.build(context)` whenever a publisher declares a `build` command array (`if (builds.some((build) => build.id === publisher.id)) continue;`). Update `runBuildCommand` so that after running a publisher's configured `build` command (e.g. `["bun", "run", "build:sites"]`), it still invokes `publisher.build(context)` for adapters that package repo build outputs into `artifactsDir` (or only skips when the command itself already wrote the publisher's files into `out`), ensuring both site compilation and artifact staging run together.
+4. **GitHub environments (`packages/adapters-github/src/environments.ts`):** Add `hasCloudflarePagesPublisher(config)`; when true, include `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in the `publish` environment's `expectedSecrets` with clear setup hints.
+5. **GitHub workflows (`packages/adapters-github/src/workflow.ts`):** When `hasCloudflarePagesPublisher(config)` is true, add to the `publish` job's `env` (in both `publishWorkflow` and `scheduledWorkflow`):
     ```yaml
     CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
     CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
