@@ -157,8 +157,9 @@ Why `commit_message` instead of injecting a file into the user's static site?
     - Otherwise, record only **existing** projects in `versions` / `resources` (absent projects are omitted from `resources`, never emitted as versionless entries).
     - If no project exists on `target` → `{ exists: false }`.
     - **Exact target (`target === ctx.version`):**
-        - All projects exist at `ctx.version` → `{ exists: true, version: ctx.version, resources }` (`planPublish` emits `skip`).
-        - Some projects exist at `ctx.version` and the remaining projects are absent (partial exact publish) → `{ exists: false, resources }` so `planPublish` emits `create`, and `publish()` skips already-deployed projects (matching `version` + `digest`) while deploying the missing ones without touching existing immutable deployments.
+        - **Digest integrity check (fail closed):** Whenever `ctx.artifactsDir` is available, compute each project's SHA-256 digest from the verified artifact manifest; if any project already has a deployment at `ctx.version` whose recorded `digest` is missing or differs from the artifact's digest, throw a digest-mismatch error immediately so an existing exact target can never be overwritten.
+        - All projects exist at `ctx.version` (and matching digest when verified) → `{ exists: true, version: ctx.version, resources }` (`planPublish` emits `skip`).
+        - Some projects exist at `ctx.version` (all with matching digest) and the remaining projects are absent (partial exact publish) → `{ exists: false, resources }` so `planPublish` emits `create`, and `publish()` deploys only the absent projects without touching existing immutable deployments.
         - Any project exists at a different version → `{ exists: true, version: nonCurrent[0], resources }` so `planPublish` fails closed with an exact-target version mismatch.
     - **Floating target (`target !== ctx.version`):**
         - All projects exist at `ctx.version` → `{ exists: true, version: ctx.version, resources }` (`planPublish` emits `skip`).
@@ -168,11 +169,13 @@ Why `commit_message` instead of injecting a file into the user's static site?
 #### `publish(ctx, plan)` (credentialed job)
 
 1. If `ctx.dryRun` is `true`, performs no writes and returns planned `PublishResult[]` without calling write endpoints.
-2. Reads static files **exclusively** from the verified `files` list in `<ctx.artifactsDir>/hatsu.artifacts.json` (already digest-verified by `hatsu publish` via `checkArtifactManifest`), selecting only entries under `cloudflare-pages/<project.name>/` and rejecting any extra/unlisted files present in that directory before upload.
-3. For each entry in `plan`:
+2. Reads static files **exclusively** from the verified `files` list in `<ctx.artifactsDir>/hatsu.artifacts.json` (already digest-verified by `hatsu publish` via `checkArtifactManifest`), selecting only entries under `cloudflare-pages/<project.name>/` and rejecting any extra/unlisted files present in that directory before upload. Computes each project's expected SHA-256 digest from those verified files.
+3. **Immutability & digest preflight (before any write):** Before issuing any upload or deployment call, inspects the current deployment state for every planned target and project:
+    - If **any** project already has a deployment at `ctx.version` (on an exact target or a floating target) whose recorded `digest` is missing or does not match the project's computed artifact digest, fail immediately before any deployment is created. Never overwrite an existing `ctx.version` deployment with different content.
+4. For each entry in `plan`:
     - If `entry.action === "skip"` → records `{ target: entry.target, action: "skip" }` and does nothing.
     - If `entry.action === "create" | "move" | "retry"`:
-        - For each `project` in `options.projects` (skipping projects that already have `version === ctx.version` and matching `digest` on that target for idempotent retries):
+        - For each `project` in `options.projects` (skipping projects that already have `version === ctx.version` with matching `digest` on that target; only deploying absent projects on exact targets, or absent/older-version projects on floating targets):
             1. `GET /accounts/{account_id}/pages/projects/{project.name}/upload-token` → upload `jwt`.
             2. Hash every static asset file using Cloudflare Pages' BLAKE3 Direct Upload hash (`blake3(base64(bytes) + extWithoutDot)` truncated to 32 hex chars), excluding special control files (`_headers`, `_redirects`, `_routes.json`).
             3. `POST /pages/assets/check-missing` with `{ hashes }` (Bearer `jwt`) → missing hashes.
@@ -185,7 +188,7 @@ Why `commit_message` instead of injecting a file into the user's static site?
                 - `commit_dirty`: `"false"`
                 - `_headers`, `_redirects`, `_routes.json` as multipart files when present in the artifact directory.
             7. Record the returned deployment `id` and `digest` in `PublishResult` (and `resources[project.name]`).
-4. Note on multi-target deduplication: When a channel publishes both an exact target (`1.2.3`) and a floating target (`production`) in the same run, Cloudflare's `/pages/assets/check-missing` returns `[]` for the second target because all asset hashes are already cached — only the lightweight `POST /deployments` call repeats.
+5. Note on multi-target deduplication: When a channel publishes both an exact target (`1.2.3`) and a floating target (`production`) in the same run, Cloudflare's `/pages/assets/check-missing` returns `[]` for the second target because all asset hashes are already cached — only the lightweight `POST /deployments` call repeats.
 
 #### `inspect(ctx, version)` (read-only)
 
