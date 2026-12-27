@@ -1,3 +1,8 @@
+## [v0.10.0] - 2026-12-27
+
+#### Features
+- (**publish**) add Cloudflare Pages publisher and publisher init command (#84) - (d56f1cc) - Clarence Delmacio Manuel
+
 ## [v0.9.2] - 2026-12-27
 
 #### Bug Fixes
