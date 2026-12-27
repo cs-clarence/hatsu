@@ -1,3 +1,8 @@
+## [v0.9.2] - 2026-12-27
+
+#### Bug Fixes
+- (**manifest-sync**) refresh lockfiles only after all groups in a line are written (#79) - (06b1de0) - Clarence Delmacio Manuel
+
 ## [v0.9.1] - 2026-12-26
 
 #### Bug Fixes
