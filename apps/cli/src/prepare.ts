@@ -96,11 +96,10 @@ export async function runPrepareCommand(
         }
 
         const baseSha = await git.head();
-        const changed: string[] = [];
+        const changed: string[] = [...(await manifests.writeAll(groups, options.version))];
         const notes: { label?: string; content: string }[] = [];
         let previousVersion: string | undefined;
         for (const group of groups) {
-            changed.push(...(await manifests.write(group, options.version)));
             if (!group.changelog) continue;
             const range = planChangelogRange({
                 version: options.version,

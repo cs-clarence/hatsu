@@ -43,6 +43,7 @@ export interface ManifestSync {
     readonly id: string;
     read(groups: readonly VersionGroup[]): Promise<Record<string, string>>;
     write(group: VersionGroup, version: string): Promise<string[]>;
+    writeAll?(groups: readonly VersionGroup[], version: string): Promise<string[]>;
     check(group: VersionGroup, version: string): Promise<string[]>;
 }
 

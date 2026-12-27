@@ -59,33 +59,45 @@ export class BuiltinManifestSync implements ManifestSync {
     }
 
     async write(group: VersionGroup, version: string): Promise<string[]> {
+        return this.writeAll([group], version);
+    }
+
+    async writeAll(groups: readonly VersionGroup[], version: string): Promise<string[]> {
         const changed: string[] = [];
-        for (const file of group.files) {
-            if (!isWritable(file)) continue;
-            const content = await this.options.system.fs.readFileAsString(file.path);
-            const next = applyNext(file, content, version);
-            if (next !== content) {
-                await this.options.system.fs.writeStringToFile(file.path, next);
-                changed.push(file.path);
+        for (const group of groups) {
+            for (const file of group.files) {
+                if (!isWritable(file)) continue;
+                const content = await this.options.system.fs.readFileAsString(file.path);
+                const next = applyNext(file, content, version);
+                if (next !== content) {
+                    await this.options.system.fs.writeStringToFile(file.path, next);
+                    changed.push(file.path);
+                }
             }
         }
 
-        for (const file of group.files) {
-            if (file.kind !== "lockfile") continue;
-            if (!this.options.runner) {
-                throw new ManifestSyncError(
-                    `${file.path}: a command runner is required to refresh a lockfile`,
-                );
+        const refreshed = new Set<string>();
+        for (const group of groups) {
+            for (const file of group.files) {
+                if (file.kind !== "lockfile") continue;
+                const key = JSON.stringify([file.path, file.refresh]);
+                if (refreshed.has(key)) continue;
+                refreshed.add(key);
+                if (!this.options.runner) {
+                    throw new ManifestSyncError(
+                        `${file.path}: a command runner is required to refresh a lockfile`,
+                    );
+                }
+                const before = await readIfExists(this.options.system, file.path);
+                const result = await this.options.runner.run(file.refresh);
+                if (result.code !== 0) {
+                    throw new ManifestSyncError(
+                        `${file.path}: refresh failed with ${result.code}: ${result.stderr.trim()}`,
+                    );
+                }
+                const after = await readIfExists(this.options.system, file.path);
+                if (after !== before && !changed.includes(file.path)) changed.push(file.path);
             }
-            const before = await readIfExists(this.options.system, file.path);
-            const result = await this.options.runner.run(file.refresh);
-            if (result.code !== 0) {
-                throw new ManifestSyncError(
-                    `${file.path}: refresh failed with ${result.code}: ${result.stderr.trim()}`,
-                );
-            }
-            const after = await readIfExists(this.options.system, file.path);
-            if (after !== before) changed.push(file.path);
         }
 
         return changed;

@@ -162,9 +162,7 @@ export async function runBuildCommand(
             if (!groups) throw new Error(`${line} is not a driver group`);
             const system = await OptimizedSystem.create();
             const manifests = new BuiltinManifestSync({ system, runner });
-            for (const member of groups) {
-                rewrittenFiles.push(...(await manifests.write(member, options.version)));
-            }
+            rewrittenFiles.push(...(await manifests.writeAll(groups, options.version)));
         }
 
         const env = {
