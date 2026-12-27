@@ -219,4 +219,61 @@ describe("BuiltinManifestSync", () => {
             csproj.replace("0.1.0", "1.2.3"),
         );
     });
+
+    it("refreshes lockfiles only after all groups' manifests are written", async () => {
+        const system = await systemAt();
+        await system.fs.createDirectory("packages/core", { recursive: true });
+        await system.fs.createDirectory("packages/react", { recursive: true });
+        await system.fs.writeStringToFile(
+            "packages/core/package.json",
+            '{"name": "@pkg/core", "version": "0.1.0"}\n',
+        );
+        await system.fs.writeStringToFile(
+            "packages/react/package.json",
+            '{"name": "@pkg/react", "version": "0.1.0"}\n',
+        );
+        await system.fs.writeStringToFile("bun.lock", "core=0.1.0 react=0.1.0");
+
+        let refreshCount = 0;
+        const runner: CommandRunner = {
+            async run() {
+                refreshCount += 1;
+                const core = JSON.parse(
+                    await system.fs.readFileAsString("packages/core/package.json"),
+                ).version;
+                const react = JSON.parse(
+                    await system.fs.readFileAsString("packages/react/package.json"),
+                ).version;
+                await system.fs.writeStringToFile("bun.lock", `core=${core} react=${react}`);
+                return { code: 0, stdout: "", stderr: "" };
+            },
+        };
+        const sync = new BuiltinManifestSync({ system, runner });
+        const driver = groupOf([
+            { path: "packages/core/package.json", kind: "manifest" },
+            { path: "bun.lock", kind: "lockfile", refresh: ["bun", "install", "--lockfile-only"] },
+        ]);
+        const follower: VersionGroup = {
+            role: "follower",
+            follows: "core",
+            files: [
+                { path: "packages/react/package.json", kind: "manifest" },
+                {
+                    path: "bun.lock",
+                    kind: "lockfile",
+                    refresh: ["bun", "install", "--lockfile-only"],
+                },
+            ],
+        };
+
+        const changed = await sync.writeAll([driver, follower], "0.2.0");
+
+        expect(changed).toEqual([
+            "packages/core/package.json",
+            "packages/react/package.json",
+            "bun.lock",
+        ]);
+        expect(refreshCount).toBe(1);
+        expect(await system.fs.readFileAsString("bun.lock")).toBe("core=0.2.0 react=0.2.0");
+    });
 });
