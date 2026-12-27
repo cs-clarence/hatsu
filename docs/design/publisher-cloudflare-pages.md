@@ -110,7 +110,7 @@ Every deployment created by `publish` sets `commit_message` to a structured, sin
 hatsu:release version=<version> line=<line> channel=<channel> tag=<tag> digest=<sha256>
 ```
 
-And sets `commit_hash` to the release commit SHA when available (`ctx` / artifact manifest), with `commit_dirty: "false"`.
+And sets `commit_hash` to `commitSha` read from `hatsu.artifacts.json` **only after** `apps/cli/src/publish.ts` validates that `commitSha` matches the checked-out release commit (`HEAD`) for both scheduled and tag-triggered releases (omitting `commit_hash` when `commitSha` is absent, so `PublishContext` stays unchanged in v1), with `commit_dirty: "false"`.
 
 Why `commit_message` instead of injecting a file into the user's static site?
 
@@ -331,21 +331,23 @@ Cloudflare's Direct Upload asset hashing (`blake3(base64(content) + extension)` 
 
 ## Testing & rollout
 
+- **Pre-implementation live spike:** Validate the Direct Upload wire format (BLAKE3 asset hashing across text/binary/extensionless files, `upload-token` → `check-missing` → chunked `upload` → `upsert-hashes` → `deployments`, `_headers`/`_redirects`/`_routes.json`, and `GET /deployments` metadata) against a disposable Cloudflare Pages project.
 - **Unit tests (`packages/publisher-cloudflare-pages/src/index.spec.ts`):**
     - Option validation (`validateCloudflarePagesOptions` / `parseCloudflarePagesOptions`) for valid, missing, unknown, and malformed fields.
     - `build`: directory copy, deterministic digest, symlink rejection, >25 MiB rejection.
-    - `snapshot` & `inspect`: pagination, `branchMap`, Hatsu marker parsing, fail-closed on unmarked deployments, multi-project `resources` aggregation.
-    - `publish`: fake `FetchLike` asserting exact Direct Upload call sequence (`upload-token` → `check-missing` → chunked `upload` → `upsert-hashes` → `deployments`), skip-on-`skip`, partial retry idempotency, `dryRun` makes zero `POST` calls, and secret never appears in thrown errors.
+    - `snapshot` & `inspect`: pagination early-stop, fail-closed on truncated `maxSnapshotPages`, `branchMap`, Hatsu marker parsing, fail-closed on unmarked deployments, multi-project `resources` aggregation against real `planPublish`, and `verifyUrl` in `inspect()`.
+    - `publish`: fake `FetchLike` asserting exact Direct Upload call sequence (`upload-token` → `check-missing` → chunked `upload` → `upsert-hashes` → `deployments`), manifest-only uploads (rejecting extra files), digest-mismatch preflight failing before any write, skip-on-`skip`, partial retry idempotency, `dryRun` makes zero `POST` calls, and secret never appears in thrown errors.
     - `postVerify`: polling until `success`, failing on `failure`/timeout, optional `verifyUrl`.
-- **CLI & CI tests:**
-    - `apps/cli/src/validate-options.spec.ts` and `apps/cli/src/publish.spec.ts` covering `cloudflare-pages` registration.
+- **CLI & CI integration tests:**
+    - `apps/cli/src/validate-options.spec.ts`, `build.spec.ts` (configured `build` command + adapter `build(ctx)` hook), `publish.spec.ts`, and `post-verify.spec.ts` against a temp fixture repo and local mock Cloudflare HTTP server.
     - `packages/adapters-github/src/environments.spec.ts` and `workflow.spec.ts` covering `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` environment secrets and workflow env injection (and confirming they are omitted when no Cloudflare Pages publisher is configured).
+- **Opt-in live E2E smoke test (gated by env vars):** Against a sandbox Cloudflare Pages project, run `1.0.0` create → `hatsu post-verify` → idempotent `1.0.0` re-run (`skip`) → modified `1.0.0` digest-mismatch rejection (zero writes) → `1.1.0` forward move → `1.0.0` backward-move rejection.
 - **Rollout:** Additive and opt-in; existing configs without `adapter: "cloudflare-pages"` produce identical lockfiles and generated workflows.
 
 ---
 
-## Open questions
+## Resolved decisions
 
-1. **First-time adoption on an existing Pages project:** If a project already has a non-Hatsu deployment on `main`, `snapshot` fails closed by default. Should we keep strict fail-closed (operator does one initial deploy or uses a fresh branch) or add an explicit opt-in option like `allowUntrackedBaseline?: boolean`? _(Default proposal: keep strict fail-closed in v1; add an opt-in only if real adoption hits friction.)_
-2. **Default `branchMap` for `latest` / `production`:** Should `production` automatically map to the project's `production_branch` from `GET /projects/{name}`, or should mapping always be explicit via `branchMap`? _(Default proposal: explicit `branchMap` so behavior is transparent and requires one fewer API call.)_
-3. **Commit SHA in `PublishContext`:** `PublishContext` currently passes `config`, `line`, `tag`, `version`, `channel`, `artifactsDir`, and `dryRun` (not `commitSha`). Should `CloudflarePagesPublisher` omit `commit_hash` for v1, read it from `hatsu.artifacts.json` when present, or add optional `commitSha?: string` to `PublishContext`?
+1. **First-time adoption on an existing Pages project — strict fail-closed in v1:** Keep `snapshot` strictly fail-closed when a target branch has a non-Hatsu deployment (no `allowUntrackedBaseline` bypass in `hatsu publish`). For bootstrapping brand-new projects or explicitly adopting an existing project's baseline, use the operator-run, idempotent `hatsu publisher init` command (see [`publisher-init.md`](publisher-init.md)).
+2. **Branch mapping — explicit via `branchMap`:** Do not auto-map `production` or `latest` by querying `GET /projects/{name}` for `production_branch`. Explicit `branchMap` keeps target-to-branch behavior transparent in config and avoids an extra API round-trip per project.
+3. **Commit SHA — read from `hatsu.artifacts.json` after verifying against `HEAD`:** `CloudflarePagesPublisher` reads `commitSha` from `hatsu.artifacts.json` (already written by `apps/cli/src/build.ts`) when present and omits `commit_hash` otherwise. Because the artifact digest covers only artifact files and not `hatsu.artifacts.json` itself, `apps/cli/src/publish.ts` must reject any manifest whose `commitSha` (when present) does not match the checked-out release commit (`HEAD`) on tag-triggered releases as well as scheduled releases. This keeps `PublishContext` unchanged in v1 without trusting an unverified manifest SHA.
