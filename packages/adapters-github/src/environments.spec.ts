@@ -199,4 +199,33 @@ describe("setupGitHubEnvironments", () => {
         expect(outcomes[2]?.reviewers).toEqual(["user:octocat"]);
         expect(outcomes[2]?.missingSecrets[0]?.name).toBe("NPM_TOKEN");
     });
+
+    it("adds Cloudflare Pages secrets to publish environments when cloudflare-pages is configured", () => {
+        const config = makeConfig();
+        config.publish!.publishers!.push({
+            id: "pages",
+            adapter: "cloudflare-pages",
+            options: { projects: [{ name: "my-docs", dir: "apps/docs/dist" }] },
+        });
+        config.channels.unshift({
+            name: "nightly",
+            rank: 1,
+            preRelease: "-nightly.{{timestamp}}",
+            supports: ["major", "minor", "patch"],
+            targets: { pages: { exact: true, tag: "nightly" } },
+            trigger: "schedule",
+            versionScheme: "snapshot",
+        });
+
+        const plans = planGitHubEnvironments(config);
+        const publishPlans = plans.filter((p) => p.role === "publish");
+        expect(publishPlans).toHaveLength(2);
+        for (const plan of publishPlans) {
+            expect(plan.expectedSecrets).toEqual([
+                "NPM_TOKEN",
+                "CLOUDFLARE_API_TOKEN",
+                "CLOUDFLARE_ACCOUNT_ID",
+            ]);
+        }
+    });
 });

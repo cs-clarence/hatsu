@@ -4,7 +4,7 @@ import path from "node:path";
 import type { CommandResult, CommandRunner } from "@hatsu-js/plugin-api";
 import { configSchema, type ReleaseConfig } from "@hatsu-js/schema";
 import { afterEach, describe, expect, it } from "vitest";
-import { checkArtifactManifest, previousReleaseProblems } from "./publish.ts";
+import { checkArtifactManifest, commitShaProblems, previousReleaseProblems } from "./publish.ts";
 
 class FakeRunner implements CommandRunner {
     readonly calls: string[][] = [];
@@ -314,5 +314,13 @@ describe("checkArtifactManifest", () => {
         expect(joined).toContain("configHash is missing or does not match");
         expect(joined).toContain("must set ephemeral: true");
         expect(joined).toContain("missing commitSha");
+    });
+
+    it("rejects mismatched commitSha against checked-out HEAD", () => {
+        expect(commitShaProblems("aaaa1111", "bbbb2222")).toEqual([
+            "artifact manifest commitSha aaaa1111 does not match checked-out HEAD bbbb2222",
+        ]);
+        expect(commitShaProblems("aaaa1111", "aaaa1111")).toEqual([]);
+        expect(commitShaProblems(undefined, "aaaa1111")).toEqual([]);
     });
 });

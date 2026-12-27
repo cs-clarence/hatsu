@@ -200,6 +200,38 @@ export interface PublisherCapabilities {
     readonly smoke: boolean;
     readonly inspect: boolean;
     readonly postVerify: boolean;
+    readonly init?: boolean;
+}
+
+export interface PublisherInitContext {
+    readonly config: ReleaseConfig;
+    readonly line: string;
+    /** SemVer version used when seeding a missing package or baseline (default "0.0.0"). */
+    readonly seedVersion: string;
+    /**
+     * Explicit opt-in to seed a Hatsu-marked baseline over an existing unmanaged resource
+     * (for example, a Cloudflare Pages branch with a manual non-Hatsu deployment).
+     * Defaults to false (fail closed).
+     */
+    readonly adoptBaseline: boolean;
+    /** When true, inspect and report planned actions only; perform no remote writes. */
+    readonly dryRun: boolean;
+}
+
+export type PublisherInitStatus = "created" | "seeded" | "existing" | "would-create" | "skipped";
+
+export interface PublisherInitResourceOutcome {
+    readonly resource: string;
+    readonly status: PublisherInitStatus;
+    readonly detail?: string;
+}
+
+export interface PublisherInitResult {
+    readonly resources: readonly PublisherInitResourceOutcome[];
+    /** Non-fatal operator follow-up instructions (e.g. configure npm Trusted Publisher). */
+    readonly hints: readonly string[];
+    /** Blocking errors; non-empty causes `hatsu publisher init` to exit non-zero. */
+    readonly problems: readonly string[];
 }
 
 export interface StagedResource {
@@ -238,6 +270,7 @@ export interface Publisher {
     publish(ctx: PublishContext, plan: readonly PublishPlanEntry[]): Promise<PublishResult[]>;
     postVerify?(ctx: PublishContext, results: readonly PublishResult[]): Promise<void>;
     inspect(ctx: PublishContext, version: string): Promise<Completeness>;
+    init?(ctx: PublisherInitContext): Promise<PublisherInitResult>;
 }
 
 export interface CiRuntime {

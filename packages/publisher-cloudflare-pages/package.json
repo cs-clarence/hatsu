@@ -1,0 +1,44 @@
+{
+    "name": "@hatsu-js/publisher-cloudflare-pages",
+    "version": "0.9.2",
+    "description": "Cloudflare Pages Publisher for Hatsu",
+    "license": "Apache-2.0",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/cs-clarence/hatsu.git",
+        "directory": "packages/publisher-cloudflare-pages"
+    },
+    "files": [
+        "dist"
+    ],
+    "type": "module",
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "import": "./dist/index.mjs"
+        }
+    },
+    "publishConfig": {
+        "access": "public"
+    },
+    "scripts": {
+        "build": "vite build",
+        "check:types": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json",
+        "test:unit": "vitest run --config vitest.config.unit.ts"
+    },
+    "dependencies": {
+        "@hatsu-js/core": "workspace:^",
+        "@hatsu-js/plugin-api": "workspace:^",
+        "@hatsu-js/schema": "workspace:^",
+        "@noble/hashes": "catalog:"
+    },
+    "devDependencies": {
+        "@hatsu-js/tsconfig": "workspace:^",
+        "@hatsu-js/vite-config": "workspace:^",
+        "@hatsu-js/vitest-config": "workspace:^",
+        "@types/node": "catalog:",
+        "typescript": "catalog:",
+        "vite": "catalog:",
+        "vitest": "catalog:"
+    }
+}

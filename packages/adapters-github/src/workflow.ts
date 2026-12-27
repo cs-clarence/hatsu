@@ -45,6 +45,19 @@ function shell(value: string): string {
     return `'${value.replaceAll("'", `'\\''`)}'`;
 }
 
+function hasCloudflarePagesPublisher(config: ReleaseConfig): boolean {
+    return (config.publish?.publishers ?? []).some(
+        (publisher) =>
+            publisher.adapter === "cloudflare-pages" ||
+            publisher.adapter === "builtin/cloudflare-pages",
+    );
+}
+
+function cloudflarePublishEnv(config: ReleaseConfig): string {
+    if (!hasCloudflarePagesPublisher(config)) return "";
+    return `      CLOUDFLARE_API_TOKEN: ${gh("secrets.CLOUDFLARE_API_TOKEN")}\n      CLOUDFLARE_ACCOUNT_ID: ${gh("secrets.CLOUDFLARE_ACCOUNT_ID")}\n`;
+}
+
 function driverNames(config: ReleaseConfig): string[] {
     return Object.entries(config.versioning.groups)
         .filter(([, group]) => group.role === "driver")
@@ -861,7 +874,7 @@ ${setupStepsForJob(config, "build")}${hatsuStep()}${
       LINE: ${gh("inputs.line")}
       ARTIFACTS_DIGEST: ${gh("needs.build.outputs.digest")}
       NODE_AUTH_TOKEN: ${gh("secrets.NPM_TOKEN")}
-    steps:
+${cloudflarePublishEnv(config)}    steps:
       - name: Check out the tag
         uses: ${pins.checkout}
         with:
@@ -1083,7 +1096,7 @@ ${dynamicMatrix()}    runs-on: ubuntu-latest
       REPO: ${gh("github.repository")}
       LINE: ${gh("matrix.line")}
       NODE_AUTH_TOKEN: ${gh("secrets.NPM_TOKEN")}
-    steps:
+${cloudflarePublishEnv(config)}    steps:
       - name: Download the artifacts
         uses: ${pins.downloadArtifact}
         with:

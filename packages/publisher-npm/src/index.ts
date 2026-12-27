@@ -1,4 +1,5 @@
-import { access, readdir } from "node:fs/promises";
+import { access, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import type {
     ArtifactRef,
@@ -9,6 +10,9 @@ import type {
     PublishResult,
     Publisher,
     PublisherCapabilities,
+    PublisherInitContext,
+    PublisherInitResourceOutcome,
+    PublisherInitResult,
     TargetState,
     ValidationResult,
 } from "@hatsu-js/plugin-api";
@@ -169,6 +173,7 @@ export class NpmPublisher implements Publisher {
             smoke: false,
             inspect: true,
             postVerify: options.postVerify ?? false,
+            init: true,
         };
     }
 
@@ -413,5 +418,81 @@ export class NpmPublisher implements Publisher {
                 }
             }
         }
+    }
+
+    async init(ctx: PublisherInitContext): Promise<PublisherInitResult> {
+        const seedVersion = ctx.seedVersion;
+        const resources: PublisherInitResourceOutcome[] = [];
+        const hints: string[] = [];
+
+        for (const pkg of this.options.packages) {
+            const existsResult = await this.runner.run(
+                this.args(["npm", "view", pkg.name, "version", "--json"]),
+                { cwd: process.cwd() },
+            );
+            if (existsResult.code === 0) {
+                resources.push({
+                    resource: pkg.name,
+                    status: "existing",
+                    detail: "already exists on npm",
+                });
+                continue;
+            }
+            if (!/E404|not found|No match found/i.test(existsResult.stderr)) {
+                throw new Error(
+                    `npm view ${pkg.name} failed during init: ${existsResult.stderr.trim()}`,
+                );
+            }
+
+            const oidcHint = `Configure npm Trusted Publishing (OIDC) for ${pkg.name} in npm package settings before automated CI releases.`;
+            hints.push(oidcHint);
+            if (ctx.dryRun) {
+                resources.push({
+                    resource: pkg.name,
+                    status: "would-create",
+                    detail: `would publish placeholder ${seedVersion}`,
+                });
+                continue;
+            }
+
+            const tempDir = await mkdtemp(path.join(os.tmpdir(), "hatsu-npm-init-"));
+            try {
+                await writeFile(
+                    path.join(tempDir, "package.json"),
+                    `${JSON.stringify(
+                        {
+                            name: pkg.name,
+                            version: seedVersion,
+                            description: "Placeholder package created by hatsu publisher init",
+                        },
+                        null,
+                        2,
+                    )}\n`,
+                    "utf8",
+                );
+                const publishArgs = ["npm", "publish", "--ignore-scripts"];
+                if (pkg.name.startsWith("@")) {
+                    publishArgs.push("--access", "public");
+                }
+                const publishResult = await this.runner.run(this.args(publishArgs), {
+                    cwd: tempDir,
+                });
+                if (publishResult.code !== 0) {
+                    throw new Error(
+                        `npm init publish for ${pkg.name} failed: ${publishResult.stderr.trim()}`,
+                    );
+                }
+            } finally {
+                await rm(tempDir, { recursive: true, force: true });
+            }
+
+            resources.push({
+                resource: pkg.name,
+                status: "seeded",
+                detail: `published placeholder ${seedVersion}`,
+            });
+        }
+
+        return { resources, hints, problems: [] };
     }
 }

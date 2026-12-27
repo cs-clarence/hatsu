@@ -2,7 +2,7 @@
     "schemaVersion": 1,
     "source": "hatsu.config.ts",
     "env": {},
-    "configHash": "sha256-89693812fab1fbac2e51b002c62f52ab54474d0dfda54bab2d0507792be20202",
+    "configHash": "sha256-2c451fdafe986dbeb2e8adf040d9620cc1595424544b4a9fb4b2ea80636a2f1d",
     "config": {
         "schemaVersion": 1,
         "repository": {
@@ -113,6 +113,10 @@
                             "kind": "manifest"
                         },
                         {
+                            "path": "packages/publisher-cloudflare-pages/package.json",
+                            "kind": "manifest"
+                        },
+                        {
                             "path": "apps/cli/package.json",
                             "kind": "manifest"
                         },
@@ -143,7 +147,8 @@
                             "packages/artifact-store/**",
                             "packages/publisher-npm/**",
                             "packages/publisher-oci/**",
-                            "apps/**"
+                            "apps/**",
+                            "packages/publisher-cloudflare-pages/**"
                         ]
                     },
                     "tag": "v{{version}}"
@@ -281,6 +286,10 @@
                             {
                                 "name": "@hatsu-js/publisher-oci",
                                 "dir": "packages/publisher-oci"
+                            },
+                            {
+                                "name": "@hatsu-js/publisher-cloudflare-pages",
+                                "dir": "packages/publisher-cloudflare-pages"
                             },
                             {
                                 "name": "@hatsu-js/cli",

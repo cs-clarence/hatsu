@@ -79,4 +79,42 @@ describe("validateAdapterOptions", () => {
             "publish.publishers[npm].options: npm publisher needs a non-empty packages list",
         );
     });
+
+    it("validates cloudflare-pages publisher options", () => {
+        const valid = baseConfig({
+            publish: {
+                enabled: true,
+                publishers: [
+                    {
+                        id: "pages",
+                        adapter: "cloudflare-pages",
+                        options: {
+                            projects: [{ name: "my-docs", dir: "apps/docs/dist" }],
+                            postVerify: true,
+                        },
+                    },
+                ],
+            },
+        });
+        expect(validateAdapterOptions(valid)).toEqual([]);
+
+        const invalid = baseConfig({
+            publish: {
+                enabled: true,
+                publishers: [
+                    {
+                        id: "pages",
+                        adapter: "builtin/cloudflare-pages",
+                        options: {
+                            projects: [{ name: "Invalid_Name", dir: "../escape" }],
+                            unknownKey: true,
+                        },
+                    },
+                ],
+            },
+        });
+        const problems = validateAdapterOptions(invalid);
+        expect(problems.some((p) => p.includes("publish.publishers[pages].options:"))).toBe(true);
+        expect(problems.some((p) => p.includes("unknownKey"))).toBe(true);
+    });
 });

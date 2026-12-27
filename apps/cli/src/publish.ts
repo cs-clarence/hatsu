@@ -282,6 +282,13 @@ function resolveLine(
     return { line, channel, tag: options.tag ?? tagName(config, line, options.version) };
 }
 
+export function commitShaProblems(commitSha: string | undefined, head: string): Problems {
+    if (commitSha && commitSha !== head) {
+        return [`artifact manifest commitSha ${commitSha} does not match checked-out HEAD ${head}`];
+    }
+    return [];
+}
+
 export async function runPublishCommand(
     program: Command,
     options: PublishCommandOptions,
@@ -307,15 +314,13 @@ export async function runPublishCommand(
         problems.push(
             ...(await previousReleaseProblems(config, line, options.version, channel, runner)),
         );
+        const commitSha = manifestCheck.commitSha;
+        if (commitSha) {
+            const git = new Git(runner);
+            problems.push(...commitShaProblems(commitSha, await git.head()));
+        }
         if (isScheduledChannel(channel)) {
             const git = new Git(runner);
-            const head = await git.head();
-            const commitSha = manifestCheck.commitSha;
-            if (commitSha && commitSha !== head) {
-                problems.push(
-                    `artifact manifest commitSha ${commitSha} does not match checked-out HEAD ${head}`,
-                );
-            }
             if (commitSha) {
                 const base = config.repository.baseBranch;
                 let onBase = false;

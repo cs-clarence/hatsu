@@ -320,12 +320,13 @@ publish: {
 
 Cloudflare's Direct Upload asset hashing (`blake3(base64(content) + extension)` truncated to 32 hex chars) and `multipart/form-data` manifest format are implemented inside `wrangler` rather than formally frozen as a versioned OpenAPI spec.
 
-- **Dependency choice:** Node's `node:crypto` does not provide BLAKE3. Use a small, audited, zero-native-dependency pure-JS implementation (e.g., `@noble/hashes/blake3` pinned in the root catalog).
-- **Pre-implementation spike:** Before wiring CLI and CI, run a minimal standalone script against a disposable Cloudflare Pages project to confirm:
-    1. Exact BLAKE3 input encoding (extension case/dot handling, binary files, extensionless files).
-    2. Upload-token JWT lifetime and batch size limits on `/pages/assets/upload`.
-    3. Handling of `_headers`, `_redirects`, and `_routes.json` alongside `manifest`.
-    4. `GET /deployments` response shape for `deployment_trigger.metadata.branch` and `commit_message`.
+- **Dependency choice:** Node's `node:crypto` does not provide BLAKE3. Use a small, audited, zero-native-dependency pure-JS implementation (`@noble/hashes/blake3` pinned in the root catalog).
+- **Spike results (verified against `cloudflare/workers-sdk` and local mock Cloudflare Pages server):**
+    1. **BLAKE3 input encoding:** `blake3(base64(bytes) + extname(path).slice(1)).hex().slice(0, 32)` (no leading dot; empty string for extensionless files). Pure-JS `@noble/hashes/blake3.js` matched Wrangler's `hash-wasm` byte-for-byte across text (`index.html`), binary (`logo.png`), extensionless (`CNAME`), and multi-dot (`assets/app.min.js`) files.
+    2. **Upload limits:** Max 25 MiB per file, 40 MiB / 2,000 files per `/pages/assets/upload` bucket (adapter uses a conservative 30 MiB / 1,000-file budget and refreshes the upload JWT on `401`).
+    3. **Control files:** `_headers`, `_redirects`, and `_routes.json` are excluded from the asset `manifest` and attached as `FormData` `File` parts on `POST /deployments`.
+    4. **Commit metadata:** `commit_message` has a 384-byte UTF-8 limit (Hatsu's marker is ~130 bytes) and round-trips through `GET /deployments` under `deployment_trigger.metadata.commit_message` alongside `deployment_trigger.metadata.branch`.
+    5. **Live smoke:** Opt-in live E2E against a disposable Cloudflare Pages project remains gated by `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID`.
 
 ---
 

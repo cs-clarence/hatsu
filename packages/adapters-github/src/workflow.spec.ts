@@ -641,6 +641,50 @@ describe("GitHubActionsWorkflow", () => {
             }
         }
     });
+
+    it("injects Cloudflare Pages secrets into publish jobs only when cloudflare-pages is configured", async () => {
+        const withoutCf = await generate();
+        expect(withoutCf.byPath[".github/workflows/release.yaml"]).not.toContain(
+            "CLOUDFLARE_API_TOKEN",
+        );
+
+        const withCf = makeConfig();
+        withCf.publish = {
+            enabled: true,
+            publishers: [
+                ...(withCf.publish?.publishers ?? []),
+                {
+                    id: "pages",
+                    adapter: "cloudflare-pages",
+                    options: { projects: [{ name: "my-docs", dir: "apps/docs/dist" }] },
+                },
+            ],
+        };
+        withCf.channels.unshift({
+            name: "nightly",
+            rank: 1,
+            preRelease: "-nightly.{{timestamp}}",
+            supports: ["major", "minor", "patch"],
+            targets: { pages: { exact: true, tag: "nightly" } },
+            trigger: "schedule",
+            versionScheme: "snapshot",
+        });
+        withCf.ci!.schedules = { channels: { nightly: "0 2 * * *" } };
+
+        const out = await generate(withCf);
+        for (const wfPath of [
+            ".github/workflows/release.yaml",
+            ".github/workflows/release-nightly.yaml",
+        ]) {
+            const content = out.byPath[wfPath]!;
+            expect(content).toContain("CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}");
+            expect(content).toContain(
+                "CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}",
+            );
+            expect(() => parseYaml(content), wfPath).not.toThrow();
+            expect(workflowProblems(wfPath, content), wfPath).toEqual([]);
+        }
+    });
 });
 
 describe("workflowProblems", () => {

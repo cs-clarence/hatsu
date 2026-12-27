@@ -287,4 +287,92 @@ describe("NpmPublisher", () => {
         ).resolves.toBeUndefined();
         expect(attempts).toBe(3);
     });
+
+    it("init seeds missing packages and skips existing ones idempotently", async () => {
+        const runner = new FakeRunner((command) => {
+            if (command[1] === "view" && command[2] === "@acme/a") return ok('"1.0.0"');
+            if (command[1] === "view" && command[2] === "@acme/b") return missing;
+            if (command[1] === "view" && command[2] === "plain-pkg") return missing;
+            return ok();
+        });
+        const publisher = new NpmPublisher(
+            "npm",
+            {
+                packages: [{ name: "@acme/a" }, { name: "@acme/b" }, { name: "plain-pkg" }],
+                registry: "https://registry.example.test",
+            },
+            runner,
+        );
+
+        const result = await publisher.init({
+            config: {} as PublishContext["config"],
+            line: "core",
+            seedVersion: "0.0.0",
+            dryRun: false,
+            adoptBaseline: false,
+        });
+
+        expect(result.problems).toEqual([]);
+        expect(result.resources.map((r) => [r.resource, r.status])).toEqual([
+            ["@acme/a", "existing"],
+            ["@acme/b", "seeded"],
+            ["plain-pkg", "seeded"],
+        ]);
+        expect(result.hints).toHaveLength(2);
+        expect(result.hints[0]).toMatch(/Trusted Publishing/i);
+
+        const publishes = runner.calls.filter((call) => call[1] === "publish");
+        expect(publishes).toHaveLength(2);
+        expect(publishes[0]).toEqual([
+            "npm",
+            "publish",
+            "--ignore-scripts",
+            "--access",
+            "public",
+            "--registry",
+            "https://registry.example.test",
+        ]);
+        expect(publishes[1]).toEqual([
+            "npm",
+            "publish",
+            "--ignore-scripts",
+            "--registry",
+            "https://registry.example.test",
+        ]);
+    });
+
+    it("init dryRun reports would-create without publishing and fails closed on non-404 errors", async () => {
+        const dryRunner = new FakeRunner((command) => {
+            if (command[1] === "view") return missing;
+            return ok();
+        });
+        const publisher = new NpmPublisher("npm", { packages: [{ name: "@acme/new" }] }, dryRunner);
+
+        const dry = await publisher.init({
+            config: {} as PublishContext["config"],
+            line: "core",
+            dryRun: true,
+            adoptBaseline: false,
+            seedVersion: "0.0.1-seed.0",
+        });
+        expect(dry.resources[0]?.status).toBe("would-create");
+        expect(dry.resources[0]?.detail).toContain("0.0.1-seed.0");
+        expect(dryRunner.calls.filter((call) => call[1] === "publish")).toHaveLength(0);
+
+        const errRunner = new FakeRunner(() => ({
+            code: 1,
+            stdout: "",
+            stderr: "npm ERR! code E500 Internal Server Error",
+        }));
+        const failing = new NpmPublisher("npm", { packages: [{ name: "@acme/new" }] }, errRunner);
+        await expect(
+            failing.init({
+                config: {} as PublishContext["config"],
+                line: "core",
+                seedVersion: "0.0.0",
+                dryRun: false,
+                adoptBaseline: false,
+            }),
+        ).rejects.toThrow(/failed during init/);
+    });
 });
