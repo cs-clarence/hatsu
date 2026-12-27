@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { planPublish } from "@hatsu-js/core";
@@ -734,5 +734,297 @@ describe("CloudflarePagesPublisher.init", () => {
                 expect.stringContaining("--adopt-baseline"),
             ]),
         );
+    });
+
+    it("removes obsolete staged files when rebuilding into a reused artifactsDir", async () => {
+        const tmp = await mkdtemp(path.join(os.tmpdir(), "hatsu-cf-rebuild-"));
+        try {
+            const siteDir = path.join(tmp, "site");
+            const outDir = path.join(tmp, "out");
+            await mkdir(siteDir, { recursive: true });
+            await writeFile(path.join(siteDir, "index.html"), "<h1>v1</h1>");
+            await writeFile(path.join(siteDir, "old.html"), "<h1>old</h1>");
+
+            const publisher = new CloudflarePagesPublisher("pages", {
+                projects: [{ name: "acme-docs", dir: path.relative(process.cwd(), siteDir) }],
+            });
+            await publisher.build(makeCtx({ artifactsDir: outDir }));
+
+            await rm(path.join(siteDir, "old.html"));
+            await writeFile(path.join(siteDir, "index.html"), "<h1>v2</h1>");
+            const rebuilt = await publisher.build(makeCtx({ artifactsDir: outDir }));
+
+            expect(rebuilt.files).toEqual(["cloudflare-pages/acme-docs/index.html"]);
+            await expect(
+                readFile(path.join(outDir, "cloudflare-pages/acme-docs/old.html"), "utf8"),
+            ).rejects.toThrow();
+        } finally {
+            await rm(tmp, { recursive: true, force: true });
+        }
+    });
+
+    it("detects same-version digest mismatch on floating targets in snapshot", async () => {
+        const tmp = await mkdtemp(path.join(os.tmpdir(), "hatsu-cf-float-digest-"));
+        try {
+            const siteDir = path.join(tmp, "site");
+            const outDir = path.join(tmp, "out");
+            await mkdir(siteDir, { recursive: true });
+            await writeFile(path.join(siteDir, "index.html"), "<h1>rebuilt</h1>");
+
+            const fetchFn: FetchLike = async () =>
+                cfJson([
+                    {
+                        id: "d1",
+                        latest_stage: { name: "deploy", status: "success" },
+                        deployment_trigger: {
+                            metadata: {
+                                branch: "main",
+                                commit_message: formatHatsuCommitMessage({
+                                    version: "1.2.3",
+                                    line: "core",
+                                    channel: "stable",
+                                    tag: "v1.2.3",
+                                    digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                                }),
+                            },
+                        },
+                    },
+                ]);
+
+            const publisher = new CloudflarePagesPublisher(
+                "pages",
+                {
+                    projects: [
+                        {
+                            name: "acme-docs",
+                            dir: path.relative(process.cwd(), siteDir),
+                            branchMap: { production: "main" },
+                        },
+                    ],
+                },
+                {
+                    fetch: fetchFn,
+                    env: { CLOUDFLARE_API_TOKEN: SECRET_TOKEN, CLOUDFLARE_ACCOUNT_ID: ACCOUNT_ID },
+                },
+            );
+            const built = await publisher.build(
+                makeCtx({ artifactsDir: outDir, version: "1.2.3" }),
+            );
+            await writeFile(
+                path.join(outDir, "hatsu.artifacts.json"),
+                JSON.stringify({
+                    version: "1.2.3",
+                    line: "core",
+                    digest: built.digest,
+                    files: built.files,
+                }),
+            );
+
+            await expect(
+                publisher.snapshot(makeCtx({ artifactsDir: outDir, version: "1.2.3" }), [
+                    "production",
+                ]),
+            ).rejects.toThrow(/digest mismatch on existing deployment/);
+        } finally {
+            await rm(tmp, { recursive: true, force: true });
+        }
+    });
+
+    it("rejects stale publish plans when preflight observes a newer or unmanaged branch state", async () => {
+        const tmp = await mkdtemp(path.join(os.tmpdir(), "hatsu-cf-preflight-"));
+        try {
+            const siteDir = path.join(tmp, "site");
+            const outDir = path.join(tmp, "out");
+            await mkdir(siteDir, { recursive: true });
+            await writeFile(path.join(siteDir, "index.html"), "<h1>1.2.0</h1>");
+
+            const basePublisher = new CloudflarePagesPublisher("pages", {
+                projects: [
+                    {
+                        name: "acme-docs",
+                        dir: path.relative(process.cwd(), siteDir),
+                        branchMap: { production: "main" },
+                    },
+                ],
+            });
+            const built = await basePublisher.build(
+                makeCtx({ artifactsDir: outDir, version: "1.2.0" }),
+            );
+            await writeFile(
+                path.join(outDir, "hatsu.artifacts.json"),
+                JSON.stringify({
+                    version: "1.2.0",
+                    line: "core",
+                    digest: built.digest,
+                    files: built.files,
+                }),
+            );
+
+            const newerFetch: FetchLike = async () =>
+                cfJson([
+                    {
+                        id: "d-newer",
+                        latest_stage: { name: "deploy", status: "success" },
+                        deployment_trigger: {
+                            metadata: {
+                                branch: "main",
+                                commit_message: formatHatsuCommitMessage({
+                                    version: "1.3.0",
+                                    line: "core",
+                                    channel: "stable",
+                                    tag: "v1.3.0",
+                                    digest: "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+                                }),
+                            },
+                        },
+                    },
+                ]);
+
+            const publisher = new CloudflarePagesPublisher(
+                "pages",
+                {
+                    projects: [
+                        {
+                            name: "acme-docs",
+                            dir: path.relative(process.cwd(), siteDir),
+                            branchMap: { production: "main" },
+                        },
+                    ],
+                },
+                {
+                    fetch: newerFetch,
+                    env: { CLOUDFLARE_API_TOKEN: SECRET_TOKEN, CLOUDFLARE_ACCOUNT_ID: ACCOUNT_ID },
+                },
+            );
+
+            await expect(
+                publisher.publish(makeCtx({ artifactsDir: outDir, version: "1.2.0" }), [
+                    { target: "production", action: "move" },
+                ]),
+            ).rejects.toThrow(/refusing to regress to 1\.2\.0/);
+        } finally {
+            await rm(tmp, { recursive: true, force: true });
+        }
+    });
+
+    it("resumes an in-progress adoption seed instead of creating a duplicate deployment", async () => {
+        let postCount = 0;
+        const fetchFn: FetchLike = async (input, init) => {
+            const url = String(input);
+            const method = init?.method ?? "GET";
+            if (method === "POST") {
+                postCount += 1;
+            }
+            if (url.endsWith("/projects/acme-docs")) {
+                return cfJson({ name: "acme-docs", production_branch: "production" });
+            }
+            if (url.includes("/deployments/active-seed")) {
+                return cfJson({
+                    id: "active-seed",
+                    latest_stage: { name: "deploy", status: "success" },
+                });
+            }
+            return cfJson([
+                {
+                    id: "active-seed",
+                    latest_stage: { name: "deploy", status: "active" },
+                    deployment_trigger: {
+                        metadata: {
+                            branch: "production",
+                            commit_message: formatHatsuCommitMessage({
+                                version: "0.0.0",
+                                line: "core",
+                                channel: "init",
+                                tag: "init",
+                                digest: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                            }),
+                        },
+                    },
+                },
+                {
+                    id: "manual",
+                    latest_stage: { name: "deploy", status: "success" },
+                    deployment_trigger: {
+                        metadata: { branch: "production", commit_message: "manual deploy" },
+                    },
+                },
+            ]);
+        };
+
+        const publisher = new CloudflarePagesPublisher(
+            "pages",
+            { projects: [{ name: "acme-docs", dir: "dist" }] },
+            {
+                fetch: fetchFn,
+                env: { CLOUDFLARE_API_TOKEN: SECRET_TOKEN, CLOUDFLARE_ACCOUNT_ID: ACCOUNT_ID },
+                pollIntervalMs: 1,
+                pollTimeoutMs: 500,
+            },
+        );
+
+        const res = await publisher.init(
+            makeInitCtx({
+                config: makeConfig([STABLE_CHANNEL]),
+                adoptBaseline: true,
+            }),
+        );
+        expect(res.problems).toEqual([]);
+        expect(postCount).toBe(0);
+        expect(res.resources).toContainEqual({
+            resource: "acme-docs:production",
+            status: "existing",
+            detail: "awaited in-progress seed active-seed",
+        });
+    });
+
+    it("bounds hanging poll requests with pollTimeoutMs", async () => {
+        let aborted = false;
+        const fetchFn: FetchLike = async (input, init) => {
+            const url = String(input);
+            if (url.endsWith("/projects/acme-docs")) {
+                return cfJson({ name: "acme-docs", production_branch: "production" });
+            }
+            if (url.includes("/deployments/hanging-seed")) {
+                return new Promise<Response>((_resolve, reject) => {
+                    init?.signal?.addEventListener("abort", () => {
+                        aborted = true;
+                        reject(new Error("aborted"));
+                    });
+                });
+            }
+            return cfJson([
+                {
+                    id: "hanging-seed",
+                    latest_stage: { name: "deploy", status: "active" },
+                    deployment_trigger: {
+                        metadata: {
+                            branch: "production",
+                            commit_message: formatHatsuCommitMessage({
+                                version: "0.0.0",
+                                line: "core",
+                                channel: "init",
+                                tag: "init",
+                                digest: "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                            }),
+                        },
+                    },
+                },
+            ]);
+        };
+
+        const publisher = new CloudflarePagesPublisher(
+            "pages",
+            { projects: [{ name: "acme-docs", dir: "dist" }] },
+            {
+                fetch: fetchFn,
+                env: { CLOUDFLARE_API_TOKEN: SECRET_TOKEN, CLOUDFLARE_ACCOUNT_ID: ACCOUNT_ID },
+                pollIntervalMs: 5,
+                pollTimeoutMs: 30,
+            },
+        );
+
+        const res = await publisher.init(makeInitCtx({ config: makeConfig([STABLE_CHANNEL]) }));
+        expect(aborted).toBe(true);
+        expect(res.problems[0]).toMatch(/timed out|aborted/i);
     });
 });

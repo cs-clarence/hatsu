@@ -470,12 +470,15 @@ export class NpmPublisher implements Publisher {
                     )}\n`,
                     "utf8",
                 );
-                const publishArgs = ["npm", "publish", "--ignore-scripts"];
+                const publishArgs = ["npm", "publish", tempDir, "--ignore-scripts"];
+                if (seedVersion.includes("-")) {
+                    publishArgs.push("--tag", this.options.fallbackTag ?? "hatsu-init");
+                }
                 if (pkg.name.startsWith("@")) {
                     publishArgs.push("--access", "public");
                 }
                 const publishResult = await this.runner.run(this.args(publishArgs), {
-                    cwd: tempDir,
+                    cwd: process.cwd(),
                 });
                 if (publishResult.code !== 0) {
                     throw new Error(

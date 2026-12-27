@@ -677,11 +677,23 @@ describe("GitHubActionsWorkflow", () => {
             ".github/workflows/release-nightly.yaml",
         ]) {
             const content = out.byPath[wfPath]!;
-            expect(content).toContain("CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}");
-            expect(content).toContain(
-                "CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}",
-            );
-            expect(() => parseYaml(content), wfPath).not.toThrow();
+            const parsed = parseYaml(content) as {
+                jobs: {
+                    publish: {
+                        env?: Record<string, string>;
+                        steps: Array<{ name?: string; env?: Record<string, string> }>;
+                    };
+                };
+            };
+            expect(parsed.jobs.publish.env?.CLOUDFLARE_API_TOKEN).toBeUndefined();
+            expect(parsed.jobs.publish.env?.CLOUDFLARE_ACCOUNT_ID).toBeUndefined();
+            for (const stepName of ["Publish", "Verify what was published"]) {
+                const step = parsed.jobs.publish.steps.find((s) => s.name === stepName);
+                expect(step?.env?.CLOUDFLARE_API_TOKEN).toBe("${{ secrets.CLOUDFLARE_API_TOKEN }}");
+                expect(step?.env?.CLOUDFLARE_ACCOUNT_ID).toBe(
+                    "${{ secrets.CLOUDFLARE_ACCOUNT_ID }}",
+                );
+            }
             expect(workflowProblems(wfPath, content), wfPath).toEqual([]);
         }
     });

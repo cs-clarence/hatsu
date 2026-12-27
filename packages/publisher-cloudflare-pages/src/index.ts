@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { cp, lstat, mkdir, readdir, readFile, realpath } from "node:fs/promises";
+import { cp, lstat, mkdir, readdir, readFile, realpath, rm } from "node:fs/promises";
 import path from "node:path";
 import { compareSemver, publishTargets } from "@hatsu-js/core";
 import type {
@@ -540,35 +540,71 @@ export class CloudflarePagesPublisher implements Publisher {
         endpoint: string,
         init: RequestInit = {},
         bearerToken?: string,
+        timeoutMs?: number,
     ): Promise<{ readonly status: number; readonly body: CfApiEnvelope<T> }> {
         const { apiToken } = this.credentials();
         const token = bearerToken ?? apiToken;
         const headers = new Headers(init.headers);
         headers.set("Authorization", `Bearer ${token}`);
 
-        let response: Response;
-        try {
-            response = await this.fetchFn(`${this.apiBaseUrl}${endpoint}`, {
-                ...init,
-                headers,
-            });
-        } catch (error) {
-            const msg = error instanceof Error ? error.message : String(error);
-            throw new Error(
-                `Cloudflare Pages API request failed: ${redact(redact(msg, apiToken), token)}`,
-            );
-        }
+        const controller = timeoutMs !== undefined ? new AbortController() : undefined;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const timeoutPromise =
+            timeoutMs !== undefined
+                ? new Promise<never>((_, reject) => {
+                      timer = setTimeout(
+                          () => {
+                              controller?.abort();
+                              reject(
+                                  new Error(
+                                      `Cloudflare Pages API request timed out for ${endpoint}`,
+                                  ),
+                              );
+                          },
+                          Math.max(0, timeoutMs),
+                      );
+                  })
+                : undefined;
 
-        let body: CfApiEnvelope<T>;
-        try {
-            body = (await response.json()) as CfApiEnvelope<T>;
-        } catch {
-            throw new Error(
-                `Cloudflare Pages API returned non-JSON response (${response.status}) for ${endpoint}`,
-            );
-        }
+        const run = async (): Promise<{
+            readonly status: number;
+            readonly body: CfApiEnvelope<T>;
+        }> => {
+            let response: Response;
+            try {
+                response = await this.fetchFn(`${this.apiBaseUrl}${endpoint}`, {
+                    ...init,
+                    headers,
+                    ...(controller ? { signal: controller.signal } : {}),
+                });
+            } catch (error) {
+                const msg = error instanceof Error ? error.message : String(error);
+                throw new Error(
+                    `Cloudflare Pages API request failed: ${redact(redact(msg, apiToken), token)}`,
+                );
+            }
 
-        return { status: response.status, body };
+            let body: CfApiEnvelope<T>;
+            try {
+                body = (await response.json()) as CfApiEnvelope<T>;
+            } catch (error) {
+                if (controller?.signal.aborted) {
+                    throw new Error(`Cloudflare Pages API request timed out for ${endpoint}`);
+                }
+                const msg = error instanceof Error ? error.message : String(error);
+                throw new Error(
+                    `Cloudflare Pages API returned non-JSON response (${response.status}) for ${endpoint}: ${redact(redact(msg, apiToken), token)}`,
+                );
+            }
+
+            return { status: response.status, body };
+        };
+
+        try {
+            return timeoutPromise ? await Promise.race([run(), timeoutPromise]) : await run();
+        } finally {
+            if (timer !== undefined) clearTimeout(timer);
+        }
     }
 
     private formatApiError(
@@ -913,8 +949,17 @@ export class CloudflarePagesPublisher implements Publisher {
         const deadline = Date.now() + this.pollTimeoutMs;
 
         while (true) {
+            const remainingMs = deadline - Date.now();
+            if (remainingMs <= 0) {
+                throw new Error(
+                    `timed out waiting for deployment ${deploymentId} of ${projectName} to reach deploy/success`,
+                );
+            }
             const res = await this.cfRequest<CfDeployment>(
                 `/accounts/${encodeURIComponent(accountId)}/pages/projects/${encodeURIComponent(projectName)}/deployments/${encodeURIComponent(deploymentId)}`,
+                {},
+                undefined,
+                remainingMs,
             );
             if (res.status < 200 || res.status >= 300 || !res.body.success) {
                 throw this.formatApiError(
@@ -931,12 +976,13 @@ export class CloudflarePagesPublisher implements Publisher {
                     `deployment ${deploymentId} for ${projectName} ended with status "${deployment.latest_stage?.status}"`,
                 );
             }
-            if (Date.now() >= deadline) {
+            const sleepMs = Math.min(this.pollIntervalMs, deadline - Date.now());
+            if (sleepMs <= 0) {
                 throw new Error(
                     `timed out waiting for deployment ${deploymentId} of ${projectName} to reach deploy/success`,
                 );
             }
-            await new Promise((resolve) => setTimeout(resolve, this.pollIntervalMs));
+            await new Promise((resolve) => setTimeout(resolve, sleepMs));
         }
     }
 
@@ -984,6 +1030,7 @@ export class CloudflarePagesPublisher implements Publisher {
             }
 
             const destRoot = path.join(ctx.artifactsDir, "cloudflare-pages", project.name);
+            await rm(destRoot, { recursive: true, force: true });
             await mkdir(destRoot, { recursive: true });
 
             const projectEntries: Array<{ readonly path: string; readonly bytes: Uint8Array }> = [];
@@ -1073,16 +1120,13 @@ export class CloudflarePagesPublisher implements Publisher {
                 };
             }
 
-            const isExactTarget = target === ctx.version;
-            if (isExactTarget) {
-                for (const entry of existing) {
-                    if (entry.obs.version === ctx.version) {
-                        const expected = expectedDigests.get(entry.project.name);
-                        if (expected && entry.obs.digest !== expected) {
-                            throw new Error(
-                                `digest mismatch on existing exact deployment for ${entry.project.name}@${ctx.version}: remote=${entry.obs.digest ?? "missing"}, local=${expected}`,
-                            );
-                        }
+            for (const entry of existing) {
+                if (entry.obs.version === ctx.version) {
+                    const expected = expectedDigests.get(entry.project.name);
+                    if (expected && entry.obs.digest !== expected) {
+                        throw new Error(
+                            `digest mismatch on existing deployment for ${entry.project.name} (${target}) at ${ctx.version}: remote=${entry.obs.digest ?? "missing"}, local=${expected}`,
+                        );
                     }
                 }
             }
@@ -1145,13 +1189,33 @@ export class CloudflarePagesPublisher implements Publisher {
                 for (const entry of nonSkipEntries) {
                     const branch = this.resolveBranch(project, entry.target);
                     const obs = observations.get(branch);
-                    if (
-                        obs?.exists &&
-                        obs.version === ctx.version &&
-                        obs.digest !== expectedDigest
-                    ) {
+                    if (!obs?.exists) continue;
+                    if (!obs.version) {
                         throw new Error(
-                            `digest mismatch on existing deployment for ${project.name} (${branch}) at ${ctx.version}: remote=${obs.digest ?? "missing"}, local=${expectedDigest}`,
+                            `unmanaged deployment exists on ${project.name} (${branch}); cannot apply ${entry.action} plan for ${ctx.version}`,
+                        );
+                    }
+                    if (obs.version === ctx.version) {
+                        if (obs.digest !== expectedDigest) {
+                            throw new Error(
+                                `digest mismatch on existing deployment for ${project.name} (${branch}) at ${ctx.version}: remote=${obs.digest ?? "missing"}, local=${expectedDigest}`,
+                            );
+                        }
+                        continue;
+                    }
+                    if (entry.target === ctx.version) {
+                        throw new Error(
+                            `exact target ${project.name} (${branch}) already points to ${obs.version}, cannot overwrite with ${ctx.version}`,
+                        );
+                    }
+                    if (entry.action === "create") {
+                        throw new Error(
+                            `target ${project.name} (${branch}) changed to ${obs.version} since snapshot; stale create plan for ${ctx.version}`,
+                        );
+                    }
+                    if (compareSemver(obs.version, ctx.version) > 0) {
+                        throw new Error(
+                            `target ${project.name} (${branch}) is already at newer version ${obs.version}; refusing to regress to ${ctx.version}`,
                         );
                     }
                 }
@@ -1533,7 +1597,9 @@ export class CloudflarePagesPublisher implements Publisher {
                         );
                         continue;
                     }
-                } else if (state.inProgressHatsu) {
+                }
+
+                if (state.inProgressHatsu) {
                     if (ctx.dryRun) {
                         resources.push({
                             resource: key,

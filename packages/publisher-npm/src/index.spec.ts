@@ -323,21 +323,48 @@ describe("NpmPublisher", () => {
 
         const publishes = runner.calls.filter((call) => call[1] === "publish");
         expect(publishes).toHaveLength(2);
-        expect(publishes[0]).toEqual([
-            "npm",
-            "publish",
+        expect(publishes[0]?.[0]).toBe("npm");
+        expect(publishes[0]?.[1]).toBe("publish");
+        expect(publishes[0]?.[2]).toContain("hatsu-npm-init-");
+        expect(publishes[0]?.slice(3)).toEqual([
             "--ignore-scripts",
             "--access",
             "public",
             "--registry",
             "https://registry.example.test",
         ]);
-        expect(publishes[1]).toEqual([
-            "npm",
-            "publish",
+        expect(publishes[1]?.[2]).toContain("hatsu-npm-init-");
+        expect(publishes[1]?.slice(3)).toEqual([
             "--ignore-scripts",
             "--registry",
             "https://registry.example.test",
+        ]);
+    });
+
+    it("init passes explicit --tag when publishing a prerelease seedVersion", async () => {
+        const runner = new FakeRunner((command) => {
+            if (command[1] === "view") return missing;
+            return ok();
+        });
+        const publisher = new NpmPublisher("npm", { packages: [{ name: "@acme/pre" }] }, runner);
+
+        const result = await publisher.init({
+            config: {} as PublishContext["config"],
+            line: "core",
+            seedVersion: "0.0.1-seed.0",
+            dryRun: false,
+            adoptBaseline: false,
+        });
+
+        expect(result.resources[0]?.status).toBe("seeded");
+        const publishes = runner.calls.filter((call) => call[1] === "publish");
+        expect(publishes).toHaveLength(1);
+        expect(publishes[0]?.slice(3)).toEqual([
+            "--ignore-scripts",
+            "--tag",
+            "hatsu-init",
+            "--access",
+            "public",
         ]);
     });
 

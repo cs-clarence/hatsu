@@ -53,9 +53,9 @@ function hasCloudflarePagesPublisher(config: ReleaseConfig): boolean {
     );
 }
 
-function cloudflarePublishEnv(config: ReleaseConfig): string {
+function cloudflareStepEnv(config: ReleaseConfig): string {
     if (!hasCloudflarePagesPublisher(config)) return "";
-    return `      CLOUDFLARE_API_TOKEN: ${gh("secrets.CLOUDFLARE_API_TOKEN")}\n      CLOUDFLARE_ACCOUNT_ID: ${gh("secrets.CLOUDFLARE_ACCOUNT_ID")}\n`;
+    return `          CLOUDFLARE_API_TOKEN: ${gh("secrets.CLOUDFLARE_API_TOKEN")}\n          CLOUDFLARE_ACCOUNT_ID: ${gh("secrets.CLOUDFLARE_ACCOUNT_ID")}\n`;
 }
 
 function driverNames(config: ReleaseConfig): string[] {
@@ -874,7 +874,7 @@ ${setupStepsForJob(config, "build")}${hatsuStep()}${
       LINE: ${gh("inputs.line")}
       ARTIFACTS_DIGEST: ${gh("needs.build.outputs.digest")}
       NODE_AUTH_TOKEN: ${gh("secrets.NPM_TOKEN")}
-${cloudflarePublishEnv(config)}    steps:
+    steps:
       - name: Check out the tag
         uses: ${pins.checkout}
         with:
@@ -894,11 +894,11 @@ ${stageSteps}      - name: Publish
         env:
           GH_TOKEN: ${gh("github.token")}
           GITHUB_TOKEN: ${gh("github.token")}
-        run: node "$RUNNER_TEMP/hatsu.mjs" publish --version "$VERSION" --line "$LINE" --artifacts "$RUNNER_TEMP/artifacts" --expected-digest "$ARTIFACTS_DIGEST"
+${cloudflareStepEnv(config)}        run: node "$RUNNER_TEMP/hatsu.mjs" publish --version "$VERSION" --line "$LINE" --artifacts "$RUNNER_TEMP/artifacts" --expected-digest "$ARTIFACTS_DIGEST"
       - name: Verify what was published
         env:
           GH_TOKEN: ${gh("github.token")}
-        run: node "$RUNNER_TEMP/hatsu.mjs" post-verify --version "$VERSION" --line "$LINE"
+${cloudflareStepEnv(config)}        run: node "$RUNNER_TEMP/hatsu.mjs" post-verify --version "$VERSION" --line "$LINE"
 ${afterStep(config)}`;
 }
 
@@ -1096,7 +1096,7 @@ ${dynamicMatrix()}    runs-on: ubuntu-latest
       REPO: ${gh("github.repository")}
       LINE: ${gh("matrix.line")}
       NODE_AUTH_TOKEN: ${gh("secrets.NPM_TOKEN")}
-${cloudflarePublishEnv(config)}    steps:
+    steps:
       - name: Download the artifacts
         uses: ${pins.downloadArtifact}
         with:
@@ -1145,13 +1145,13 @@ ${dockerSetup}${stageSteps}      - name: Publish
           ARTIFACTS_DIGEST: ${gh("steps.plan.outputs.digest")}
           GH_TOKEN: ${gh("github.token")}
           GITHUB_TOKEN: ${gh("github.token")}
-        run: node "$RUNNER_TEMP/hatsu.mjs" publish --version "$VERSION" --line "$LINE" --channel "$CHANNEL" --artifacts "$RUNNER_TEMP/artifacts" --expected-digest "$ARTIFACTS_DIGEST"
+${cloudflareStepEnv(config)}        run: node "$RUNNER_TEMP/hatsu.mjs" publish --version "$VERSION" --line "$LINE" --channel "$CHANNEL" --artifacts "$RUNNER_TEMP/artifacts" --expected-digest "$ARTIFACTS_DIGEST"
       - name: Verify what was published
         if: ${skipGuard}
         env:
           VERSION: ${gh("steps.plan.outputs.version")}
           GH_TOKEN: ${gh("github.token")}
-        run: node "$RUNNER_TEMP/hatsu.mjs" post-verify --version "$VERSION" --line "$LINE"
+${cloudflareStepEnv(config)}        run: node "$RUNNER_TEMP/hatsu.mjs" post-verify --version "$VERSION" --line "$LINE"
       - name: Record published snapshot
         if: ${skipGuard}
         env:
