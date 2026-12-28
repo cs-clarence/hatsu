@@ -9,6 +9,7 @@ import type {
     PublishResult,
     Publisher,
     PublisherCapabilities,
+    PublisherCiRequirements,
     TargetState,
     ValidationResult,
 } from "@hatsu-js/plugin-api";
@@ -101,6 +102,7 @@ export class GitHubReleasePublisher implements Publisher {
         smoke: false,
         inspect: true,
         postVerify: true,
+        init: false,
     };
 
     private readonly options: GitHubReleasePublisherOptions;
@@ -110,6 +112,10 @@ export class GitHubReleasePublisher implements Publisher {
         this.id = id;
         this.options = options;
         this.runner = runner;
+    }
+
+    ciRequirements(): PublisherCiRequirements {
+        return { access: { repositoryWrite: true } };
     }
 
     private repo(ctx: PublishContext): string {

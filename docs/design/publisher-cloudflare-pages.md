@@ -58,9 +58,22 @@ export interface CloudflarePagesProject {
     readonly branchMap?: Readonly<Record<string, string>>;
 }
 
+export type CloudflarePagesCredentialRef =
+    | string
+    | { readonly secret: string; readonly env?: string }
+    | { readonly var: string; readonly env?: string }
+    | { readonly env: string };
+
+export interface CloudflarePagesCredentialsOptions {
+    readonly apiToken?: CloudflarePagesCredentialRef;
+    readonly accountId?: CloudflarePagesCredentialRef;
+}
+
 export interface CloudflarePagesPublisherOptions {
     /** One or more Cloudflare Pages projects managed by this publisher. */
     readonly projects: readonly CloudflarePagesProject[];
+    /** Custom env/secret/var bindings for Cloudflare credentials. */
+    readonly credentials?: CloudflarePagesCredentialsOptions;
     /** Poll the created deployment until Cloudflare reports deploy success. Defaults to true. */
     readonly postVerify?: boolean;
     /** Optional HTTP GET check on the deployed URL during postVerify. Defaults to false. */
@@ -84,8 +97,9 @@ export function cloudflarePagesPublisher(spec: {
 
 Credentials are supplied exclusively via environment variables in the credentialed job (never in `hatsu.config.ts` or `hatsu.config.lock.json`):
 
-- `CLOUDFLARE_API_TOKEN` — API token with `Account → Cloudflare Pages → Edit`.
-- `CLOUDFLARE_ACCOUNT_ID` — Cloudflare account ID.
+- `CLOUDFLARE_API_TOKEN` — API token with `Account → Cloudflare Pages → Edit` (default `{ secret: "CLOUDFLARE_API_TOKEN" }`).
+- `CLOUDFLARE_ACCOUNT_ID` — Cloudflare account ID (default `{ secret: "CLOUDFLARE_ACCOUNT_ID" }`).
+- Either credential can be remapped via `options.credentials.{apiToken,accountId}` using `"NAME"` / `{ secret: "NAME", env?: "ENV" }` (maps from `${{ secrets.<NAME> }}` and checks the secret in `setup-environments`) or `{ var: "NAME", env?: "ENV" }` / `{ env: "NAME" }` (maps from `${{ vars.<NAME> }}`).
 
 ### 3. Target-to-branch mapping & version metadata
 

@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import type { CommandResult, CommandRunner, PublishContext } from "@hatsu-js/plugin-api";
 import { describe, expect, it } from "vitest";
-import { NpmPublisher, parseNpmOptions } from "./index.ts";
+import { NpmPublisher, parseNpmOptions, validateNpmOptions } from "./index.ts";
 
 class FakeRunner implements CommandRunner {
     readonly calls: string[][] = [];
@@ -401,5 +401,52 @@ describe("NpmPublisher", () => {
                 adoptBaseline: false,
             }),
         ).rejects.toThrow(/failed during init/);
+    });
+
+    it("validates custom npm credentials options", () => {
+        expect(
+            validateNpmOptions({
+                packages: [{ name: "@acme/a" }],
+                credentials: { token: { secret: "ORG_NPM_TOKEN", env: "NODE_AUTH_TOKEN" } },
+            }).ok,
+        ).toBe(true);
+        expect(
+            validateNpmOptions({
+                packages: [{ name: "@acme/a" }],
+                credentials: { token: { secret: "A", var: "B" } },
+            }).problems,
+        ).toContain("credentials.token cannot set both secret and var");
+    });
+
+    it("exposes jobEnv token requirement via ciRequirements()", () => {
+        const runner = new FakeRunner(() => ok());
+        const defaultPub = new NpmPublisher("npm", { packages: [{ name: "@acme/a" }] }, runner);
+        expect(defaultPub.ciRequirements()).toEqual({
+            env: [
+                {
+                    env: "NODE_AUTH_TOKEN",
+                    source: { kind: "secret", name: "NPM_TOKEN" },
+                    scope: "job",
+                },
+            ],
+        });
+
+        const customPub = new NpmPublisher(
+            "npm",
+            {
+                packages: [{ name: "@acme/a" }],
+                credentials: { token: { secret: "ORG_NPM_TOKEN" } },
+            },
+            runner,
+        );
+        expect(customPub.ciRequirements()).toEqual({
+            env: [
+                {
+                    env: "NODE_AUTH_TOKEN",
+                    source: { kind: "secret", name: "ORG_NPM_TOKEN" },
+                    scope: "job",
+                },
+            ],
+        });
     });
 });

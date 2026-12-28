@@ -1,5 +1,10 @@
 import { execFileSync } from "node:child_process";
-import type { WorkflowFileSystem } from "@hatsu-js/plugin-api";
+import type {
+    Publisher,
+    PublisherCapabilities,
+    PublisherCiRequirements,
+    WorkflowFileSystem,
+} from "@hatsu-js/plugin-api";
 import { configSchema, type ReleaseConfig } from "@hatsu-js/schema";
 import { parse as parseYaml } from "yaml";
 import { describe, expect, it } from "vitest";
@@ -69,8 +74,32 @@ function makeConfig(
     });
 }
 
-async function generate(config = makeConfig()) {
-    const workflow = new GitHubActionsWorkflow();
+function stubPublisher(
+    id: string,
+    reqs: PublisherCiRequirements = {},
+    capabilities: Partial<PublisherCapabilities> = {},
+): Publisher {
+    return {
+        id,
+        capabilities: {
+            build: false,
+            stage: false,
+            attest: false,
+            smoke: false,
+            inspect: false,
+            postVerify: false,
+            init: false,
+            ...capabilities,
+        },
+        ciRequirements: () => reqs,
+        snapshot: async () => ({}),
+        publish: async () => [],
+        inspect: async () => ({ complete: true, problems: [] }),
+    };
+}
+
+async function generate(config = makeConfig(), publishers: readonly Publisher[] = []) {
+    const workflow = new GitHubActionsWorkflow({ publishers });
     const files = await workflow.generate(config);
     const byPath = Object.fromEntries(files.map((file) => [file.path, file.content]));
     return { workflow, files, byPath };
@@ -112,22 +141,23 @@ describe("GitHubActionsWorkflow", () => {
         );
     });
 
-    it("supports npm as ci.cli.source and grants contents: write for github-release publishers", async () => {
-        const config = makeConfig({
-            publishers: [
-                {
-                    id: "gh",
-                    adapter: "github-release",
-                    options: { assets: ["dist/hatsu.mjs"] },
-                },
-            ],
-        });
+    it("supports npm as ci.cli.source and grants contents: write via access.repositoryWrite or providerOverrides", async () => {
+        const config = makeConfig();
         config.ci!.cli = { source: "npm", version: "0.2.0-rc.5" };
+        const ghRelease = stubPublisher("gh", { access: { repositoryWrite: true } });
 
-        const { byPath } = await generate(config);
+        const { byPath } = await generate(config, [ghRelease]);
         expect(byPath[fetchActionPath()]).toContain('HATSU_PKG: "@hatsu-js/cli@0.2.0-rc.5"');
         expect(byPath[fetchActionPath()]).toContain("--ignore-scripts");
         expect(byPath[".github/workflows/release.yaml"]).toContain("contents: write");
+
+        const overridePub = stubPublisher("custom", {
+            providerOverrides: {
+                "github-actions": { permissions: { contents: "write" } },
+            },
+        });
+        const overrideOut = await generate(config, [overridePub]);
+        expect(overrideOut.byPath[".github/workflows/release.yaml"]).toContain("contents: write");
     });
 
     it("applies ci.actions and ci.tools overrides", async () => {
@@ -340,21 +370,21 @@ describe("GitHubActionsWorkflow", () => {
         );
     });
 
-    it("logs in to the registry and stages OCI images before publishing", async () => {
-        const { byPath } = await generate(
-            makeConfig({
-                publishers: [
+    it("logs in to the registry and stages images when a publisher requires registry login and stage/smoke", async () => {
+        const ociStub = stubPublisher(
+            "images",
+            {
+                registryLogins: [
                     {
-                        id: "images",
-                        adapter: "oci",
-                        options: {
-                            registry: "ghcr.io/acme",
-                            images: [{ name: "widget" }],
-                        },
+                        registry: "ghcr.io",
+                        username: { kind: "ci-actor" },
+                        password: { kind: "ci-token" },
                     },
                 ],
-            }),
+            },
+            { stage: true, smoke: true },
         );
+        const { byPath } = await generate(makeConfig(), [ociStub]);
         const publish = byPath[".github/workflows/release.yaml"]!;
         const build = publish.slice(0, publish.indexOf("  publish:"));
         expect(build).toContain("docker/setup-buildx-action@");
@@ -688,7 +718,22 @@ describe("GitHubActionsWorkflow", () => {
         });
         withCf.ci!.schedules = { channels: { nightly: "0 2 * * *" } };
 
-        const out = await generate(withCf);
+        const out = await generate(withCf, [
+            stubPublisher("pages", {
+                env: [
+                    {
+                        env: "CLOUDFLARE_API_TOKEN",
+                        source: { kind: "secret", name: "CLOUDFLARE_API_TOKEN" },
+                        scope: "step",
+                    },
+                    {
+                        env: "CLOUDFLARE_ACCOUNT_ID",
+                        source: { kind: "secret", name: "CLOUDFLARE_ACCOUNT_ID" },
+                        scope: "step",
+                    },
+                ],
+            }),
+        ]);
         for (const wfPath of [
             ".github/workflows/release.yaml",
             ".github/workflows/release-nightly.yaml",
@@ -713,6 +758,120 @@ describe("GitHubActionsWorkflow", () => {
             }
             expect(workflowProblems(wfPath, content), wfPath).toEqual([]);
         }
+    });
+
+    it("maps custom step-scoped env credentials from secrets or vars and rejects conflicts", async () => {
+        const cfg = makeConfig();
+        const pagesStub = stubPublisher("pages", {
+            env: [
+                {
+                    env: "CF_TOKEN_RUNTIME",
+                    source: { kind: "secret", name: "DOCS_CF_TOKEN" },
+                    scope: "step",
+                },
+                {
+                    env: "DOCS_CF_ACCOUNT_ID",
+                    source: { kind: "var", name: "DOCS_CF_ACCOUNT_ID" },
+                    scope: "step",
+                },
+            ],
+        });
+
+        const out = await generate(cfg, [pagesStub]);
+        const content = out.byPath[".github/workflows/release.yaml"]!;
+        const parsed = parseYaml(content) as {
+            jobs: {
+                publish: {
+                    steps: Array<{ name?: string; env?: Record<string, string> }>;
+                };
+            };
+        };
+        for (const stepName of ["Publish", "Verify what was published"]) {
+            const step = parsed.jobs.publish.steps.find((s) => s.name === stepName);
+            expect(step?.env?.CF_TOKEN_RUNTIME).toBe("${{ secrets.DOCS_CF_TOKEN }}");
+            expect(step?.env?.DOCS_CF_ACCOUNT_ID).toBe("${{ vars.DOCS_CF_ACCOUNT_ID }}");
+            expect(step?.env?.CLOUDFLARE_API_TOKEN).toBeUndefined();
+            expect(step?.env?.CLOUDFLARE_ACCOUNT_ID).toBeUndefined();
+        }
+        expect(workflowProblems(".github/workflows/release.yaml", content)).toEqual([]);
+
+        const a = stubPublisher("pages-a", {
+            env: [{ env: "SHARED_ACCT", source: { kind: "secret", name: "ACCT_A" } }],
+        });
+        const b = stubPublisher("pages-b", {
+            env: [{ env: "SHARED_ACCT", source: { kind: "var", name: "ACCT_B" } }],
+        });
+        await expect(generate(makeConfig(), [a, b])).rejects.toThrow(
+            /conflicting credential binding for env "SHARED_ACCT"/,
+        );
+    });
+
+    it("injects job-scoped env, registryLogins, and generic publisher.env mappings", async () => {
+        const cfg = makeConfig();
+        cfg.publish = {
+            enabled: true,
+            publishers: [
+                {
+                    id: "npm",
+                    adapter: "npm",
+                    env: {
+                        EXTRA_SECRET: { secret: "MY_EXTRA_SECRET" },
+                        EXTRA_VAR: { var: "MY_EXTRA_VAR" },
+                    },
+                },
+            ],
+        };
+
+        const customNpm = stubPublisher("npm", {
+            env: [
+                {
+                    env: "NODE_AUTH_TOKEN",
+                    source: { kind: "secret", name: "CUSTOM_NPM_TOKEN" },
+                    scope: "job",
+                },
+            ],
+        });
+        const customOci = stubPublisher(
+            "images",
+            {
+                registryLogins: [
+                    {
+                        registry: "docker.io",
+                        username: { kind: "var", name: "DOCKERHUB_USER" },
+                        password: { kind: "secret", name: "DOCKERHUB_TOKEN" },
+                    },
+                ],
+            },
+            { stage: true, smoke: true },
+        );
+
+        const out = await generate(cfg, [customNpm, customOci]);
+        const content = out.byPath[".github/workflows/release.yaml"]!;
+        const parsed = parseYaml(content) as {
+            jobs: {
+                publish: {
+                    env?: Record<string, string>;
+                    steps: Array<{
+                        name?: string;
+                        with?: Record<string, string>;
+                        env?: Record<string, string>;
+                    }>;
+                };
+            };
+        };
+
+        expect(parsed.jobs.publish.env?.NODE_AUTH_TOKEN).toBe("${{ secrets.CUSTOM_NPM_TOKEN }}");
+
+        const login = parsed.jobs.publish.steps.find((s) => s.name === "Log in to docker.io");
+        expect(login?.with?.username).toBe("${{ vars.DOCKERHUB_USER }}");
+        expect(login?.with?.password).toBe("${{ secrets.DOCKERHUB_TOKEN }}");
+
+        for (const stepName of ["Publish", "Verify what was published"]) {
+            const step = parsed.jobs.publish.steps.find((s) => s.name === stepName);
+            expect(step?.env?.EXTRA_SECRET).toBe("${{ secrets.MY_EXTRA_SECRET }}");
+            expect(step?.env?.EXTRA_VAR).toBe("${{ vars.MY_EXTRA_VAR }}");
+        }
+        expect(workflowProblems(".github/workflows/release.yaml", content)).toEqual([]);
     });
 });
 

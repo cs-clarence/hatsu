@@ -899,6 +899,54 @@
                                     "minLength": 1
                                 }
                             },
+                            "env": {
+                                "type": "object",
+                                "propertyNames": {
+                                    "type": "string",
+                                    "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                                },
+                                "additionalProperties": {
+                                    "anyOf": [
+                                        {
+                                            "type": "string",
+                                            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "secret": {
+                                                    "type": "string",
+                                                    "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                                                }
+                                            },
+                                            "required": ["secret"],
+                                            "additionalProperties": false
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "var": {
+                                                    "type": "string",
+                                                    "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                                                }
+                                            },
+                                            "required": ["var"],
+                                            "additionalProperties": false
+                                        },
+                                        {
+                                            "type": "object",
+                                            "properties": {
+                                                "env": {
+                                                    "type": "string",
+                                                    "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                                                }
+                                            },
+                                            "required": ["env"],
+                                            "additionalProperties": false
+                                        }
+                                    ]
+                                }
+                            },
                             "options": {
                                 "type": "object",
                                 "propertyNames": {

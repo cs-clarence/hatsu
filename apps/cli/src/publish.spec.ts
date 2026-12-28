@@ -386,6 +386,62 @@ describe("publishPreflightProblems", () => {
             "pages: skipped (CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID not set)",
         ]);
     });
+
+    it("uses custom cloudflare-pages credential env var names in preflight", async () => {
+        const cfg = configSchema.parse({
+            repository: { forge: "github", owner: "acme", name: "widget" },
+            engine: { adapter: "git-cliff" },
+            channels: [
+                {
+                    name: "stable",
+                    rank: 1,
+                    supports: ["major", "minor", "patch"],
+                    targets: { pages: { exact: false, tag: "production" } },
+                },
+            ],
+            versioning: {
+                groups: {
+                    core: {
+                        role: "driver",
+                        versionSource: "package.json",
+                        tag: "v{{version}}",
+                        files: [{ path: "package.json", kind: "manifest" }],
+                    },
+                },
+            },
+            publish: {
+                enabled: true,
+                publishers: [
+                    {
+                        id: "pages",
+                        adapter: "cloudflare-pages",
+                        groups: ["core"],
+                        options: {
+                            projects: [{ name: "acme-docs", dir: "dist" }],
+                            credentials: {
+                                apiToken: { secret: "DOCS_CF_TOKEN", env: "MY_CF_TOKEN" },
+                                accountId: { var: "DOCS_CF_ACCOUNT_ID" },
+                            },
+                        },
+                    },
+                ],
+            },
+        });
+
+        const result = await publishPreflightProblems(
+            cfg,
+            "core",
+            "1.0.0",
+            cfg.channels[0]!,
+            runner(),
+            process.cwd(),
+            now,
+            { MY_CF_TOKEN: "tok" },
+        );
+
+        expect(result.problems).toEqual([]);
+        expect(result.skipped).toEqual(["pages: skipped (DOCS_CF_ACCOUNT_ID not set)"]);
+    });
 });
 
 describe("checkArtifactManifest", () => {

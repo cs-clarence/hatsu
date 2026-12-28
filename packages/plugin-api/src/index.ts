@@ -1,7 +1,23 @@
 import type { CheckRun, PublishPlanEntry, TargetState } from "@hatsu-js/core";
-import type { Channel, ReleaseConfig, VersionGroup } from "@hatsu-js/schema";
+import {
+    parseCredentialRef,
+    type Channel,
+    type CredentialRef,
+    type PublisherEnvRef,
+    type ReleaseConfig,
+    type ResolvedCredential,
+    type VersionGroup,
+} from "@hatsu-js/schema";
 
-export type { CheckRun, PublishPlanEntry, TargetState };
+export {
+    parseCredentialRef,
+    type CheckRun,
+    type CredentialRef,
+    type PublishPlanEntry,
+    type PublisherEnvRef,
+    type ResolvedCredential,
+    type TargetState,
+};
 
 export const PLUGIN_API_VERSION = 1;
 export type PluginApiVersion = typeof PLUGIN_API_VERSION;
@@ -200,7 +216,7 @@ export interface PublisherCapabilities {
     readonly smoke: boolean;
     readonly inspect: boolean;
     readonly postVerify: boolean;
-    readonly init?: boolean;
+    readonly init: boolean;
 }
 
 export interface PublisherInitContext {
@@ -259,10 +275,62 @@ export interface Completeness {
     readonly problems: readonly string[];
 }
 
+/** CI-agnostic value source mapped by each CI provider adapter to its native expression syntax. */
+export type CiValueSource =
+    | { readonly kind: "secret"; readonly name: string }
+    | { readonly kind: "var"; readonly name: string }
+    | { readonly kind: "ci-actor" }
+    | { readonly kind: "ci-token" };
+
+export interface PublisherEnvBinding {
+    /** Runtime environment variable name read by the publisher. */
+    readonly env: string;
+    /** Where the CI provider injects the value from. */
+    readonly source: CiValueSource;
+    /**
+     * Injection scope in CI:
+     * - `"step"` (default): narrowest scope — publish and post-verify steps only.
+     * - `"job"`: entire publish job (for tools reading job-wide auth such as `NODE_AUTH_TOKEN`).
+     */
+    readonly scope?: "step" | "job";
+}
+
+export interface RegistryLoginRequirement {
+    readonly registry: string;
+    readonly username: CiValueSource;
+    readonly password: CiValueSource;
+}
+
+export interface PublisherAccessRequirement {
+    /** Publisher writes repository releases or contents during publish. */
+    readonly repositoryWrite?: boolean;
+}
+
+export interface PublisherCiRequirements {
+    /** Environment variables required when running publish / post-verify in CI. */
+    readonly env?: readonly PublisherEnvBinding[];
+    /** Runtime env var names required for unauthenticated/PR preflight; if any are missing, preflight skips this publisher. */
+    readonly preflightEnv?: readonly string[];
+    /** Container registry logins required before stage / smoke / publish. */
+    readonly registryLogins?: readonly RegistryLoginRequirement[];
+    /** Extra secret names expected in the publish environment (in addition to `secret`-backed `env` and `registryLogins`). */
+    readonly expectedSecrets?: readonly string[];
+    /** High-level forge/repository access needed during publish. */
+    readonly access?: PublisherAccessRequirement;
+    /**
+     * Escape hatch for CI-provider-specific settings, keyed by CI adapter ID
+     * (e.g. `"github-actions": { permissions: { contents: "write" } }`).
+     * Each CI adapter reads only its own key and ignores others.
+     */
+    readonly providerOverrides?: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+}
+
 export interface Publisher {
     readonly id: string;
     readonly capabilities: PublisherCapabilities;
     readonly validateOptions?: OptionsValidator;
+    /** Declarative CI workflow, environment secret, and preflight requirements for this publisher. */
+    ciRequirements?(): PublisherCiRequirements;
     build?(ctx: PublishContext): Promise<ArtifactRef>;
     stage?(ctx: PublishContext, artifacts: ArtifactRef): Promise<StagedRef>;
     smoke?(ctx: PublishContext, staged: StagedRef): Promise<void>;

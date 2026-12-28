@@ -8,6 +8,7 @@ import { NodeCommandRunner } from "@hatsu-js/command-runner";
 import { LOCK_FILE, readLock } from "@hatsu-js/config";
 import type { Command } from "@commander-js/extra-typings";
 import { OptimizedSystem } from "@omni-oss/system-interface";
+import { publishersFor } from "./publishers.ts";
 
 export interface CiCommandOptions {
     readonly write?: boolean;
@@ -36,7 +37,9 @@ export async function runCiCommand(
             throw new Error("--write is only valid for ci generate");
         }
 
-        const workflow = new GitHubActionsWorkflow();
+        const runner = new NodeCommandRunner();
+        const publishers = publishersFor(config, runner);
+        const workflow = new GitHubActionsWorkflow({ publishers });
         if (action === "check") {
             const system = await OptimizedSystem.create();
             const problems = await workflow.check(config, system.fs);
@@ -52,16 +55,17 @@ export async function runCiCommand(
         }
         if (action === "setup") {
             const dryRun = program.getOptionValue("dryRun") === true;
-            const outcomes = await setupGitHubEnvironments(config, new NodeCommandRunner(), {
+            const outcomes = await setupGitHubEnvironments(config, runner, {
                 dryRun,
                 reviewers: options.reviewer,
                 preventSelfReview: options.preventSelfReview,
+                publishers,
             });
             console.log(JSON.stringify({ dryRun, environments: outcomes }, null, 4));
             return;
         }
         if (action === "update-pins") {
-            const result = await fetchLatestActionPins(new NodeCommandRunner(), config.ci.actions);
+            const result = await fetchLatestActionPins(runner, config.ci.actions);
             console.log(JSON.stringify(result, null, 4));
             return;
         }
