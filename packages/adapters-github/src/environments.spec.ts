@@ -329,7 +329,7 @@ describe("setupGitHubEnvironments", () => {
         });
 
         const publishPlan = planGitHubEnvironments(config, {
-            publishers: [customNpm, customPages, customOci],
+            publishers: [customNpm, customPages, customOci, stubPublisher("custom")],
         }).find((p) => p.role === "publish");
         expect(publishPlan?.expectedSecrets).toEqual([
             "DOCKERHUB_TOKEN",
@@ -337,5 +337,11 @@ describe("setupGitHubEnvironments", () => {
             "MY_CUSTOM_SECRET",
             "ORG_NPM_TOKEN",
         ]);
+    });
+
+    it("rejects omitted publisher instances when config.publish.publishers is configured", () => {
+        expect(() => planGitHubEnvironments(makeConfig())).toThrow(
+            /missing instantiated Publisher\(s\) for configured publish\.publishers: npm/,
+        );
     });
 });

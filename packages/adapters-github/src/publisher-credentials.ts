@@ -36,14 +36,36 @@ export function githubExprForSource(source: CiValueSource): string {
     }
 }
 
+const RESERVED_WORKFLOW_ENV_KEYS = new Set([
+    "GH_TOKEN",
+    "GITHUB_TOKEN",
+    "VERSION",
+    "LINE",
+    "ARTIFACTS_DIGEST",
+    "CHANNEL",
+    "PUBLISH_ENV",
+    "REPO",
+]);
+
 function collectSecretFromSource(source: CiValueSource, secrets: Set<string>): void {
     if (source.kind === "secret" && source.name !== "GITHUB_TOKEN") {
         secrets.add(source.name);
     }
 }
 
-function addBinding(byEnv: Map<string, GitHubEnvBinding>, binding: GitHubEnvBinding): void {
-    const existing = byEnv.get(binding.env);
+function addBinding(
+    scope: "job" | "step",
+    jobEnvByName: Map<string, GitHubEnvBinding>,
+    stepEnvByName: Map<string, GitHubEnvBinding>,
+    seenByEnv: Map<string, GitHubEnvBinding>,
+    binding: GitHubEnvBinding,
+): void {
+    if (RESERVED_WORKFLOW_ENV_KEYS.has(binding.env)) {
+        throw new Error(
+            `publisher credential binding "${binding.env}" collides with a workflow-owned environment variable`,
+        );
+    }
+    const existing = seenByEnv.get(binding.env);
     if (existing) {
         if (existing.expr !== binding.expr) {
             throw new Error(
@@ -51,9 +73,18 @@ function addBinding(byEnv: Map<string, GitHubEnvBinding>, binding: GitHubEnvBind
                     `${existing.expr} vs ${binding.expr}`,
             );
         }
+        if (scope === "job" && stepEnvByName.has(binding.env)) {
+            stepEnvByName.delete(binding.env);
+            jobEnvByName.set(binding.env, binding);
+        }
         return;
     }
-    byEnv.set(binding.env, binding);
+    seenByEnv.set(binding.env, binding);
+    if (scope === "job") {
+        jobEnvByName.set(binding.env, binding);
+    } else {
+        stepEnvByName.set(binding.env, binding);
+    }
 }
 
 /**
@@ -65,8 +96,20 @@ export function aggregatePublisherCiRequirements(
     config: ReleaseConfig,
     publishers: readonly Publisher[] = [],
 ): AggregatedPublisherCiRequirements {
+    const configured = config.publish?.publishers ?? [];
+    if (configured.length > 0) {
+        const providedIds = new Set(publishers.map((p) => p.id));
+        const missing = configured.map((p) => p.id).filter((id) => !providedIds.has(id));
+        if (missing.length > 0) {
+            throw new Error(
+                `missing instantiated Publisher(s) for configured publish.publishers: ${missing.join(", ")}`,
+            );
+        }
+    }
+
     const jobEnvByName = new Map<string, GitHubEnvBinding>();
     const stepEnvByName = new Map<string, GitHubEnvBinding>();
+    const seenByEnv = new Map<string, GitHubEnvBinding>();
     const loginsByRegistry = new Map<string, GitHubRegistryLogin>();
     const secrets = new Set<string>();
     let hasStage = false;
@@ -97,7 +140,13 @@ export function aggregatePublisherCiRequirements(
                 env: binding.env,
                 expr: githubExprForSource(binding.source),
             };
-            addBinding(binding.scope === "job" ? jobEnvByName : stepEnvByName, mapped);
+            addBinding(
+                binding.scope === "job" ? "job" : "step",
+                jobEnvByName,
+                stepEnvByName,
+                seenByEnv,
+                mapped,
+            );
             collectSecretFromSource(binding.source, secrets);
         }
 
@@ -131,12 +180,12 @@ export function aggregatePublisherCiRequirements(
         }
     }
 
-    for (const entry of config.publish?.publishers ?? []) {
+    for (const entry of configured) {
         if (!entry.env) continue;
         for (const [envName, ref] of Object.entries(entry.env)) {
             const resolved = resolvePublisherEnvRef(envName, ref);
             const source: CiValueSource = { kind: resolved.source, name: resolved.sourceName };
-            addBinding(stepEnvByName, {
+            addBinding("step", jobEnvByName, stepEnvByName, seenByEnv, {
                 env: resolved.env,
                 expr: githubExprForSource(source),
             });

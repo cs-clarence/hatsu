@@ -230,7 +230,7 @@ describe("GitHubActionsWorkflow", () => {
             ],
         });
         publishConfig.publish!.enabled = true;
-        const withPublish = await generate(publishConfig);
+        const withPublish = await generate(publishConfig, [stubPublisher("npm")]);
         const publishCommits = withPublish.byPath[".github/workflows/commits.yaml"]!;
         expect(publishCommits).toContain('pr check --branch "$HEAD_REF"');
         expect(publishCommits).toContain("fetch-tags: true");
@@ -803,6 +803,64 @@ describe("GitHubActionsWorkflow", () => {
         });
         await expect(generate(makeConfig(), [a, b])).rejects.toThrow(
             /conflicting credential binding for env "SHARED_ACCT"/,
+        );
+
+        const jobScoped = stubPublisher("npm", {
+            env: [
+                {
+                    env: "NODE_AUTH_TOKEN",
+                    source: { kind: "secret", name: "NPM_TOKEN" },
+                    scope: "job",
+                },
+            ],
+        });
+        const stepConflict = stubPublisher("pages", {
+            env: [
+                {
+                    env: "NODE_AUTH_TOKEN",
+                    source: { kind: "secret", name: "OTHER_TOKEN" },
+                    scope: "step",
+                },
+            ],
+        });
+        await expect(generate(makeConfig(), [jobScoped, stepConflict])).rejects.toThrow(
+            /conflicting credential binding for env "NODE_AUTH_TOKEN"/,
+        );
+
+        const stepSame = stubPublisher("pages", {
+            env: [
+                {
+                    env: "NODE_AUTH_TOKEN",
+                    source: { kind: "secret", name: "NPM_TOKEN" },
+                    scope: "step",
+                },
+            ],
+        });
+        const deduped = await generate(makeConfig(), [jobScoped, stepSame]);
+        const dedupedParsed = parseYaml(deduped.byPath[".github/workflows/release.yaml"]!) as {
+            jobs: {
+                publish: {
+                    env?: Record<string, string>;
+                    steps: Array<{ name?: string; env?: Record<string, string> }>;
+                };
+            };
+        };
+        expect(dedupedParsed.jobs.publish.env?.NODE_AUTH_TOKEN).toBe("${{ secrets.NPM_TOKEN }}");
+        const dedupedPublish = dedupedParsed.jobs.publish.steps.find((s) => s.name === "Publish");
+        expect(dedupedPublish?.env?.NODE_AUTH_TOKEN).toBeUndefined();
+
+        const reservedCollision = stubPublisher("bad", {
+            env: [{ env: "GH_TOKEN", source: { kind: "secret", name: "MY_TOKEN" } }],
+        });
+        await expect(generate(makeConfig(), [reservedCollision])).rejects.toThrow(
+            /collides with a workflow-owned environment variable/,
+        );
+
+        const configWithPublishers = makeConfig({
+            publishers: [{ id: "pages", adapter: "cloudflare-pages" }],
+        });
+        await expect(new GitHubActionsWorkflow().generate(configWithPublishers)).rejects.toThrow(
+            /missing instantiated Publisher\(s\) for configured publish\.publishers: pages/,
         );
     });
 
