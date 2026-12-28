@@ -2,5 +2,9 @@
     {
         "version": "0.6.1",
         "reason": "publish.verify ran check and test before build after removing development export conditions (#51)"
+    },
+    {
+        "version": "0.10.0",
+        "reason": "first release adding @hatsu-js/publisher-cloudflare-pages; blocked by previousRelease check on 0.9.2 before package was seeded on npm"
     }
 ]
