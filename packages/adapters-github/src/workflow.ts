@@ -1324,7 +1324,11 @@ function commitsWorkflow(config: ReleaseConfig, pins: ActionPins): string | null
     const checkDependencies = Object.values(config.versioning.groups).some(
         (group) => group.role === "driver" && (group.dependsOn?.length ?? 0) > 0,
     );
-    if (!checkPrTitle && !checkCommits && !checkDependencies) return null;
+    const checkPublishers = Boolean(
+        config.publish?.enabled && (config.publish.publishers?.length ?? 0) > 0,
+    );
+    const checkReleasePr = checkDependencies || checkPublishers;
+    if (!checkPrTitle && !checkCommits && !checkReleasePr) return null;
 
     const node = config.ci?.node ?? "26";
     const titleStep = checkPrTitle
@@ -1344,15 +1348,16 @@ function commitsWorkflow(config: ReleaseConfig, pins: ActionPins): string | null
         run: node "$RUNNER_TEMP/hatsu.mjs" commit verify --range "$BASE_SHA..$HEAD_SHA"
 `
         : "";
-    const dependenciesStep = checkDependencies
-        ? `      - name: Verify release PR dependencies
+    const releasePrStep = checkReleasePr
+        ? `      - name: Verify release PR
         if: github.event_name == 'pull_request'
         env:
           HEAD_REF: ${gh("github.head_ref")}
+          GH_TOKEN: ${gh("github.token")}
         run: node "$RUNNER_TEMP/hatsu.mjs" pr check --branch "$HEAD_REF"
 `
         : "";
-    const fetchTags = checkDependencies
+    const fetchTags = checkReleasePr
         ? `          fetch-tags: true
 `
         : "";
@@ -1379,14 +1384,14 @@ jobs:
       - name: Check out the pull request
         uses: ${pins.checkout}
         with:
-          fetch-depth: ${checkCommits || checkDependencies ? 0 : 1}
+          fetch-depth: ${checkCommits || checkReleasePr ? 0 : 1}
 ${fetchTags}          persist-credentials: false
       - name: Install Node
         uses: ${pins.setupNode} # v4
         with:
           node-version: ${yaml(node)}
           package-manager-cache: false
-${hatsuStep()}${titleStep}${commitsStep}${dependenciesStep}`;
+${hatsuStep()}${titleStep}${commitsStep}${releasePrStep}`;
 }
 
 export interface GitHubActionsCiOptions {

@@ -165,9 +165,10 @@ export function buildProgram(): Command {
             await runPrSyncCommand(program);
         });
     pr.command("check")
-        .description("Verify release PR preconditions such as dependsOn lines")
+        .description("Verify release PR preconditions (dependsOn lines and publisher preflight)")
         .requiredOption("--branch <name>", "pull request head branch name")
         .option("--inspect", "also verify dependency lines are published on their registries")
+        .option("--no-publish", "skip read-only publisher preflight checks")
         .action(async (options) => {
             await runPrCheckCommand(program, options);
         });

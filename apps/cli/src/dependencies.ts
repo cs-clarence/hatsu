@@ -9,6 +9,7 @@ import type { ReleaseConfig } from "@hatsu-js/schema";
 import { OptimizedSystem } from "@omni-oss/system-interface";
 import type { Command } from "@commander-js/extra-typings";
 import { releaseInfo, tagName } from "./github.ts";
+import { publishPreflightProblems } from "./publish.ts";
 import { publishersFor } from "./publishers.ts";
 
 export interface ResolvedDependency {
@@ -20,6 +21,7 @@ export interface ResolvedDependency {
 export interface PrCheckOptions {
     readonly branch: string;
     readonly inspect?: boolean;
+    readonly publish?: boolean;
 }
 
 /**
@@ -170,7 +172,7 @@ export async function runPrCheckCommand(_program: Command, options: PrCheckOptio
         }
 
         const group = lock.config.versioning.groups[info.line];
-        if (!group || group.role !== "driver" || !group.dependsOn?.length) {
+        if (!group || group.role !== "driver") {
             console.log(
                 JSON.stringify({ branch: options.branch, release: info, problems: [] }, null, 4),
             );
@@ -178,25 +180,65 @@ export async function runPrCheckCommand(_program: Command, options: PrCheckOptio
         }
 
         const runner = new NodeCommandRunner();
-        const git = new Git(runner);
-        const system = await OptimizedSystem.create();
-        const manifests = new BuiltinManifestSync({ system });
-        const head = await git.head();
+        const problems: Problems = [];
+        let skipped: readonly string[] = [];
 
-        const gitCheck = await dependencyGitProblems(lock.config, info.line, head, git, manifests);
-        const problems: Problems = [...gitCheck.problems];
-        if (options.inspect && gitCheck.resolved.length > 0) {
-            problems.push(
-                ...(await dependencyPublishProblems(
-                    lock.config,
-                    info.line,
-                    gitCheck.resolved,
-                    runner,
-                )),
+        if (group.dependsOn?.length) {
+            const git = new Git(runner);
+            const system = await OptimizedSystem.create();
+            const manifests = new BuiltinManifestSync({ system });
+            const head = await git.head();
+
+            const gitCheck = await dependencyGitProblems(
+                lock.config,
+                info.line,
+                head,
+                git,
+                manifests,
             );
+            problems.push(...gitCheck.problems);
+            if (options.inspect && gitCheck.resolved.length > 0) {
+                problems.push(
+                    ...(await dependencyPublishProblems(
+                        lock.config,
+                        info.line,
+                        gitCheck.resolved,
+                        runner,
+                    )),
+                );
+            }
         }
 
-        console.log(JSON.stringify({ branch: options.branch, release: info, problems }, null, 4));
+        if (options.publish !== false && lock.config.publish?.enabled) {
+            const channel = channelOf(info.version, lock.config.channels);
+            if (!channel) {
+                problems.push(`${info.version} is not on a registered channel`);
+            } else {
+                const preflight = await publishPreflightProblems(
+                    lock.config,
+                    info.line,
+                    info.version,
+                    channel,
+                    runner,
+                    root,
+                );
+                problems.push(...preflight.problems);
+                skipped = preflight.skipped;
+            }
+        }
+
+        console.log(
+            JSON.stringify(
+                {
+                    branch: options.branch,
+                    release: info,
+                    problems,
+                    ...(skipped.length > 0 ? { skipped } : {}),
+                },
+                null,
+                4,
+            ),
+        );
         if (problems.length > 0) {
             for (const problem of problems) console.error(problem);
             process.exitCode = 1;
