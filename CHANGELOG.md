@@ -1,3 +1,8 @@
+## [v0.11.0] - 2026-12-28
+
+#### Features
+- (**cli**) verify publisher preflight on release PRs (#87) - (c9a0acc) - Clarence Delmacio Manuel
+
 ## [v0.10.0] - 2026-12-27
 
 #### Features
