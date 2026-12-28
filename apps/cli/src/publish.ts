@@ -261,10 +261,6 @@ export interface PublishPreflightResult {
     readonly skipped: readonly string[];
 }
 
-function isCloudflarePagesAdapter(adapter: string): boolean {
-    return adapter === "cloudflare-pages" || adapter === "builtin/cloudflare-pages";
-}
-
 function isNpmAdapter(adapter: string): boolean {
     return adapter === "npm" || adapter === "builtin/npm";
 }
@@ -293,15 +289,10 @@ export async function publishPreflightProblems(
     const skipped: string[] = [];
 
     for (const publisher of all) {
-        const entry = configuredById.get(publisher.id);
-        if (
-            entry &&
-            isCloudflarePagesAdapter(entry.adapter) &&
-            !(env.CLOUDFLARE_API_TOKEN && env.CLOUDFLARE_ACCOUNT_ID)
-        ) {
-            skipped.push(
-                `${publisher.id}: skipped (CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID not set)`,
-            );
+        const requiredEnv = publisher.ciRequirements?.().preflightEnv ?? [];
+        const missing = requiredEnv.filter((name) => !env[name]?.trim());
+        if (missing.length > 0) {
+            skipped.push(`${publisher.id}: skipped (${missing.join(" / ")} not set)`);
             continue;
         }
         checkable.push(publisher);

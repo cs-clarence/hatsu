@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { envIdentSchema, publisherEnvRefSchema } from "./credentials.ts";
 
 export const releaseKindSchema = z.enum(["major", "minor", "patch"]);
 export type ReleaseKind = z.infer<typeof releaseKindSchema>;
@@ -201,6 +202,7 @@ export const publisherSchema = z.strictObject({
     order: z.number().int().positive().optional(),
     groups: z.array(z.string().min(1)).min(1).optional(),
     build: z.array(z.string().min(1)).min(1).optional(),
+    env: z.record(envIdentSchema, publisherEnvRefSchema).optional(),
     options: z.record(z.string(), z.unknown()).optional(),
 });
 

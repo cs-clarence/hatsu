@@ -1,7 +1,47 @@
-import type { CommandResult, CommandRunner } from "@hatsu-js/plugin-api";
+import type {
+    CommandResult,
+    CommandRunner,
+    Publisher,
+    PublisherCapabilities,
+    PublisherCiRequirements,
+} from "@hatsu-js/plugin-api";
 import { configSchema, type ReleaseConfig } from "@hatsu-js/schema";
 import { describe, expect, it } from "vitest";
 import { planGitHubEnvironments, setupGitHubEnvironments } from "./environments.ts";
+
+function stubPublisher(
+    id: string,
+    reqs: PublisherCiRequirements = {},
+    capabilities: Partial<PublisherCapabilities> = {},
+): Publisher {
+    return {
+        id,
+        capabilities: {
+            build: false,
+            stage: false,
+            attest: false,
+            smoke: false,
+            inspect: false,
+            postVerify: false,
+            init: false,
+            ...capabilities,
+        },
+        ciRequirements: () => reqs,
+        snapshot: async () => ({}),
+        publish: async () => [],
+        inspect: async () => ({ complete: true, problems: [] }),
+    };
+}
+
+const npmStub = stubPublisher("npm", {
+    env: [
+        {
+            env: "NODE_AUTH_TOKEN",
+            source: { kind: "secret", name: "NPM_TOKEN" },
+            scope: "job",
+        },
+    ],
+});
 
 class FakeRunner implements CommandRunner {
     readonly calls: string[][] = [];
@@ -68,8 +108,8 @@ function makeConfig(): ReleaseConfig {
 }
 
 describe("planGitHubEnvironments", () => {
-    it("derives the three environments, branch/tag policies, and npm secret", () => {
-        const plans = planGitHubEnvironments(makeConfig());
+    it("derives the three environments, branch/tag policies, and publisher secrets", () => {
+        const plans = planGitHubEnvironments(makeConfig(), { publishers: [npmStub] });
         expect(plans).toEqual([
             {
                 role: "releasePr",
@@ -110,7 +150,7 @@ describe("planGitHubEnvironments", () => {
             versionScheme: "snapshot",
         });
 
-        const plans = planGitHubEnvironments(config);
+        const plans = planGitHubEnvironments(config, { publishers: [npmStub] });
         expect(plans.find((plan) => plan.name === "release-nightly")).toEqual({
             role: "publish",
             name: "release-nightly",
@@ -130,7 +170,9 @@ describe("planGitHubEnvironments", () => {
                 publishByChannel: { nightly: "release" },
             },
         };
-        expect(() => planGitHubEnvironments(config)).toThrow(/collides with a standard/);
+        expect(() => planGitHubEnvironments(config, { publishers: [npmStub] })).toThrow(
+            /collides with a standard/,
+        );
     });
 });
 
@@ -140,6 +182,7 @@ describe("setupGitHubEnvironments", () => {
         const outcomes = await setupGitHubEnvironments(makeConfig(), runner, {
             dryRun: true,
             reviewers: ["octocat"],
+            publishers: [npmStub],
         });
 
         expect(runner.calls).toHaveLength(0);
@@ -180,6 +223,7 @@ describe("setupGitHubEnvironments", () => {
 
         const outcomes = await setupGitHubEnvironments(makeConfig(), runner, {
             reviewers: ["octocat"],
+            publishers: [npmStub],
         });
 
         expect(outcomes.map((o) => ({ name: o.name, status: o.status }))).toEqual([
@@ -200,13 +244,8 @@ describe("setupGitHubEnvironments", () => {
         expect(outcomes[2]?.missingSecrets[0]?.name).toBe("NPM_TOKEN");
     });
 
-    it("adds Cloudflare Pages secrets to publish environments when cloudflare-pages is configured", () => {
+    it("adds publisher stepEnv secrets to publish environments including scheduled channels", () => {
         const config = makeConfig();
-        config.publish!.publishers!.push({
-            id: "pages",
-            adapter: "cloudflare-pages",
-            options: { projects: [{ name: "my-docs", dir: "apps/docs/dist" }] },
-        });
         config.channels.unshift({
             name: "nightly",
             rank: 1,
@@ -217,15 +256,92 @@ describe("setupGitHubEnvironments", () => {
             versionScheme: "snapshot",
         });
 
-        const plans = planGitHubEnvironments(config);
+        const pagesStub = stubPublisher("pages", {
+            env: [
+                {
+                    env: "CLOUDFLARE_API_TOKEN",
+                    source: { kind: "secret", name: "CLOUDFLARE_API_TOKEN" },
+                    scope: "step",
+                },
+                {
+                    env: "CLOUDFLARE_ACCOUNT_ID",
+                    source: { kind: "secret", name: "CLOUDFLARE_ACCOUNT_ID" },
+                    scope: "step",
+                },
+            ],
+        });
+        const plans = planGitHubEnvironments(config, { publishers: [npmStub, pagesStub] });
         const publishPlans = plans.filter((p) => p.role === "publish");
         expect(publishPlans).toHaveLength(2);
         for (const plan of publishPlans) {
             expect(plan.expectedSecrets).toEqual([
-                "NPM_TOKEN",
-                "CLOUDFLARE_API_TOKEN",
                 "CLOUDFLARE_ACCOUNT_ID",
+                "CLOUDFLARE_API_TOKEN",
+                "NPM_TOKEN",
             ]);
         }
+    });
+
+    it("tracks only secret-backed credentials and excludes vars and GITHUB_TOKEN", () => {
+        const config = makeConfig();
+        config.publish!.publishers = [
+            {
+                id: "custom",
+                adapter: "custom",
+                env: {
+                    CUSTOM_SECRET_ENV: { secret: "MY_CUSTOM_SECRET" },
+                    CUSTOM_VAR_ENV: { var: "MY_CUSTOM_VAR" },
+                },
+            },
+        ];
+
+        const customNpm = stubPublisher("npm", {
+            env: [
+                {
+                    env: "NODE_AUTH_TOKEN",
+                    source: { kind: "secret", name: "ORG_NPM_TOKEN" },
+                    scope: "job",
+                },
+            ],
+        });
+        const customPages = stubPublisher("pages", {
+            env: [
+                {
+                    env: "MY_CF_TOKEN",
+                    source: { kind: "secret", name: "DOCS_CF_TOKEN" },
+                    scope: "step",
+                },
+                {
+                    env: "DOCS_CF_ACCOUNT_ID",
+                    source: { kind: "var", name: "DOCS_CF_ACCOUNT_ID" },
+                    scope: "step",
+                },
+            ],
+        });
+        const customOci = stubPublisher("images", {
+            registryLogins: [
+                {
+                    registry: "docker.io",
+                    username: { kind: "var", name: "DOCKERHUB_USER" },
+                    password: { kind: "secret", name: "DOCKERHUB_TOKEN" },
+                },
+            ],
+        });
+
+        const publishPlan = planGitHubEnvironments(config, {
+            publishers: [customNpm, customPages, customOci, stubPublisher("custom")],
+        }).find((p) => p.role === "publish");
+        expect(publishPlan?.expectedSecrets).toEqual([
+            "DOCKERHUB_TOKEN",
+            "DOCS_CF_TOKEN",
+            "MY_CUSTOM_SECRET",
+            "ORG_NPM_TOKEN",
+        ]);
+    });
+
+    it("rejects omitted publisher instances when config.publish.publishers is configured", () => {
+        expect(() => planGitHubEnvironments(makeConfig())).toThrow(
+            /missing instantiated Publisher\(s\) for configured publish\.publishers: npm/,
+        );
     });
 });

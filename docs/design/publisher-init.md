@@ -37,7 +37,7 @@ Constraints:
 
 ### 1. Port contract (`packages/plugin-api/src/index.ts`)
 
-Extend `PublisherCapabilities` with an optional `init` flag (defaults to `false` when omitted so existing adapters remain compatible):
+Extend `PublisherCapabilities` with `init`:
 
 ```ts
 export interface PublisherCapabilities {
@@ -47,7 +47,7 @@ export interface PublisherCapabilities {
     readonly smoke: boolean;
     readonly inspect: boolean;
     readonly postVerify: boolean;
-    readonly init?: boolean;
+    readonly init: boolean;
 }
 ```
 

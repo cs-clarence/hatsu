@@ -2,20 +2,25 @@ import { createHash } from "node:crypto";
 import { cp, lstat, mkdir, readdir, readFile, realpath, rm } from "node:fs/promises";
 import path from "node:path";
 import { compareSemver, publishTargets } from "@hatsu-js/core";
-import type {
-    ArtifactRef,
-    ArtifactResource,
-    Completeness,
-    PublishContext,
-    PublishPlanEntry,
-    PublishResult,
-    Publisher,
-    PublisherCapabilities,
-    PublisherInitContext,
-    PublisherInitResourceOutcome,
-    PublisherInitResult,
-    TargetState,
-    ValidationResult,
+import {
+    parseCredentialRef,
+    type ArtifactRef,
+    type ArtifactResource,
+    type Completeness,
+    type CredentialRef,
+    type PublishContext,
+    type PublishPlanEntry,
+    type PublishResult,
+    type Publisher,
+    type PublisherCapabilities,
+    type PublisherCiRequirements,
+    type PublisherEnvRef,
+    type PublisherInitContext,
+    type PublisherInitResourceOutcome,
+    type PublisherInitResult,
+    type ResolvedCredential,
+    type TargetState,
+    type ValidationResult,
 } from "@hatsu-js/plugin-api";
 import { blake3 } from "@noble/hashes/blake3.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
@@ -35,9 +40,36 @@ export interface CloudflarePagesProject {
     readonly branchMap?: Readonly<Record<string, string>>;
 }
 
+export type CloudflarePagesCredentialRef = CredentialRef;
+
+export interface CloudflarePagesCredentialsOptions {
+    /**
+     * Cloudflare API token binding. Defaults to `{ secret: "CLOUDFLARE_API_TOKEN" }`.
+     * - `"NAME"` or `{ secret: "NAME" }`: reads `process.env.NAME` and maps from `${{ secrets.NAME }}`.
+     * - `{ secret: "SECRET_NAME", env: "ENV_NAME" }`: reads `process.env.ENV_NAME` and maps from `${{ secrets.SECRET_NAME }}`.
+     * - `{ env: "NAME" }` or `{ var: "NAME" }`: reads `process.env.NAME` and maps from `${{ vars.NAME }}`.
+     * - `{ var: "VAR_NAME", env: "ENV_NAME" }`: reads `process.env.ENV_NAME` and maps from `${{ vars.VAR_NAME }}`.
+     */
+    readonly apiToken?: CloudflarePagesCredentialRef;
+    /**
+     * Cloudflare account ID binding. Defaults to `{ secret: "CLOUDFLARE_ACCOUNT_ID" }`.
+     * Supports the same secret/var/env forms as `apiToken`.
+     */
+    readonly accountId?: CloudflarePagesCredentialRef;
+}
+
+export type ResolvedCloudflarePagesCredential = ResolvedCredential;
+
+export interface ResolvedCloudflarePagesCredentials {
+    readonly apiToken: ResolvedCloudflarePagesCredential;
+    readonly accountId: ResolvedCloudflarePagesCredential;
+}
+
 export interface CloudflarePagesPublisherOptions {
     /** One or more Cloudflare Pages projects managed by this publisher. */
     readonly projects: readonly CloudflarePagesProject[];
+    /** Custom env/secret/var bindings for Cloudflare credentials. */
+    readonly credentials?: CloudflarePagesCredentialsOptions;
     /** Poll the created deployment until Cloudflare reports deploy success. Defaults to true. */
     readonly postVerify?: boolean;
     /** Optional HTTP GET/HEAD check on the deployed URL during inspect/postVerify. Defaults to false. */
@@ -66,8 +98,54 @@ const DEFAULT_POLL_INTERVAL_MS = 2_000;
 
 const CONTROL_FILES = new Set(["_headers", "_redirects", "_routes.json"]);
 
-const OPTION_KEYS = new Set(["projects", "postVerify", "verifyUrl", "maxSnapshotPages"]);
+const OPTION_KEYS = new Set([
+    "projects",
+    "credentials",
+    "postVerify",
+    "verifyUrl",
+    "maxSnapshotPages",
+]);
 const PROJECT_KEYS = new Set(["name", "dir", "branchMap"]);
+const CREDENTIAL_FIELDS = new Set(["apiToken", "accountId"]);
+
+export const DEFAULT_CLOUDFLARE_API_TOKEN_ENV = "CLOUDFLARE_API_TOKEN";
+export const DEFAULT_CLOUDFLARE_ACCOUNT_ID_ENV = "CLOUDFLARE_ACCOUNT_ID";
+
+const DEFAULT_API_TOKEN: ResolvedCredential = {
+    env: DEFAULT_CLOUDFLARE_API_TOKEN_ENV,
+    source: "secret",
+    sourceName: DEFAULT_CLOUDFLARE_API_TOKEN_ENV,
+};
+const DEFAULT_ACCOUNT_ID: ResolvedCredential = {
+    env: DEFAULT_CLOUDFLARE_ACCOUNT_ID_ENV,
+    source: "secret",
+    sourceName: DEFAULT_CLOUDFLARE_ACCOUNT_ID_ENV,
+};
+
+/** Resolve runtime env var names and CI secret/var sources for a Cloudflare Pages publisher. */
+export function resolveCloudflarePagesCredentials(
+    options?: Pick<CloudflarePagesPublisherOptions, "credentials"> | Record<string, unknown>,
+): ResolvedCloudflarePagesCredentials {
+    const raw = (options as { credentials?: unknown } | undefined)?.credentials;
+    const creds =
+        typeof raw === "object" && raw !== null && !Array.isArray(raw)
+            ? (raw as Record<string, unknown>)
+            : {};
+    const problems: string[] = [];
+    const apiToken = parseCredentialRef(
+        creds.apiToken,
+        "credentials.apiToken",
+        DEFAULT_API_TOKEN,
+        problems,
+    ).resolved;
+    const accountId = parseCredentialRef(
+        creds.accountId,
+        "credentials.accountId",
+        DEFAULT_ACCOUNT_ID,
+        problems,
+    ).resolved;
+    return { apiToken, accountId };
+}
 
 const MIME_TYPES: Readonly<Record<string, string>> = {
     ".avif": "image/avif",
@@ -184,6 +262,45 @@ export function validateCloudflarePagesOptions(
         }
     }
 
+    let parsedCredentials: CloudflarePagesCredentialsOptions | undefined;
+    if (obj.credentials !== undefined) {
+        if (
+            typeof obj.credentials !== "object" ||
+            obj.credentials === null ||
+            Array.isArray(obj.credentials)
+        ) {
+            problems.push("credentials must be an object");
+        } else {
+            const credsObj = obj.credentials as Record<string, unknown>;
+            for (const key of Object.keys(credsObj)) {
+                if (!CREDENTIAL_FIELDS.has(key)) {
+                    problems.push(`unknown option "${key}" in credentials`);
+                }
+            }
+            const apiToken = parseCredentialRef(
+                credsObj.apiToken,
+                "credentials.apiToken",
+                DEFAULT_API_TOKEN,
+                problems,
+            );
+            const accountId = parseCredentialRef(
+                credsObj.accountId,
+                "credentials.accountId",
+                DEFAULT_ACCOUNT_ID,
+                problems,
+            );
+            if (apiToken.resolved.env === accountId.resolved.env) {
+                problems.push(
+                    `credentials.apiToken and credentials.accountId cannot use the same env var "${apiToken.resolved.env}"`,
+                );
+            }
+            parsedCredentials = {
+                ...(apiToken.ref !== undefined ? { apiToken: apiToken.ref } : {}),
+                ...(accountId.ref !== undefined ? { accountId: accountId.ref } : {}),
+            };
+        }
+    }
+
     if (obj.postVerify !== undefined && typeof obj.postVerify !== "boolean") {
         problems.push("postVerify must be a boolean");
     }
@@ -205,6 +322,7 @@ export function validateCloudflarePagesOptions(
         problems: [],
         value: {
             projects: parsedProjects,
+            ...(parsedCredentials ? { credentials: parsedCredentials } : {}),
             ...(typeof obj.postVerify === "boolean" ? { postVerify: obj.postVerify } : {}),
             ...(typeof obj.verifyUrl === "boolean" ? { verifyUrl: obj.verifyUrl } : {}),
             ...(typeof obj.maxSnapshotPages === "number"
@@ -230,6 +348,7 @@ export function cloudflarePagesPublisher(spec: {
     readonly order?: number;
     readonly groups?: string[];
     readonly build?: string[];
+    readonly env?: Readonly<Record<string, PublisherEnvRef>>;
     readonly options: CloudflarePagesPublisherOptions;
 }) {
     return {
@@ -238,6 +357,7 @@ export function cloudflarePagesPublisher(spec: {
         ...(spec.order !== undefined ? { order: spec.order } : {}),
         ...(spec.groups !== undefined ? { groups: spec.groups } : {}),
         ...(spec.build !== undefined ? { build: spec.build } : {}),
+        ...(spec.env !== undefined ? { env: spec.env } : {}),
         options: spec.options as unknown as Record<string, unknown>,
     };
 }
@@ -520,14 +640,37 @@ export class CloudflarePagesPublisher implements Publisher {
         };
     }
 
+    ciRequirements(): PublisherCiRequirements {
+        const resolved = resolveCloudflarePagesCredentials(this.options);
+        return {
+            env: [
+                {
+                    env: resolved.apiToken.env,
+                    source: { kind: resolved.apiToken.source, name: resolved.apiToken.sourceName },
+                    scope: "step",
+                },
+                {
+                    env: resolved.accountId.env,
+                    source: {
+                        kind: resolved.accountId.source,
+                        name: resolved.accountId.sourceName,
+                    },
+                    scope: "step",
+                },
+            ],
+            preflightEnv: [resolved.apiToken.env, resolved.accountId.env],
+        };
+    }
+
     private credentials(): { readonly apiToken: string; readonly accountId: string } {
-        const apiToken = this.env.CLOUDFLARE_API_TOKEN?.trim() ?? "";
-        const accountId = this.env.CLOUDFLARE_ACCOUNT_ID?.trim() ?? "";
+        const resolved = resolveCloudflarePagesCredentials(this.options);
+        const apiToken = this.env[resolved.apiToken.env]?.trim() ?? "";
+        const accountId = this.env[resolved.accountId.env]?.trim() ?? "";
         if (!apiToken) {
-            throw new Error("CLOUDFLARE_API_TOKEN environment variable is required");
+            throw new Error(`${resolved.apiToken.env} environment variable is required`);
         }
         if (!accountId) {
-            throw new Error("CLOUDFLARE_ACCOUNT_ID environment variable is required");
+            throw new Error(`${resolved.accountId.env} environment variable is required`);
         }
         return { apiToken, accountId };
     }

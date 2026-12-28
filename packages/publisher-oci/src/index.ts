@@ -1,18 +1,23 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import type {
-    ArtifactRef,
-    CommandRunner,
-    Completeness,
-    PublishContext,
-    PublishPlanEntry,
-    PublishResult,
-    Publisher,
-    PublisherCapabilities,
-    StagedRef,
-    TargetState,
-    ValidationResult,
+import {
+    parseCredentialRef,
+    type ArtifactRef,
+    type CiValueSource,
+    type CommandRunner,
+    type Completeness,
+    type CredentialRef,
+    type PublishContext,
+    type PublishPlanEntry,
+    type PublishResult,
+    type Publisher,
+    type PublisherCapabilities,
+    type PublisherCiRequirements,
+    type PublisherEnvRef,
+    type StagedRef,
+    type TargetState,
+    type ValidationResult,
 } from "@hatsu-js/plugin-api";
 
 export interface OciImage {
@@ -24,9 +29,17 @@ export interface OciImage {
     readonly buildArgs?: readonly string[];
 }
 
+export interface OciCredentialsOptions {
+    /** Registry login username. Defaults to `${{ github.actor }}`. */
+    readonly username?: CredentialRef;
+    /** Registry login password/token. Defaults to `${{ secrets.GITHUB_TOKEN }}`. */
+    readonly password?: CredentialRef;
+}
+
 export interface OciPublisherOptions {
     readonly registry: string;
     readonly images: readonly OciImage[];
+    readonly credentials?: OciCredentialsOptions;
     readonly versionLabel?: string;
     readonly revisionLabel?: string;
     readonly stagingTag?: string;
@@ -36,11 +49,13 @@ export interface OciPublisherOptions {
 const OCI_OPTION_KEYS = new Set([
     "registry",
     "images",
+    "credentials",
     "versionLabel",
     "revisionLabel",
     "stagingTag",
     "attest",
 ]);
+const OCI_CREDENTIAL_KEYS = new Set(["username", "password"]);
 const OCI_IMAGE_KEYS = new Set([
     "name",
     "dockerfile",
@@ -125,6 +140,35 @@ export function validateOciOptions(raw: unknown): ValidationResult<OciPublisherO
         }
     }
 
+    let parsedCredentials: OciCredentialsOptions | undefined;
+    if (raw.credentials !== undefined) {
+        if (!isRecord(raw.credentials)) {
+            problems.push("credentials must be an object");
+        } else {
+            for (const key of Object.keys(raw.credentials)) {
+                if (!OCI_CREDENTIAL_KEYS.has(key)) {
+                    problems.push(`unknown option "${key}" in credentials`);
+                }
+            }
+            const username = parseCredentialRef(
+                raw.credentials.username,
+                "credentials.username",
+                { env: "OCI_USERNAME", source: "var", sourceName: "OCI_USERNAME" },
+                problems,
+            );
+            const password = parseCredentialRef(
+                raw.credentials.password,
+                "credentials.password",
+                { env: "GITHUB_TOKEN", source: "secret", sourceName: "GITHUB_TOKEN" },
+                problems,
+            );
+            parsedCredentials = {
+                ...(username.ref !== undefined ? { username: username.ref } : {}),
+                ...(password.ref !== undefined ? { password: password.ref } : {}),
+            };
+        }
+    }
+
     if (raw.versionLabel !== undefined && typeof raw.versionLabel !== "string") {
         problems.push("versionLabel must be a string");
     }
@@ -145,6 +189,7 @@ export function validateOciOptions(raw: unknown): ValidationResult<OciPublisherO
         value: {
             registry: raw.registry as string,
             images,
+            ...(parsedCredentials ? { credentials: parsedCredentials } : {}),
             ...(typeof raw.versionLabel === "string" ? { versionLabel: raw.versionLabel } : {}),
             ...(typeof raw.revisionLabel === "string" ? { revisionLabel: raw.revisionLabel } : {}),
             ...(typeof raw.stagingTag === "string" ? { stagingTag: raw.stagingTag } : {}),
@@ -165,14 +210,18 @@ export function parseOciOptions(raw: Record<string, unknown>): OciPublisherOptio
 export function ociPublisher(spec: {
     readonly id: string;
     readonly order?: number;
+    readonly groups?: string[];
     readonly build?: string[];
+    readonly env?: Readonly<Record<string, PublisherEnvRef>>;
     readonly options: OciPublisherOptions;
 }) {
     return {
         id: spec.id,
         adapter: "oci" as const,
         ...(spec.order !== undefined ? { order: spec.order } : {}),
+        ...(spec.groups !== undefined ? { groups: spec.groups } : {}),
         ...(spec.build !== undefined ? { build: spec.build } : {}),
+        ...(spec.env !== undefined ? { env: spec.env } : {}),
         options: spec.options as unknown as Record<string, unknown>,
     };
 }
@@ -238,6 +287,39 @@ export class OciPublisher implements Publisher {
             smoke: true,
             inspect: true,
             postVerify: true,
+            init: false,
+        };
+    }
+
+    ciRequirements(): PublisherCiRequirements {
+        const registry =
+            this.options.registry.length > 0 ? this.options.registry.split("/")[0]! : "ghcr.io";
+        const problems: string[] = [];
+
+        let username: CiValueSource = { kind: "ci-actor" };
+        if (this.options.credentials?.username !== undefined) {
+            const resolved = parseCredentialRef(
+                this.options.credentials.username,
+                "credentials.username",
+                { env: "OCI_USERNAME", source: "var", sourceName: "OCI_USERNAME" },
+                problems,
+            ).resolved;
+            username = { kind: resolved.source, name: resolved.sourceName };
+        }
+
+        let password: CiValueSource = { kind: "ci-token" };
+        if (this.options.credentials?.password !== undefined) {
+            const resolved = parseCredentialRef(
+                this.options.credentials.password,
+                "credentials.password",
+                { env: "OCI_PASSWORD", source: "secret", sourceName: "OCI_PASSWORD" },
+                problems,
+            ).resolved;
+            password = { kind: resolved.source, name: resolved.sourceName };
+        }
+
+        return {
+            registryLogins: [{ registry, username, password }],
         };
     }
 

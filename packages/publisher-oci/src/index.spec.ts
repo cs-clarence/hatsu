@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import type { CommandResult, CommandRunner, PublishContext } from "@hatsu-js/plugin-api";
 import { afterEach, describe, expect, it } from "vitest";
-import { OciPublisher, parseOciOptions } from "./index.ts";
+import { OciPublisher, parseOciOptions, validateOciOptions } from "./index.ts";
 
 class FakeRunner implements CommandRunner {
     readonly calls: string[][] = [];
@@ -355,5 +355,63 @@ describe("OciPublisher", () => {
         await expect(
             publisher.postVerify(context(), [{ target: "latest", action: "create" }]),
         ).resolves.toBeUndefined();
+    });
+
+    it("validates custom OCI credentials options", () => {
+        expect(
+            validateOciOptions({
+                registry: "docker.io/acme",
+                images: [{ name: "app", dockerfile: "Dockerfile", context: "." }],
+                credentials: {
+                    username: { var: "DOCKERHUB_USER" },
+                    password: { secret: "DOCKERHUB_TOKEN" },
+                },
+            }).ok,
+        ).toBe(true);
+        expect(
+            validateOciOptions({
+                registry: "docker.io/acme",
+                images: [{ name: "app", dockerfile: "Dockerfile", context: "." }],
+                credentials: { username: "bad-ident" },
+            }).problems,
+        ).toContain(
+            "credentials.username must be a valid identifier (letters, digits, underscores)",
+        );
+    });
+
+    it("exposes CI-agnostic registry login requirements via ciRequirements()", () => {
+        const runner = new FakeRunner(() => ok());
+        const defaultPub = new OciPublisher("images", options, runner);
+        expect(defaultPub.ciRequirements()).toEqual({
+            registryLogins: [
+                {
+                    registry: "ghcr.io",
+                    username: { kind: "ci-actor" },
+                    password: { kind: "ci-token" },
+                },
+            ],
+        });
+
+        const customPub = new OciPublisher(
+            "images",
+            {
+                registry: "docker.io/acme",
+                images: [{ name: "app", dockerfile: "Dockerfile", context: "." }],
+                credentials: {
+                    username: { var: "DOCKERHUB_USER" },
+                    password: { secret: "DOCKERHUB_TOKEN" },
+                },
+            },
+            runner,
+        );
+        expect(customPub.ciRequirements()).toEqual({
+            registryLogins: [
+                {
+                    registry: "docker.io",
+                    username: { kind: "var", name: "DOCKERHUB_USER" },
+                    password: { kind: "secret", name: "DOCKERHUB_TOKEN" },
+                },
+            ],
+        });
     });
 });

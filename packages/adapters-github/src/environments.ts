@@ -1,5 +1,6 @@
-import type { CommandRunner } from "@hatsu-js/plugin-api";
+import type { CommandRunner, Publisher } from "@hatsu-js/plugin-api";
 import type { ReleaseConfig } from "@hatsu-js/schema";
+import { aggregatePublisherCiRequirements } from "./publisher-credentials.ts";
 
 export interface DeploymentPolicySpec {
     readonly name: string;
@@ -35,10 +36,15 @@ export interface EnvironmentOutcome {
     readonly missingSecrets: readonly MissingSecret[];
 }
 
+export interface PlanEnvironmentsOptions {
+    readonly publishers?: readonly Publisher[];
+}
+
 export interface SetupEnvironmentsOptions {
     readonly dryRun?: boolean;
     readonly reviewers?: readonly string[];
     readonly preventSelfReview?: boolean;
+    readonly publishers?: readonly Publisher[];
 }
 
 interface ReviewerIdentity {
@@ -58,37 +64,21 @@ function tagPatternFromTemplate(template: string): string {
         .replace(/\*+/g, "*");
 }
 
-function hasNpmPublisher(config: ReleaseConfig): boolean {
-    return (config.publish?.publishers ?? []).some(
-        (publisher) => publisher.adapter === "npm" || publisher.adapter === "builtin/npm",
-    );
-}
-
-function hasCloudflarePagesPublisher(config: ReleaseConfig): boolean {
-    return (config.publish?.publishers ?? []).some(
-        (publisher) =>
-            publisher.adapter === "cloudflare-pages" ||
-            publisher.adapter === "builtin/cloudflare-pages",
-    );
-}
-
-function publishExpectedSecrets(config: ReleaseConfig): string[] {
-    const secrets: string[] = [];
-    if (hasNpmPublisher(config)) secrets.push("NPM_TOKEN");
-    if (hasCloudflarePagesPublisher(config)) {
-        secrets.push("CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID");
-    }
-    return secrets;
-}
-
 /** Derive the three GitHub Actions environments and their branch/tag policies from the lock. */
-export function planGitHubEnvironments(config: ReleaseConfig): EnvironmentPlan[] {
+export function planGitHubEnvironments(
+    config: ReleaseConfig,
+    options: PlanEnvironmentsOptions = {},
+): EnvironmentPlan[] {
     const baseBranch = config.repository.baseBranch;
     const names = {
         releasePr: config.ci?.environments?.releasePr ?? "release-pr",
         tag: config.ci?.environments?.tag ?? "release-tag",
         publish: config.ci?.environments?.publish ?? "release",
     };
+    const expectedSecrets = aggregatePublisherCiRequirements(
+        config,
+        options.publishers,
+    ).expectedSecrets;
 
     const tagPatterns = new Set<string>();
     for (const group of Object.values(config.versioning.groups)) {
@@ -121,7 +111,7 @@ export function planGitHubEnvironments(config: ReleaseConfig): EnvironmentPlan[]
             policies: [...tagPatterns].sort().map((name) => ({ name, type: "tag" as const })),
             requiresApproval: true,
             preventSelfReview: true,
-            expectedSecrets: publishExpectedSecrets(config),
+            expectedSecrets,
         },
     ];
 
@@ -144,7 +134,7 @@ export function planGitHubEnvironments(config: ReleaseConfig): EnvironmentPlan[]
             policies: [{ name: baseBranch, type: "branch" }],
             requiresApproval: false,
             preventSelfReview: false,
-            expectedSecrets: publishExpectedSecrets(config),
+            expectedSecrets,
         });
     }
 
@@ -250,7 +240,7 @@ export async function setupGitHubEnvironments(
     runner: CommandRunner,
     options: SetupEnvironmentsOptions = {},
 ): Promise<EnvironmentOutcome[]> {
-    const plans = planGitHubEnvironments(config);
+    const plans = planGitHubEnvironments(config, { publishers: options.publishers });
     const repo = `${config.repository.owner}/${config.repository.name}`;
 
     if (options.dryRun) {

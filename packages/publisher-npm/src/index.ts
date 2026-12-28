@@ -1,20 +1,24 @@
 import { access, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import type {
-    ArtifactRef,
-    CommandRunner,
-    Completeness,
-    PublishContext,
-    PublishPlanEntry,
-    PublishResult,
-    Publisher,
-    PublisherCapabilities,
-    PublisherInitContext,
-    PublisherInitResourceOutcome,
-    PublisherInitResult,
-    TargetState,
-    ValidationResult,
+import {
+    parseCredentialRef,
+    type ArtifactRef,
+    type CommandRunner,
+    type Completeness,
+    type CredentialRef,
+    type PublishContext,
+    type PublishPlanEntry,
+    type PublishResult,
+    type Publisher,
+    type PublisherCapabilities,
+    type PublisherCiRequirements,
+    type PublisherEnvRef,
+    type PublisherInitContext,
+    type PublisherInitResourceOutcome,
+    type PublisherInitResult,
+    type TargetState,
+    type ValidationResult,
 } from "@hatsu-js/plugin-api";
 
 export interface NpmPackage {
@@ -22,8 +26,19 @@ export interface NpmPackage {
     readonly dir?: string;
 }
 
+export interface NpmCredentialsOptions {
+    /**
+     * npm auth token binding. Defaults to `{ secret: "NPM_TOKEN", env: "NODE_AUTH_TOKEN" }`.
+     * - `"NAME"` or `{ secret: "NAME" }`: maps `${{ secrets.NAME }}` to `NODE_AUTH_TOKEN`.
+     * - `{ secret: "NAME", env: "CUSTOM_ENV" }`: maps `${{ secrets.NAME }}` to `CUSTOM_ENV`.
+     * - `{ var: "NAME", env?: "CUSTOM_ENV" }` or `{ env: "NAME" }`: maps `${{ vars.NAME }}`.
+     */
+    readonly token?: CredentialRef;
+}
+
 export interface NpmPublisherOptions {
     readonly packages: readonly NpmPackage[];
+    readonly credentials?: NpmCredentialsOptions;
     readonly provenance?: boolean;
     readonly fallbackTag?: string;
     readonly registry?: string;
@@ -32,11 +47,13 @@ export interface NpmPublisherOptions {
 
 const NPM_OPTION_KEYS = new Set([
     "packages",
+    "credentials",
     "provenance",
     "fallbackTag",
     "registry",
     "postVerify",
 ]);
+const NPM_CREDENTIAL_KEYS = new Set(["token"]);
 
 /** Validate npm publisher `options` and return a standard `ValidationResult`. */
 export function validateNpmOptions(raw: unknown): ValidationResult<NpmPublisherOptions> {
@@ -83,6 +100,32 @@ export function validateNpmOptions(raw: unknown): ValidationResult<NpmPublisherO
         }
     }
 
+    let parsedCredentials: NpmCredentialsOptions | undefined;
+    if (obj.credentials !== undefined) {
+        if (
+            typeof obj.credentials !== "object" ||
+            obj.credentials === null ||
+            Array.isArray(obj.credentials)
+        ) {
+            problems.push("credentials must be an object");
+        } else {
+            const credsObj = obj.credentials as Record<string, unknown>;
+            for (const key of Object.keys(credsObj)) {
+                if (!NPM_CREDENTIAL_KEYS.has(key)) {
+                    problems.push(`unknown option "${key}" in credentials`);
+                }
+            }
+            const token = parseCredentialRef(
+                credsObj.token,
+                "credentials.token",
+                { env: "NODE_AUTH_TOKEN", source: "secret", sourceName: "NPM_TOKEN" },
+                problems,
+                { fixedDefaultEnv: "NODE_AUTH_TOKEN" },
+            );
+            parsedCredentials = token.ref !== undefined ? { token: token.ref } : {};
+        }
+    }
+
     if (obj.provenance !== undefined && typeof obj.provenance !== "boolean") {
         problems.push("provenance must be a boolean");
     }
@@ -102,6 +145,7 @@ export function validateNpmOptions(raw: unknown): ValidationResult<NpmPublisherO
         problems: [],
         value: {
             packages: parsed,
+            ...(parsedCredentials ? { credentials: parsedCredentials } : {}),
             ...(typeof obj.provenance === "boolean" ? { provenance: obj.provenance } : {}),
             ...(typeof obj.fallbackTag === "string" ? { fallbackTag: obj.fallbackTag } : {}),
             ...(typeof obj.registry === "string" ? { registry: obj.registry } : {}),
@@ -122,14 +166,18 @@ export function parseNpmOptions(raw: Record<string, unknown>): NpmPublisherOptio
 export function npmPublisher(spec: {
     readonly id: string;
     readonly order?: number;
+    readonly groups?: string[];
     readonly build?: string[];
+    readonly env?: Readonly<Record<string, PublisherEnvRef>>;
     readonly options: NpmPublisherOptions;
 }) {
     return {
         id: spec.id,
         adapter: "npm" as const,
         ...(spec.order !== undefined ? { order: spec.order } : {}),
+        ...(spec.groups !== undefined ? { groups: spec.groups } : {}),
         ...(spec.build !== undefined ? { build: spec.build } : {}),
+        ...(spec.env !== undefined ? { env: spec.env } : {}),
         options: spec.options as unknown as Record<string, unknown>,
     };
 }
@@ -174,6 +222,26 @@ export class NpmPublisher implements Publisher {
             inspect: true,
             postVerify: options.postVerify ?? false,
             init: true,
+        };
+    }
+
+    ciRequirements(): PublisherCiRequirements {
+        const problems: string[] = [];
+        const token = parseCredentialRef(
+            this.options.credentials?.token,
+            "credentials.token",
+            { env: "NODE_AUTH_TOKEN", source: "secret", sourceName: "NPM_TOKEN" },
+            problems,
+            { fixedDefaultEnv: "NODE_AUTH_TOKEN" },
+        ).resolved;
+        return {
+            env: [
+                {
+                    env: token.env,
+                    source: { kind: token.source, name: token.sourceName },
+                    scope: "job",
+                },
+            ],
         };
     }
 

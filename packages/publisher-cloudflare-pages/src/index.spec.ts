@@ -12,6 +12,7 @@ import {
     hashPagesAsset,
     parseCloudflarePagesOptions,
     parseHatsuCommitMessage,
+    resolveCloudflarePagesCredentials,
     validateCloudflarePagesOptions,
     type FetchLike,
 } from "./index.ts";
@@ -159,6 +160,121 @@ describe("validateCloudflarePagesOptions", () => {
             ]),
         );
         expect(() => parseCloudflarePagesOptions({})).toThrow();
+    });
+
+    it("validates and resolves custom credentials (secret, var, env, and shorthand)", () => {
+        expect(resolveCloudflarePagesCredentials({})).toEqual({
+            apiToken: {
+                env: "CLOUDFLARE_API_TOKEN",
+                source: "secret",
+                sourceName: "CLOUDFLARE_API_TOKEN",
+            },
+            accountId: {
+                env: "CLOUDFLARE_ACCOUNT_ID",
+                source: "secret",
+                sourceName: "CLOUDFLARE_ACCOUNT_ID",
+            },
+        });
+
+        const valid = validateCloudflarePagesOptions({
+            projects: [{ name: "acme-docs", dir: "dist" }],
+            credentials: {
+                apiToken: { secret: "DOCS_CF_TOKEN", env: "MY_CF_TOKEN" },
+                accountId: { env: "DOCS_CF_ACCOUNT_ID" },
+            },
+        });
+        expect(valid.ok).toBe(true);
+        expect(resolveCloudflarePagesCredentials(valid.value)).toEqual({
+            apiToken: { env: "MY_CF_TOKEN", source: "secret", sourceName: "DOCS_CF_TOKEN" },
+            accountId: {
+                env: "DOCS_CF_ACCOUNT_ID",
+                source: "var",
+                sourceName: "DOCS_CF_ACCOUNT_ID",
+            },
+        });
+
+        expect(
+            resolveCloudflarePagesCredentials({
+                credentials: {
+                    apiToken: "CF_TOKEN_SHORT",
+                    accountId: { var: "CF_ACCT_VAR", env: "CF_ACCT_ENV" },
+                },
+            }),
+        ).toEqual({
+            apiToken: { env: "CF_TOKEN_SHORT", source: "secret", sourceName: "CF_TOKEN_SHORT" },
+            accountId: { env: "CF_ACCT_ENV", source: "var", sourceName: "CF_ACCT_VAR" },
+        });
+
+        expect(
+            validateCloudflarePagesOptions({
+                projects: [{ name: "acme-docs", dir: "dist" }],
+                credentials: {
+                    apiToken: { secret: "A", var: "B" } as unknown as string,
+                    accountId: "bad-name",
+                },
+            }).problems,
+        ).toEqual(
+            expect.arrayContaining([
+                "credentials.apiToken cannot set both secret and var",
+                "credentials.accountId must be a valid identifier (letters, digits, underscores)",
+            ]),
+        );
+
+        expect(
+            validateCloudflarePagesOptions({
+                projects: [{ name: "acme-docs", dir: "dist" }],
+                credentials: {
+                    apiToken: "SAME_NAME",
+                    accountId: { env: "SAME_NAME" },
+                },
+            }).problems,
+        ).toContain(
+            'credentials.apiToken and credentials.accountId cannot use the same env var "SAME_NAME"',
+        );
+    });
+
+    it("reads custom credential env vars at runtime", async () => {
+        const seen: { auth?: string; url?: string } = {};
+        const publisher = new CloudflarePagesPublisher(
+            "pages",
+            {
+                projects: [{ name: "acme-docs", dir: "dist" }],
+                credentials: {
+                    apiToken: { secret: "CF_DOCS_TOKEN", env: "DOCS_TOKEN_ENV" },
+                    accountId: { var: "CF_DOCS_ACCOUNT", env: "DOCS_ACCOUNT_ENV" },
+                },
+            },
+            {
+                env: { DOCS_TOKEN_ENV: SECRET_TOKEN, DOCS_ACCOUNT_ENV: ACCOUNT_ID },
+                fetch: async (input, init) => {
+                    seen.url = String(input);
+                    seen.auth = new Headers(init?.headers).get("Authorization") ?? undefined;
+                    return new Response(
+                        JSON.stringify({
+                            success: true,
+                            result: [],
+                            result_info: { total_pages: 1 },
+                        }),
+                        { status: 200 },
+                    );
+                },
+            },
+        );
+        await publisher.snapshot(makeCtx(), ["production"]);
+        expect(seen.auth).toBe(`Bearer ${SECRET_TOKEN}`);
+        expect(seen.url).toContain(`/accounts/${ACCOUNT_ID}/pages/projects/acme-docs/deployments`);
+
+        const missing = new CloudflarePagesPublisher(
+            "pages",
+            {
+                projects: [{ name: "acme-docs", dir: "dist" }],
+                credentials: { apiToken: "CUSTOM_TOKEN_ONLY" },
+            },
+            { env: {} },
+        );
+        await expect(missing.snapshot(makeCtx(), ["production"])).rejects.toThrow(
+            "CUSTOM_TOKEN_ONLY environment variable is required",
+        );
     });
 
     it("builds a typed publisher config with cloudflarePagesPublisher", () => {
@@ -1026,5 +1142,49 @@ describe("CloudflarePagesPublisher.init", () => {
         const res = await publisher.init(makeInitCtx({ config: makeConfig([STABLE_CHANNEL]) }));
         expect(aborted).toBe(true);
         expect(res.problems[0]).toMatch(/timed out|aborted/i);
+    });
+
+    it("exposes CI-agnostic env and preflightEnv via ciRequirements()", () => {
+        const defaultPub = new CloudflarePagesPublisher("pages", {
+            projects: [{ name: "acme-docs", dir: "dist" }],
+        });
+        expect(defaultPub.ciRequirements()).toEqual({
+            env: [
+                {
+                    env: "CLOUDFLARE_API_TOKEN",
+                    source: { kind: "secret", name: "CLOUDFLARE_API_TOKEN" },
+                    scope: "step",
+                },
+                {
+                    env: "CLOUDFLARE_ACCOUNT_ID",
+                    source: { kind: "secret", name: "CLOUDFLARE_ACCOUNT_ID" },
+                    scope: "step",
+                },
+            ],
+            preflightEnv: ["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID"],
+        });
+
+        const customPub = new CloudflarePagesPublisher("pages", {
+            projects: [{ name: "acme-docs", dir: "dist" }],
+            credentials: {
+                apiToken: { secret: "DOCS_CF_TOKEN", env: "MY_CF_TOKEN" },
+                accountId: { var: "DOCS_CF_ACCOUNT_ID" },
+            },
+        });
+        expect(customPub.ciRequirements()).toEqual({
+            env: [
+                {
+                    env: "MY_CF_TOKEN",
+                    source: { kind: "secret", name: "DOCS_CF_TOKEN" },
+                    scope: "step",
+                },
+                {
+                    env: "DOCS_CF_ACCOUNT_ID",
+                    source: { kind: "var", name: "DOCS_CF_ACCOUNT_ID" },
+                    scope: "step",
+                },
+            ],
+            preflightEnv: ["MY_CF_TOKEN", "DOCS_CF_ACCOUNT_ID"],
+        });
     });
 });
