@@ -1,3 +1,8 @@
+## [v0.12.0] - 2026-12-28
+
+#### Features
+- (**publish**) configurable publisher credentials and CI-agnostic requirements (#90) - (e4ecb73) - Clarence Delmacio Manuel
+
 ## [v0.11.0] - 2026-12-28
 
 #### Features
