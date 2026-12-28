@@ -313,8 +313,12 @@ It prints the actions as JSON. With `--dry-run`, it prints the plan and makes no
 | ----------------- | -------- | ------------------------------------------------------------------------ |
 | `--branch <name>` | Yes      | Pull request head branch name (matched against `releasePr.branchName`).  |
 | `--inspect`       | No       | Also inspect dependency lines' publishers to confirm they are published. |
+| `--no-publish`    | No       | Skip read-only publisher preflight checks.                               |
 
-This command checks release PR preconditions for lines that declare `dependsOn`. Non-release branches (or release branches without `dependsOn`) exit `0` immediately. For dependent release branches, it verifies each dependency driver's current manifest version is tagged and an ancestor of `HEAD`, and with `--inspect`, verifies each dependency's publishers report that version as complete.
+This command checks release PR preconditions before merge and tagging. Non-release branches exit `0` immediately. For release branches, it verifies:
+
+- **`dependsOn` lines** (when declared): each dependency driver's current manifest version is tagged and an ancestor of `HEAD`, and with `--inspect`, each dependency's publishers report that version as complete.
+- **Publisher preflight** (when `publish.enabled` is true and `--no-publish` is not set): runs `previousRelease` completeness checks, read-only `snapshot` + `planPublish` validation, and checks that npm packages with `provenance: true` already exist on npm. Publishers that require credentials absent from the PR environment (such as Cloudflare Pages) are skipped and reported in `skipped`.
 
 ## `hatsu tag`
 

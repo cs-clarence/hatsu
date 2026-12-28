@@ -170,7 +170,7 @@ describe("GitHubActionsWorkflow", () => {
         expect(disabled.byPath[".github/workflows/commits.yaml"]).toBeUndefined();
     });
 
-    it("emits release PR dependency check in commits.yaml only when a driver declares dependsOn", async () => {
+    it("emits release PR check in commits.yaml when a driver declares dependsOn or publish is enabled", async () => {
         const plain = await generate();
         expect(plain.byPath[".github/workflows/commits.yaml"]).not.toContain("pr check");
 
@@ -188,6 +188,23 @@ describe("GitHubActionsWorkflow", () => {
         expect(commits).toContain('pr check --branch "$HEAD_REF"');
         expect(commits).not.toContain("--inspect");
         expect(commits).toContain("fetch-tags: true");
+
+        const publishConfig = makeConfig({
+            publishers: [
+                {
+                    id: "npm",
+                    adapter: "npm",
+                    groups: ["core"],
+                    options: { packages: [{ name: "@acme/widget", dir: "packages/widget" }] },
+                },
+            ],
+        });
+        publishConfig.publish!.enabled = true;
+        const withPublish = await generate(publishConfig);
+        const publishCommits = withPublish.byPath[".github/workflows/commits.yaml"]!;
+        expect(publishCommits).toContain('pr check --branch "$HEAD_REF"');
+        expect(publishCommits).toContain("fetch-tags: true");
+        expect(publishCommits).toContain("GH_TOKEN: ${{ github.token }}");
     });
 
     it("installs git-cliff with cargo binstall in the setup action", async () => {

@@ -60,10 +60,14 @@ describe("cli", () => {
         expect(plan?.options.map((option) => option.long)).toContain("--line");
     });
 
-    it("declares pr check with --branch and --inspect", () => {
+    it("declares pr check with --branch, --inspect, and --no-publish", () => {
         const pr = buildProgram().commands.find((command) => command.name() === "pr");
         const check = pr?.commands.find((command) => command.name() === "check");
-        expect(check?.options.map((option) => option.long)).toEqual(["--branch", "--inspect"]);
+        expect(check?.options.map((option) => option.long)).toEqual([
+            "--branch",
+            "--inspect",
+            "--no-publish",
+        ]);
     });
 
     it("detects main module invocation through direct paths and symlinks", () => {

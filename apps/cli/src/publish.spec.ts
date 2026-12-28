@@ -4,7 +4,12 @@ import path from "node:path";
 import type { CommandResult, CommandRunner } from "@hatsu-js/plugin-api";
 import { configSchema, type ReleaseConfig } from "@hatsu-js/schema";
 import { afterEach, describe, expect, it } from "vitest";
-import { checkArtifactManifest, commitShaProblems, previousReleaseProblems } from "./publish.ts";
+import {
+    checkArtifactManifest,
+    commitShaProblems,
+    previousReleaseProblems,
+    publishPreflightProblems,
+} from "./publish.ts";
 
 class FakeRunner implements CommandRunner {
     readonly calls: string[][] = [];
@@ -205,6 +210,181 @@ describe("previousReleaseProblems", () => {
         );
 
         expect(problems.join(" ")).toContain("cannot determine when it was tagged");
+    });
+});
+
+describe("publishPreflightProblems", () => {
+    it("flags unseeded npm packages when provenance is enabled", async () => {
+        const cfg = configSchema.parse({
+            repository: { forge: "github", owner: "acme", name: "widget" },
+            engine: { adapter: "git-cliff" },
+            channels: [
+                {
+                    name: "stable",
+                    rank: 1,
+                    supports: ["major", "minor", "patch"],
+                    targets: { npm: { exact: true, tag: "latest" } },
+                },
+            ],
+            versioning: {
+                groups: {
+                    core: {
+                        role: "driver",
+                        versionSource: "package.json",
+                        tag: "v{{version}}",
+                        files: [{ path: "package.json", kind: "manifest" }],
+                    },
+                },
+            },
+            publish: {
+                enabled: true,
+                checks: { previousRelease: false },
+                publishers: [
+                    {
+                        id: "npm",
+                        adapter: "npm",
+                        groups: ["core"],
+                        options: {
+                            provenance: true,
+                            packages: [{ name: "@acme/new-pkg", dir: "packages/new-pkg" }],
+                        },
+                    },
+                ],
+            },
+        });
+
+        const fake = new FakeRunner((command) => {
+            if (command[0] === "npm" && command[1] === "view" && command[3] === "version") {
+                return { code: 1, stdout: "", stderr: "npm error code E404" };
+            }
+            return { code: 1, stdout: "", stderr: "E404" };
+        });
+
+        const result = await publishPreflightProblems(
+            cfg,
+            "core",
+            "1.0.0",
+            cfg.channels[0]!,
+            fake,
+            process.cwd(),
+            now,
+            {},
+        );
+
+        expect(result.problems.join(" ")).toContain("@acme/new-pkg does not exist on npm yet");
+        expect(result.problems.join(" ")).toContain("hatsu publisher init --publisher npm");
+    });
+
+    it("rejects forward-only target regressions and exact-target conflicts before tagging", async () => {
+        const cfg = configSchema.parse({
+            repository: { forge: "github", owner: "acme", name: "widget" },
+            engine: { adapter: "git-cliff" },
+            channels: [
+                {
+                    name: "stable",
+                    rank: 1,
+                    supports: ["major", "minor", "patch"],
+                    targets: { npm: { exact: true, tag: "latest" } },
+                },
+            ],
+            versioning: {
+                groups: {
+                    core: {
+                        role: "driver",
+                        versionSource: "package.json",
+                        tag: "v{{version}}",
+                        files: [{ path: "package.json", kind: "manifest" }],
+                    },
+                },
+            },
+            publish: {
+                enabled: true,
+                checks: { previousRelease: false },
+                publishers: [
+                    {
+                        id: "npm",
+                        adapter: "npm",
+                        groups: ["core"],
+                        options: {
+                            packages: [{ name: "@acme/widget", dir: "packages/widget" }],
+                        },
+                    },
+                ],
+            },
+        });
+
+        const fake = new FakeRunner((command) => {
+            if (command[0] === "npm" && command[1] === "view" && command[2]?.endsWith("@latest")) {
+                return { code: 0, stdout: '"2.0.0"\n', stderr: "" };
+            }
+            return { code: 1, stdout: "", stderr: "E404" };
+        });
+
+        const result = await publishPreflightProblems(
+            cfg,
+            "core",
+            "1.2.0",
+            cfg.channels[0]!,
+            fake,
+            process.cwd(),
+            now,
+            {},
+        );
+
+        expect(result.problems.length).toBeGreaterThan(0);
+        expect(result.problems.join(" ")).toContain("2.0.0");
+    });
+
+    it("skips cloudflare-pages preflight when credentials are absent in PR environment", async () => {
+        const cfg = configSchema.parse({
+            repository: { forge: "github", owner: "acme", name: "widget" },
+            engine: { adapter: "git-cliff" },
+            channels: [
+                {
+                    name: "stable",
+                    rank: 1,
+                    supports: ["major", "minor", "patch"],
+                    targets: { pages: { exact: false, tag: "production" } },
+                },
+            ],
+            versioning: {
+                groups: {
+                    core: {
+                        role: "driver",
+                        versionSource: "package.json",
+                        tag: "v{{version}}",
+                        files: [{ path: "package.json", kind: "manifest" }],
+                    },
+                },
+            },
+            publish: {
+                enabled: true,
+                publishers: [
+                    {
+                        id: "pages",
+                        adapter: "cloudflare-pages",
+                        groups: ["core"],
+                        options: { projects: [{ name: "acme-docs", dir: "dist" }] },
+                    },
+                ],
+            },
+        });
+
+        const result = await publishPreflightProblems(
+            cfg,
+            "core",
+            "1.0.0",
+            cfg.channels[0]!,
+            runner(),
+            process.cwd(),
+            now,
+            {},
+        );
+
+        expect(result.problems).toEqual([]);
+        expect(result.skipped).toEqual([
+            "pages: skipped (CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID not set)",
+        ]);
     });
 });
 

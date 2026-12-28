@@ -19,7 +19,7 @@ import {
     type Problems,
 } from "@hatsu-js/core";
 import { BuiltinManifestSync } from "@hatsu-js/manifest-sync";
-import type { CommandRunner, PublishContext } from "@hatsu-js/plugin-api";
+import type { CommandRunner, PublishContext, Publisher } from "@hatsu-js/plugin-api";
 import type { Channel, ReleaseConfig } from "@hatsu-js/schema";
 import { OptimizedSystem } from "@omni-oss/system-interface";
 import type { Command } from "@commander-js/extra-typings";
@@ -162,6 +162,7 @@ export async function previousReleaseProblems(
     runner: CommandRunner,
     root = process.cwd(),
     now = new Date(),
+    publishersOverride?: readonly Publisher[],
 ): Promise<Problems> {
     if (!config.publish?.enabled) return [];
     if (isSnapshotChannel(channel)) return [];
@@ -195,7 +196,7 @@ export async function previousReleaseProblems(
         .sort((left, right) => compareSemver(right, left))[0];
     if (!previous) return problems;
 
-    const publishers = publishersFor(config, runner, line);
+    const publishers = publishersOverride ?? publishersFor(config, runner, line);
     if (publishers.length === 0) return problems;
     const releaseProblems: string[] = [];
     for (const publisher of publishers) {
@@ -253,6 +254,137 @@ export async function previousReleaseProblems(
         );
     }
     return problems;
+}
+
+export interface PublishPreflightResult {
+    readonly problems: Problems;
+    readonly skipped: readonly string[];
+}
+
+function isCloudflarePagesAdapter(adapter: string): boolean {
+    return adapter === "cloudflare-pages" || adapter === "builtin/cloudflare-pages";
+}
+
+function isNpmAdapter(adapter: string): boolean {
+    return adapter === "npm" || adapter === "builtin/npm";
+}
+
+/**
+ * Read-only preflight verifying that a planned release can publish before tagging.
+ * Skips publishers whose read credentials are unavailable in unprivileged PR jobs.
+ */
+export async function publishPreflightProblems(
+    config: ReleaseConfig,
+    line: string,
+    version: string,
+    channel: Channel,
+    runner: CommandRunner,
+    root = process.cwd(),
+    now = new Date(),
+    env: Readonly<Record<string, string | undefined>> = process.env,
+): Promise<PublishPreflightResult> {
+    if (!config.publish?.enabled) return { problems: [], skipped: [] };
+
+    const configuredById = new Map(
+        (config.publish.publishers ?? []).map((entry) => [entry.id, entry] as const),
+    );
+    const all = publishersFor(config, runner, line);
+    const checkable: Publisher[] = [];
+    const skipped: string[] = [];
+
+    for (const publisher of all) {
+        const entry = configuredById.get(publisher.id);
+        if (
+            entry &&
+            isCloudflarePagesAdapter(entry.adapter) &&
+            !(env.CLOUDFLARE_API_TOKEN && env.CLOUDFLARE_ACCOUNT_ID)
+        ) {
+            skipped.push(
+                `${publisher.id}: skipped (CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID not set)`,
+            );
+            continue;
+        }
+        checkable.push(publisher);
+    }
+
+    if (checkable.length === 0) return { problems: [], skipped };
+
+    const problems: Problems = [];
+    problems.push(
+        ...(await previousReleaseProblems(
+            config,
+            line,
+            version,
+            channel,
+            runner,
+            root,
+            now,
+            checkable,
+        )),
+    );
+
+    const context: PublishContext = {
+        config,
+        line,
+        tag: tagName(config, line, version),
+        version,
+        channel,
+        dryRun: true,
+    };
+
+    for (const publisher of checkable) {
+        const targets = publishTargets(version, channel, publisher.id);
+        if (targets.length === 0) continue;
+
+        try {
+            const states = await publisher.snapshot(context, targets);
+            const planned = planPublish({
+                version,
+                channel,
+                publisherId: publisher.id,
+                states,
+            });
+            problems.push(...planned.problems);
+        } catch (error) {
+            problems.push(
+                `${publisher.id}: preflight snapshot failed (${error instanceof Error ? error.message : String(error)})`,
+            );
+        }
+
+        const entry = configuredById.get(publisher.id);
+        if (entry && isNpmAdapter(entry.adapter)) {
+            const opts = (entry.options ?? {}) as {
+                readonly provenance?: boolean;
+                readonly registry?: string;
+                readonly packages?: readonly { readonly name: string }[];
+            };
+            if (opts.provenance === true && Array.isArray(opts.packages)) {
+                for (const pkg of opts.packages) {
+                    const args = ["npm", "view", pkg.name, "version"];
+                    if (opts.registry) args.push("--registry", opts.registry);
+                    const result = await runner.run(args, { cwd: root });
+                    if (result.code !== 0) {
+                        const combined = `${result.stderr}\n${result.stdout}`;
+                        if (/\bE404\b|\b404\b/i.test(combined)) {
+                            problems.push(
+                                `${publisher.id}: ${pkg.name} does not exist on npm yet; seed it with \`hatsu publisher init --publisher ${publisher.id}\` and configure Trusted Publishing before merging`,
+                            );
+                        } else {
+                            const detail =
+                                result.stderr.trim() ||
+                                result.stdout.trim() ||
+                                `exit ${result.code}`;
+                            problems.push(
+                                `${publisher.id}: failed to verify ${pkg.name} on npm (${detail})`,
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    return { problems, skipped };
 }
 
 function resolveLine(
