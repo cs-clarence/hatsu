@@ -128,7 +128,7 @@ export default defineConfig(githubActions(), {
         enabled: true,
         checks: {
             previousRelease: true,
-            since: "0.2.0",
+            since: "0.10.1",
             abandonmentFile: "tooling/abandoned-releases.json",
         },
         verify: [
