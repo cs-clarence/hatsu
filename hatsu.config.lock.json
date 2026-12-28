@@ -21,11 +21,7 @@
                 "name": "rc",
                 "rank": 1,
                 "preRelease": "-rc.N",
-                "supports": [
-                    "major",
-                    "minor",
-                    "patch"
-                ],
+                "supports": ["major", "minor", "patch"],
                 "targets": {
                     "npm": {
                         "exact": true,
@@ -42,11 +38,7 @@
                 "name": "stable",
                 "rank": 2,
                 "preRelease": null,
-                "supports": [
-                    "major",
-                    "minor",
-                    "patch"
-                ],
+                "supports": ["major", "minor", "patch"],
                 "targets": {
                     "npm": {
                         "exact": true,
@@ -131,11 +123,7 @@
                         {
                             "path": "bun.lock",
                             "kind": "lockfile",
-                            "refresh": [
-                                "bun",
-                                "install",
-                                "--lockfile-only"
-                            ]
+                            "refresh": ["bun", "install", "--lockfile-only"]
                         }
                     ],
                     "changelog": {
@@ -176,9 +164,7 @@
                     "versionSource": "packages/tsconfig/package.json",
                     "trigger": {
                         "from": "paths",
-                        "include": [
-                            "packages/tsconfig/**"
-                        ]
+                        "include": ["packages/tsconfig/**"]
                     },
                     "tag": "{{groupBaseName}}-v{{version}}"
                 },
@@ -193,9 +179,7 @@
                     "versionSource": "packages/vite-config/package.json",
                     "trigger": {
                         "from": "paths",
-                        "include": [
-                            "packages/vite-config/**"
-                        ]
+                        "include": ["packages/vite-config/**"]
                     },
                     "tag": "{{groupBaseName}}-v{{version}}"
                 },
@@ -210,9 +194,7 @@
                     "versionSource": "packages/vitest-config/package.json",
                     "trigger": {
                         "from": "paths",
-                        "include": [
-                            "packages/vitest-config/**"
-                        ]
+                        "include": ["packages/vitest-config/**"]
                     },
                     "tag": "{{groupBaseName}}-v{{version}}"
                 }
@@ -241,29 +223,15 @@
                 "retryWindowHours": 48
             },
             "verify": [
-                [
-                    "bun",
-                    "run",
-                    "build"
-                ],
-                [
-                    "bun",
-                    "run",
-                    "check"
-                ],
-                [
-                    "bun",
-                    "run",
-                    "test"
-                ]
+                ["bun", "run", "build"],
+                ["bun", "run", "check"],
+                ["bun", "run", "test"]
             ],
             "publishers": [
                 {
                     "id": "npm",
                     "adapter": "npm",
-                    "groups": [
-                        "core"
-                    ],
+                    "groups": ["core"],
                     "options": {
                         "provenance": true,
                         "packages": [
@@ -334,13 +302,9 @@
                     "id": "github-release",
                     "adapter": "github-release",
                     "order": 2,
-                    "groups": [
-                        "core"
-                    ],
+                    "groups": ["core"],
                     "options": {
-                        "assets": [
-                            "apps/cli/dist/bundle/hatsu.mjs"
-                        ],
+                        "assets": ["apps/cli/dist/bundle/hatsu.mjs"],
                         "generateNotes": true
                     }
                 }
